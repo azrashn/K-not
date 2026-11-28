@@ -20,7 +20,7 @@ from collections import OrderedDict
 from pydantic import Field
 
 from knot_rag.claim_check import LIGHT_WORDS, MIN_TERMS, check_claim
-from knot_rag.text import NEGATION_WORDS, STOPWORDS, content_tokens, fold, has_negation, normalize_text, numbers, stem, stem_in, stem_set
+from knot_rag.text import NEGATION_WORDS, STOPWORDS, content_tokens, fold, has_negation, normalize_text, numbers, stem, stem_in, stem_set, stems_match
 from knot_rag import self_check_glossary as glossary
 from knot_rag.self_check_judge import judge, judge_enabled
 from knot_rag.self_check_rules import RULE_KINDS, direction_confirmed, roles as claim_roles, rule_conflict
@@ -342,6 +342,11 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
     acronyms = {a.translate(_FOLD).lower() for a in re.findall(r"(?<![A-Za-z])[A-Z][A-Z0-9]{1,9}(?![A-Za-z])", claim)}
     if len([w for w in claim_content if w not in NEGATION_WORDS]) == 2 and (acronyms or polar):
         short_ok = True  # a two word statement about a named thing is judged inside one sentence
+    # A long claim with most of its words in one passage is partly found, not "not in the sources": the
+    # number of words that may be missing grows with the claim (12 words, 8 found -> partly).
+    checked_words = [t for t in dict.fromkeys(content_tokens(claim))
+                     if not t.replace(".", "").replace(",", "").isdigit() and t not in LIGHT_WORDS]
+    partial_max_missing = max(PARTIAL_MAX_MISSING, len(checked_words) // 3)
     for n, e in enumerate(evidence):
         for window, size in _windows(e["text"]):
             raw_window, window = window, repair_ocr(canon(window), vocabulary)
@@ -391,7 +396,7 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
                 # The student denies something the source states without any negation.
                 support = {**support, "label": "UNSUPPORTED", "reason": "NEGATION_MISMATCH"}
             elif support["label"] == "PARTIAL" and (
-                not ((support["coverage"] or 0) >= PARTIAL_MIN_COVERAGE and len(support["missing_terms"]) <= PARTIAL_MAX_MISSING)
+                not ((support["coverage"] or 0) >= PARTIAL_MIN_COVERAGE and len(support["missing_terms"]) <= partial_max_missing)
                 # a number of the claim that is nowhere in the window is a specific the source does not give
                 or (support.get("unmatched_numbers") and (support["coverage"] or 0) < PARTIAL_NUMBER_COVERAGE)
                 # an acronym of the claim (AES, TLS) that the source lacks is the very thing being asserted
@@ -508,6 +513,33 @@ def context_terms(parts: list[str], index: int) -> str:
     acronyms = [a.lower() for a in dict.fromkeys(_ACRONYM_RE.findall(first))]  # lowercase: no search anchor
     words = sorted((w for w in dict.fromkeys(_claim_words(first)) if len(w) >= 5), key=len, reverse=True)[:2]
     return " ".join(acronyms + words)
+
+
+def own_missing_terms(statement: str, missing: list[str]) -> list[str]:
+    """The missing terms as the student wrote them, and ONLY words the student wrote.
+
+    The comparison works on folded keys ("tekniğidir" -> "teknigidir" in a dictionary translation) and,
+    for a claim in another language than the materials, on a translation: its words ("operation",
+    "every") are not the student's. A term is kept only when a word of the statement has the same stem;
+    it is shown in the statement's own spelling. A translation word without one is dropped: the label
+    (partly found) still tells the student, a word they never wrote would only confuse them."""
+    surface = []
+    for m in re.finditer(r"[^\W_]+", statement):
+        word = m.group(0)
+        surface.append((word, stem(fold(word))))
+    out: list[str] = []
+    for term in missing:
+        key = stem(fold(term))
+        word = next((w for w, s in surface if stems_match(s, key)), None)
+        if word and word not in out:
+            out.append(word)
+    return out
+
+
+def _own_terms(result: dict, statement: str) -> dict:
+    if not result.get("missing_terms"):
+        return result
+    return {**result, "missing_terms": own_missing_terms(statement, result["missing_terms"])}
 
 
 def _combine(claim: str, subs: list[dict]) -> dict:
@@ -719,7 +751,7 @@ def self_check(index: UnifiedIndex, body: SelfCheck, translate=model_translate, 
         step = {"statement": text, "source_language": source_language, "as_written": _brief(first), "variants": []}
         trace.append(step)
         if not source_language or lang(text) == source_language:
-            return first
+            return _own_terms(first, text)
         best, best_key = first, (_RANK[first["label"]], 0)
         variants = []
         dictionary = dictionary_translate(text, source_language, course_pairs)
@@ -745,7 +777,7 @@ def self_check(index: UnifiedIndex, body: SelfCheck, translate=model_translate, 
         # A sentence the model translated and the sources answered (found / partly / contradicted) is judged
         # on THAT comparison. A word-by-word dictionary translation, however lucky its match, never
         # outranks it: it is the weaker translation.
-        return informed or best
+        return _own_terms(informed or best, text)
 
     results = []
     fresh: list[tuple[tuple, dict]] = []
