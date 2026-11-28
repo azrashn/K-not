@@ -15,7 +15,8 @@ def test_terms_keep_the_students_spelling_and_acronyms():
 
 
 def test_a_word_the_student_did_not_write_is_never_listed():
-    assert own_missing_terms("Yığın LIFO çalışır.", ["operation", "stack"]) == []
+    assert own_missing_terms("Yığın LIFO çalışır.", ["every", "completely"]) == []
+    assert own_missing_terms("Yığın LIFO çalışır.", ["stack"]) == ["Yığın"]  # the glossary puts it back
 
 
 SRC = ("Bir yığın veri yapısında eleman ekleme işlemi push, eleman çıkarma işlemi pop olarak adlandırılır "
@@ -37,3 +38,14 @@ def test_long_claim_mostly_in_one_passage_is_partly_found_not_missing():
 def test_unrelated_claim_is_still_not_in_source():
     claim = "Kuantum bilgisayarlar fotonları uydular arasında anında taşır ve hiç enerji harcamaz."
     assert classify(claim, _evidence(SRC), same_language=True)["label"] == "NOT_IN_SOURCE"
+
+
+def test_translation_words_are_put_back_through_the_glossary():
+    assert own_missing_terms("Checksum işlemi hataları tespit eder.", ["operation", "sent"]) == ["işlemi"]
+    assert own_missing_terms("UDP bağlantısızdır ve el sıkışma yapmaz.", ["perform", "handshake"]) == ["el sıkışma"]
+
+
+def test_switching_is_not_translated_as_key():
+    from knot_rag.self_check_translate import dictionary_translate
+    assert dictionary_translate("Paket anahtarlama mesajları böler.", "en").startswith("packet switching")
+    assert "key" in dictionary_translate("Açık anahtar şifreleme", "en")
