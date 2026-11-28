@@ -671,9 +671,37 @@ def log_model_settings() -> None:
              is_local_endpoint(url), output_token_scale())
 
 
+def _unreachable_reason(url: str, model: str) -> str:
+    if not url and not model:
+        return "QUIZ_LLM_BASE_URL/QUIZ_LLM_MODEL and UNIFIED_LLM_BASE_URL/UNIFIED_LLM_MODEL are all empty"
+    if not url:
+        return "no base URL (QUIZ_LLM_BASE_URL or UNIFIED_LLM_BASE_URL)"
+    if not model:
+        return "no model name (QUIZ_LLM_MODEL or UNIFIED_LLM_MODEL)"
+    return "the base URL is not a local address"
+
+
 def quiz_v2(req: QuizRequest) -> dict:
     url, model = model_settings()
     if not url or not model or not is_local_endpoint(url):
+        # The student sees the short message; the server log says which address and model were tried and why.
+        log.warning("quiz_model_unreachable reason=%r model=%s base_url=%s", _unreachable_reason(url, model),
+                    model or "-", _safe_url(url) if url else "-")
         raise HTTPException(503, {"code": qc.MODEL_UNREACHABLE, "message": "Local quiz model is not configured"})
     with httpx.Client() as client:
-        return generate(req, OpenAICompatibleProvider(url, model, client=client))
+        try:
+            out = generate(req, OpenAICompatibleProvider(url, model, client=client))
+        except HTTPException as exc:
+            if isinstance(exc.detail, dict) and exc.detail.get("code") == qc.MODEL_UNREACHABLE:
+                _log_unreachable(url, model, exc.detail.get("failures") or [])
+            raise
+        _log_unreachable(url, model, out.get("failures") or [])
+        return out
+
+
+def _log_unreachable(url: str, model: str, failures: list) -> None:
+    """One line per request whose model call failed to connect: the address and model tried, never a key."""
+    detail = next((f.get("detail") for f in failures if f.get("code") == qc.MODEL_UNREACHABLE), None)
+    if detail is not None:
+        log.warning("quiz_model_unreachable model=%s base_url=%s error=%s (is Ollama running and the model "
+                    "pulled? curl <base without /v1>/api/tags)", model, _safe_url(url), str(detail)[:200])
