@@ -15,6 +15,7 @@ import operator
 import random
 import re
 
+from knot_rag.self_check_norm import repair_ocr
 from knot_rag.text import content_tokens, fold
 
 # ── failure codes (stable strings; also used by quiz_engine and the backend) ─────────────────
@@ -247,24 +248,36 @@ def check_true_false(draft: dict, evidence: list[dict], language: str = "tr") ->
     return result
 
 
+def _repaired(quote: str, answer: str) -> str:
+    """Slide PDFs lose ligatures ("transmiCed" for "transmitted", "congesOon"): the model writes the word
+    right and an exact comparison fails. A damaged source word is put back ONLY when doing so gives a word of
+    the answer itself, so nothing is invented (the same repair self-check uses)."""
+    vocabulary = {w.lower().translate(_ASCII_FOLD) for w in re.findall(r"[^\W\d_]{3,}", answer)}
+    return repair_ocr(quote, vocabulary)
+
+
+_ASCII_FOLD = str.maketrans("çğıöşüâîûÇĞİÖŞÜ", "cgiosuaiuCGIOSU")
+
+
 def check_cloze(draft: dict, evidence: list[dict], language: str = "tr") -> dict:
     """The model picks the term; the server writes the blank, so the format cannot be wrong."""
     _no_options(draft)
     source_index, quote = _quote(draft, evidence)
     answer = _text(draft, "answer", 1, 80)
+    text = _repaired(quote, answer)  # the blank is written into this; "quote" stays the source's own text
     if not content_tokens(answer):
         raise QuizCheckError(BAD_FORMAT, "the blank must hide a meaningful term")
     if len(answer) > 0.6 * len(quote):
         raise QuizCheckError(BAD_FORMAT, "the blank hides most of the sentence")
     # Case-insensitive: a small model often writes "Transport" where the source has "transport". The key
     # then uses the source's own spelling.
-    found = list(re.finditer(r"(?<!\w)" + re.escape(answer) + r"(?!\w)", quote, re.IGNORECASE))
+    found = list(re.finditer(r"(?<!\w)" + re.escape(answer) + r"(?!\w)", text, re.IGNORECASE))
     if not found:
         raise QuizCheckError(ANSWER_NOT_IN_SOURCE, answer[:120])
     if len(found) > 1:
         raise QuizCheckError(BAD_FORMAT, "the term occurs more than once in the quote")
     m = found[0]
-    question = CLOZE_PREFIX[language] + "\n" + quote[: m.start()] + "_____" + quote[m.end():]
+    question = CLOZE_PREFIX[language] + "\n" + text[: m.start()] + "_____" + text[m.end():]
     return {
         "kind": "CLOZE", "question": question, "options": [], "expected": m.group(0), "quote": quote,
         "source_index": source_index, "explanation": _explanation(draft), "objective": _objective(draft),
@@ -276,7 +289,7 @@ def check_short_answer(draft: dict, evidence: list[dict]) -> dict:
     question = _text(draft, "question", 10, 600)
     answer = _text(draft, "answer", 1, 180)
     source_index, quote = _quote(draft, evidence)
-    if canonical(answer) not in canonical(quote):
+    if canonical(answer) not in canonical(_repaired(quote, answer)):
         raise QuizCheckError(ANSWER_NOT_IN_SOURCE, answer[:120])
     if len(canonical(answer)) >= 4 and _contains_word(canonical(question), canonical(answer)):
         raise QuizCheckError(ANSWER_LEAKED, answer[:120])
