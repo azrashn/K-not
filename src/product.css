@@ -2960,3 +2960,162 @@ nav[aria-label='Ana gezinme'] { z-index: 2; }
 .viewer-top .viewer-tabs { min-width: 0; flex-wrap: wrap; }
 .viewer-top > .viewer-more { margin-left: auto; }
 .video-progress-name { margin: 0 0 8px; font-size: 12px; color: var(--color-ink-2); overflow-wrap: anywhere; }
+
+/* Sayfa ↔ video: "benzer anlatım" paneli. Eşleşme tahmindir; görünümü sakin tutulur. */
+.material-links { position: relative; display: inline-flex; }
+.material-links .board-control { height: 1.75rem; font-size: 12px; padding: 0 0.5rem; }
+.material-links-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-sheet);
+  color: var(--color-ink-2);
+  animation: material-links-in 160ms ease-out;
+  z-index: 40;
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+}
+@keyframes material-links-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.material-links-head {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--color-ink-3);
+}
+.material-links-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.material-links-panel .material-links-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-sheet);
+  text-align: left;
+  font-size: 12px;
+  color: var(--color-ink-2);
+}
+.material-links-panel .material-links-row:hover { border-color: var(--color-accent); background: var(--color-accent-tint); }
+.material-links-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); font-weight: 500; }
+.material-links-place { font-family: var(--font-mono); font-size: 11.5px; color: var(--color-ink-2); }
+.material-links-terms { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.material-links-open { grid-column: 1 / -1; font-size: 11.5px; color: var(--color-accent); }
+.material-links-skeleton { height: 3.25rem; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-desk); opacity: 0.7; }
+.material-links-note { margin: 0; font-size: 12px; line-height: 1.6; color: var(--color-ink-2); }
+.material-links-notice {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 0; padding: 8px 14px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-accent-tint);
+  font-size: 12px; color: var(--color-ink);
+}
+.video-view .material-links { display: flex; flex-direction: column; align-items: flex-start; margin-top: 10px; }
+.video-view .material-links-panel { position: static; width: 100%; margin-top: 8px; }
+.document-view > .document-toolbar { position: relative; }
+@media (max-width: 600px) {
+  .document-toolbar .material-links { position: static; }
+  .document-toolbar .material-links-panel { left: 8px; right: 8px; width: auto; top: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .material-links-panel { animation: none; } }
+.material-links-basis { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 11px; color: var(--color-ink-3); }
+
+/* Kapsam haritası: yalnızca kayıtlı sayfa dokunuşları; kare başına 1px kenarlık, renk tek başına anlam taşımaz. */
+.coverage { margin-top: 32px; display: grid; gap: 12px; }
+.coverage-title { margin: 0; font-size: 18px; letter-spacing: -0.03em; color: var(--color-ink); }
+.coverage-note, .coverage-legend { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--color-ink-2); }
+.coverage-count, .coverage-exam { margin: 0; font-size: 13px; color: var(--color-ink-2); }
+.coverage-num { font-family: var(--font-mono); font-weight: 600; color: var(--color-ink); }
+.coverage-material { border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-sheet); padding: 14px 16px; display: grid; gap: 10px; }
+.coverage-material:hover { border-color: var(--color-line-strong); }
+.coverage-name { margin: 0; font-size: 14px; letter-spacing: -0.03em; color: var(--color-ink); overflow-wrap: anywhere; }
+.coverage-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+.coverage-cell { box-sizing: border-box; width: 26px; height: 26px; padding: 0; border: 1px solid var(--color-line); border-radius: 4px; background: transparent; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; line-height: 1; color: var(--color-sheet); cursor: pointer; }
+.coverage-cell:hover { border-color: var(--color-line-strong); }
+.coverage-cell[data-touched='true'] { background: var(--color-accent); border-color: var(--color-accent-deep); }
+.coverage-cell[data-touched='true'][data-asked='false'] { background: var(--color-accent-tint); border-color: var(--color-accent); color: var(--color-accent-deep); }
+.coverage-key { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--color-accent-deep); border-radius: 4px; background: var(--color-accent); color: var(--color-sheet); font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; vertical-align: middle; }
+.coverage-key[data-k='A'] { background: var(--color-accent-tint); border-color: var(--color-accent); color: var(--color-accent-deep); }
+.coverage-untouched { margin: 0; font-size: 12.5px; line-height: 1.8; color: var(--color-ink-2); }
+.coverage-page-link { padding: 0 3px; border: 0; border-radius: 4px; background: transparent; font-family: var(--font-mono); font-size: 12.5px; color: var(--color-accent-deep); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.coverage-page-link:hover { background: var(--color-accent-tint); }
+.coverage-page-num { font-family: var(--font-mono); }
+@media (max-width: 480px) { .coverage-material { padding: 12px; } }
+
+/* ── "Beni kontrol et": öğrencinin kendi cümleleri ↔ ders materyali ─────────────────
+   Rozet rengi yalnızca durumu söyler (kaynakta var / kısmen / çelişiyor); not ya da puan değildir. */
+.self-check-panel {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-sheet);
+}
+.self-check-panel[hidden] { display: none; }
+.self-check-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.self-check-head h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.03em; }
+.self-check-open { display: inline-flex; align-items: center; gap: 6px; }
+.self-check-open svg { flex: none; }
+.self-check-label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 600; color: var(--color-ink-2); }
+.self-check-area {
+  display: block;
+  width: 100%;
+  min-height: 9rem;
+  max-height: 22rem;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.self-check-area:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.self-check-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.self-check-count { font-family: var(--font-mono); font-size: 11px; color: var(--color-ink-3); }
+.self-check-result { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-line); }
+.self-check-summary { margin: 0 0 6px; font-size: 14px; color: var(--color-ink); }
+.self-check-summary b { font-family: var(--font-mono); font-weight: 600; }
+.self-check-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.self-check-list > li {
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-paper);
+  transition: border-color 160ms ease;
+}
+.self-check-list > li:hover { border-color: var(--color-line-strong); }
+.self-check-row { display: flex; align-items: flex-start; gap: 10px; }
+.self-check-badge { flex: none; height: auto; min-height: 1.5rem; padding-block: 2px; text-transform: uppercase; letter-spacing: 0.02em; font-size: 10.5px; }
+.self-check-badge[data-tone='ok'] { color: var(--color-siki); border-color: var(--color-siki-line); background: var(--color-siki-tint); }
+.self-check-badge[data-tone='warn'] { color: var(--color-gevesek); border-color: var(--color-gevesek-line); background: var(--color-gevesek-tint); }
+.self-check-badge[data-tone='no'] { color: var(--color-kopuk); border-color: var(--color-kopuk-line); background: var(--color-kopuk-tint); }
+.self-check-claim { font-size: 14px; line-height: 1.5; color: var(--color-ink); overflow-wrap: anywhere; }
+.self-check-note { margin: 6px 0 0; font-size: 12.5px; color: var(--color-ink-2); }
+.self-check-source { margin-top: 8px; }
+.self-check-source blockquote { margin: 0 0 4px; padding-left: 10px; border-left: 2px solid var(--color-line-strong); font-size: 12.5px; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.self-check-skipped { margin-top: 12px; font-size: 12.5px; color: var(--color-ink-2); }
+.self-check-skipped ul { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 480px) {
+  .self-check-panel { padding: 12px; }
+  .self-check-row { flex-direction: column; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .self-check-list > li { transition: none; } }
+.self-check-parts { display: grid; gap: 6px; margin: 8px 0 0; padding: 0 0 0 4px; list-style: none; }
+.self-check-parts li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; font-size: 13px; color: var(--color-ink-2); }
+.self-check-parts li > span:not(.board-badge) { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.self-check-parts li small { flex-basis: 100%; }
+.self-check-parts small { color: var(--color-ink-3); }
+.self-check-meaning { padding-left: 8px; border-left: 2px solid var(--color-gevesek-line); color: var(--color-ink-2); }
+.self-check-web { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--color-ink-2); }
+.self-check-web .board-control { height: 1.75rem; font-size: 12px; }
+.self-check-web blockquote { flex-basis: 100%; margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--color-line-strong); overflow-wrap: anywhere; }
+.transcript-garbled { color: var(--color-ink-3); font-style: italic; }

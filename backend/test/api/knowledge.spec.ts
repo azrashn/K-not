@@ -1105,6 +1105,46 @@ test("find searches the text of one material, keeps locations, and is scoped to 
   await h.http().get(find("evaporation")).set(await h.as("mehmet")).expect(404);
   await h.http().get(find("evaporation")).expect(401);
 });
+describe("links: page <-> video moments", () => {
+  const link = {
+    material_id: "video_x", title: "Ders", kind: "VIDEO",
+    location: { kind: "video", start_ms: 1000, end_ms: 9000 }, shared_terms: ["TCP"], preview: "x", estimated: true,
+  };
+  const readyPdf = async () => {
+    const pdf = await h.uploadOk("ayse", h.world.courses.vy, { name: "net.pdf" });
+    await h.makeReady(pdf.id, ["TCP kurulumu"]);
+    return "pdf_" + pdf.id;
+  };
+  const url = (id: string, qs: string) => `${route()}/materials/${id}/links${qs}`;
+  beforeEach(() => {
+    h.ai.on("POST", "/api/v1/knowledge/links", () => ({ status: 200, body: { links: [link, link, link, link] } }));
+  });
+  test("returns at most three estimated links and caches the repeat call", async () => {
+    const id = await readyPdf();
+    const first = await h.http().get(url(id, "?page=1")).set(await h.as("ayse")).expect(200);
+    expect(first.body.links).toHaveLength(3);
+    expect(first.body.links[0].estimated).toBe(true);
+    expect(first.body.preparing).toBe(false);
+    const sent = h.ai.calls("POST", "/api/v1/knowledge/links");
+    expect(sent[0].body).toMatchObject({ material_id: id, page: 1, course_id: h.world.courses.vy });
+    await h.http().get(url(id, "?page=1")).set(await h.as("ayse")).expect(200);
+    expect(h.ai.calls("POST", "/api/v1/knowledge/links")).toHaveLength(1);
+    await h.http().get(url(id, "?page=2")).set(await h.as("ayse")).expect(200);
+    expect(h.ai.calls("POST", "/api/v1/knowledge/links")).toHaveLength(2);
+  });
+  test("another user's material is 404 and unauthenticated is 401", async () => {
+    const id = await readyPdf();
+    await h.http().get(url(id, "?page=1")).set(await h.as("mehmet")).expect(404);
+    await h.http().get(url(id, "?page=1")).expect(401);
+  });
+  test("invalid page / time_ms, both, none, or the wrong material kind are 422", async () => {
+    const id = await readyPdf();
+    for (const qs of ["", "?page=0", "?page=abc", "?page=1.5", "?page=501", "?time_ms=-1", "?page=1&time_ms=5", "?time_ms=5", "?x=1"])
+      await h.http().get(url(id, qs)).set(await h.as("ayse")).expect(422);
+    await h.http().get(url("file_water-notes", "?page=1")).set(await h.as("ayse")).expect(422);
+    expect(h.ai.calls("POST", "/api/v1/knowledge/links")).toHaveLength(0);
+  });
+});
 test("the upload limits the server enforces are published to signed-in users", async () => {
   const res = await h.http().get("/limits").set(await h.as("ayse")).expect(200);
   expect(res.body).toEqual({
@@ -1187,5 +1227,130 @@ describe("board steps (additive field)", () => {
     const body = await ask();
     const saved = await h.http().get(route() + "/conversations/" + body.chat_id).set(await h.as("ayse")).expect(200);
     expect(saved.body.messages[1].payload.steps).toEqual(body.steps);
+  });
+});
+
+describe("self-check: the student's own text against the course materials", () => {
+  const url = () => `${route()}/self-check`;
+  const sid = "d".repeat(64);
+  const readyPdf = async () => {
+    const pdf = await h.uploadOk("ayse", h.world.courses.vy, { name: "net.pdf" });
+    await h.makeReady(pdf.id, ["TCP kurulumu"]);
+    return "pdf_" + pdf.id;
+  };
+  const answer = (materialId: string) => ({
+    claims: [
+      { text: "TCP üç yollu el sıkışma kullanır", label: "IN_SOURCE", translated: true, matched_terms: ["TCP", "SYN"], missing_terms: [], unmatched_numbers: [], conflict: null,
+        sources: [{ source_id: sid, material_id: materialId, title: "x", kind: "PDF", location: { page: 4 }, quote: "q".repeat(300) },
+                  { source_id: sid, material_id: "pdf_someone-elses", title: "leak", kind: "PDF", location: { page: 1 }, quote: "no" }] },
+      // a conflict whose only source belongs to a material the student cannot read must not survive
+      { text: "başka", label: "CONFLICTS", missing_terms: [], unmatched_numbers: [], conflict: { kind: "NUMBER", claim: ["1"], source: ["2"] },
+        sources: [{ source_id: sid, material_id: "pdf_someone-elses", title: "leak", kind: "PDF", location: { page: 1 }, quote: "no" }] },
+    ],
+    skipped: [{ text: "Bu nasıl?", reason: "QUESTION" }],
+    summary: { IN_SOURCE: 99, total: 99 },
+    truncated: false,
+  });
+  beforeEach(() => {
+    h.ai.on("POST", "/api/v1/knowledge/self-check", () => ({ status: 200, body: {} }));
+  });
+
+  test("forwards the text with the course manifest and returns only sources the student may read", async () => {
+    const id = await readyPdf();
+    h.ai.on("POST", "/api/v1/knowledge/self-check", () => ({ status: 200, body: answer(id) }));
+    const res = await h.http().post(url()).set(await h.as("ayse")).send({ text: "TCP üç yollu el sıkışma kullanır." }).expect(200);
+    const sent = h.ai.calls("POST", "/api/v1/knowledge/self-check");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatchObject({ course_id: h.world.courses.vy, text: "TCP üç yollu el sıkışma kullanır." });
+    expect(sent[0].body.materials.map((m: any) => m.id)).toContain(id);
+    expect(res.body.claims[0].sources).toHaveLength(1);
+    expect(res.body.claims[0].sources[0]).toMatchObject({ material_id: id, location: { page: 4 } });
+    expect(res.body.claims[0].sources[0].quote).toHaveLength(160);
+    expect(res.body.claims[0]).toMatchObject({ translated: true, matched_terms: ["TCP", "SYN"] });
+    // the conflicting claim lost its only source: it is reported as not found, never as a conflict
+    expect(res.body.claims[1]).toMatchObject({ label: "NOT_IN_SOURCE", conflict: null, sources: [] });
+    // counts come from the cleaned claims, not from the service's own numbers
+    expect(res.body.summary).toEqual({ IN_SOURCE: 1, NOT_IN_SOURCE: 1, CONFLICTS: 0, PARTIAL: 0, UNCHECKED: 0, total: 2 });
+    expect(JSON.stringify(res.body)).not.toMatch(/score|percent/i);
+  });
+
+  test("empty, blank, missing, too long or malformed input is 422 and never reaches the ai service", async () => {
+    await readyPdf();
+    for (const body of [{}, { text: "" }, { text: "   \n " }, { text: "a".repeat(4001) }, { text: 5 },
+      { text: "x", material_ids: ["../x"] }, { text: "x", unknown: 1 }])
+      await h.http().post(url()).set(await h.as("ayse")).send(body).expect(422);
+    expect(h.ai.calls("POST", "/api/v1/knowledge/self-check")).toHaveLength(0);
+    await h.http().post(url()).set(await h.as("ayse")).send({ text: "a".repeat(4000) }).expect(200);
+  });
+
+  test("a non-member gets 404, a classmate never compares against private material, unauthenticated is 401", async () => {
+    await readyPdf();
+    await h.http().post(url()).set(await h.as("outsider")).send({ text: "TCP kurulumu yapılır." }).expect(404);
+    // a classmate sees none of ayse's private material: there is nothing to compare with
+    await h.http().post(url()).set(await h.as("mehmet")).send({ text: "TCP kurulumu yapılır." }).expect(422);
+    await h.http().post(url()).send({ text: "TCP kurulumu yapılır." }).expect(401);
+    expect(h.ai.calls("POST", "/api/v1/knowledge/self-check")).toHaveLength(0);
+  });
+
+  test("a selected material the student cannot see is 404; a course without ready material is 422", async () => {
+    await h.http().post(url()).set(await h.as("ayse")).send({ text: "x", material_ids: ["pdf_nobody"] }).expect(404);
+    await h.prisma.studyMaterial.deleteMany({});
+    await h.http().post(url()).set(await h.as("ayse")).send({ text: "TCP kurulumu yapılır." }).expect(422);
+  });
+
+  test("offset is forwarded for 'check the rest'; self-check has its own rate budget", async () => {
+    const id = await readyPdf();
+    h.ai.on("POST", "/api/v1/knowledge/self-check", () => ({ status: 200, body: { ...answer(id), remaining: 3, next_offset: 25 } }));
+    const res = await h.http().post(url()).set(await h.as("ayse")).send({ text: "TCP kurulumu yapılır.", offset: 25 }).expect(200);
+    expect(h.ai.calls("POST", "/api/v1/knowledge/self-check")[0].body.offset).toBe(25);
+    expect(res.body).toMatchObject({ remaining: 3, next_offset: 25 });
+    for (const bad of [-1, 501, 1.5, "x"])
+      await h.http().post(url()).set(await h.as("ayse")).send({ text: "x", offset: bad }).expect(422);
+    // self-check has its own budget of 10 calls a minute, separate from the chat limiter
+    for (let i = 0; i < 9; i++) await h.http().post(url()).set(await h.as("ayse")).send({ text: "TCP kurulumu yapılır." }).expect(200);
+    await h.http().post(url()).set(await h.as("ayse")).send({ text: "TCP kurulumu yapılır." }).expect(429);
+  });
+
+  test("web check: member only, only the claim is forwarded, non-Wikipedia links are dropped", async () => {
+    const web = `${route()}/self-check/web`;
+    h.ai.on("POST", "/api/v1/knowledge/self-check/web", () => ({ status: 200, body: { status: "FOUND", sources: [
+      { title: "TCP", url: "https://en.wikipedia.org/wiki/TCP", quote: "q", site: "x" },
+      { title: "evil", url: "https://evil.example/phish", quote: "no", site: "x" },
+      { title: "js", url: "javascript:alert(1)", quote: "no", site: "x" } ] } }));
+    const ok = await h.http().post(web).set(await h.as("ayse")).send({ claim: "TCP uses a three-way handshake." }).expect(200);
+    expect(ok.body).toEqual({ status: "FOUND", sources: [{ title: "TCP", url: "https://en.wikipedia.org/wiki/TCP", quote: "q", site: "en.wikipedia.org" }] });
+    const sent = h.ai.calls("POST", "/api/v1/knowledge/self-check/web")[0];
+    expect(sent.body).toEqual({ claim: "TCP uses a three-way handshake." }); // nothing about the user or the course
+    for (const bad of [{}, { claim: "" }, { claim: "   " }, { claim: "a".repeat(601) }, { claim: "x", extra: 1 }])
+      await h.http().post(web).set(await h.as("ayse")).send(bad).expect(422);
+    await h.http().post(web).set(await h.as("outsider")).send({ claim: "TCP uses a handshake." }).expect(404);
+    await h.http().post(web).send({ claim: "TCP uses a handshake." }).expect(401);
+    h.ai.on("POST", "/api/v1/knowledge/self-check/web", () => ({ status: 200, body: { status: "FOUND", sources: [] } }));
+    expect((await h.http().post(web).set(await h.as("ayse")).send({ claim: "TCP uses a handshake." }).expect(200)).body.status).toBe("NOT_FOUND");
+  });
+
+  test("readiness counts materials not indexed yet; prepare starts indexing without waiting; both need membership", async () => {
+    const id = await readyPdf();
+    let indexed: string[] = [];
+    h.ai.on("POST", "/api/v1/knowledge/state", () => ({ status: 200, body: { versions: {} } }));
+    h.ai.on("POST", "/api/v1/knowledge/index", (r: any) => { indexed.push(r.body.material.id); return { status: 200, body: { indexed: 1 } }; });
+    const ready = await h.http().get(`${route()}/self-check/readiness`).set(await h.as("ayse")).expect(200);
+    expect(ready.body).toMatchObject({ total: 2, pending: 2 }); // the uploaded pdf and the study note of the fixture
+    const started = await h.http().post(`${route()}/self-check/prepare`).set(await h.as("ayse")).send({}).expect(200);
+    expect(started.body).toEqual({ started: true });
+    for (let i = 0; i < 60 && indexed.length < 2; i++) await new Promise((r) => setTimeout(r, 50));
+    expect(indexed.sort()).toEqual([id, "file_water-notes"].sort());
+    h.ai.on("POST", "/api/v1/knowledge/state", () => ({ status: 200, body: { versions: Object.fromEntries([[id, "x"]]) } }));
+    await h.http().get(`${route()}/self-check/readiness`).set(await h.as("outsider")).expect(404);
+    await h.http().post(`${route()}/self-check/prepare`).set(await h.as("outsider")).send({}).expect(404);
+    await h.http().get(`${route()}/self-check/readiness`).expect(401);
+  });
+
+  test("the service being down is a Turkish error in the standard shape", async () => {
+    await readyPdf();
+    h.ai.on("POST", "/api/v1/knowledge/self-check", () => ({ status: 500, body: {} }));
+    const res = await h.http().post(url()).set(await h.as("ayse")).send({ text: "TCP kurulumu yapılır." });
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(res.body.error?.code ?? res.body.code).toBe("AI_SERVICE_UNAVAILABLE");
   });
 });

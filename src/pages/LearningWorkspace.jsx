@@ -16,6 +16,9 @@ import { MaterialRename } from "../components/ProductUI";
 import MaterialSummary from "../components/MaterialSummary";
 import ClaimSupport from "../components/ClaimSupport";
 import MaterialFind from "../components/MaterialFind";
+import MaterialLinks from "../components/MaterialLinks";
+import SelfCheck from "../components/SelfCheck";
+import { ClipboardText } from "@phosphor-icons/react";
 import WorkspaceStart from "../components/WorkspaceStart";
 import RichText from "../components/RichText";
 import { lastMaterial, rememberMaterial } from "../lib/last-material";
@@ -122,7 +125,12 @@ export default function LearningWorkspace({ courseId }) {
     [chatId, setChatId] = useState(null),
     [chatLoading, setChatLoading] = useState(false),
     [assistantOpen, setAssistantOpen] = useState(true),
+    [selfCheckOpen, setSelfCheckOpen] = useState(false),
     [materialFilter, setMaterialFilter] = useState("");
+  const selfCheckButton = useRef(null);
+  useEffect(() => {
+    if (selfCheckOpen) document.querySelector("#self-check-panel textarea")?.focus();
+  }, [selfCheckOpen]);
   const [uploadMode, setUploadMode] = useState("document"),
     [link, setLink] = useState(""),
     [linkBusy, setLinkBusy] = useState(false);
@@ -280,6 +288,12 @@ export default function LearningWorkspace({ courseId }) {
     chatScroll = useRef(null);
   const initialSeek = useRef(false);
   const [tab, setTab] = useState("sayfa");
+  // Opening a page/video from a similar-explanation link changes only what is shown. The
+  // conversation, references and scope stay as they are; the student is told and can go back.
+  const [linkNotice, setLinkNotice] = useState(null);
+  useEffect(() => {
+    setLinkNotice((n) => (n && n.openedId === selected?.id ? n : null));
+  }, [selected?.id]);
   useEffect(() => {
     setTab("sayfa");
   }, [selected?.id]);
@@ -335,6 +349,10 @@ export default function LearningWorkspace({ courseId }) {
     const next = intent.current;
     intent.current = null;
     if (next.openSource) void openEvidence(next.openSource);
+    else if (next.openPage?.materialId) {
+      const m = materials.find((m) => m.id === next.openPage.materialId);
+      if (m) void select(m, { page: next.openPage.page });
+    }
     else if (next.resume?.materialId) {
       const m = materials.find((m) => m.id === next.resume.materialId);
       if (m) void select(m);
@@ -462,8 +480,11 @@ export default function LearningWorkspace({ courseId }) {
       );
       if (abort.signal.aborted) return;
       setSegments(result.segments);
+      // `target.page`: Kapsam haritasından gelen sayfa (segment kimliği yok); o sayfanın ilk parçası açılır.
       const actual = target
-        ? result.segments.find((s) => s.id === target.id)
+        ? target.id
+          ? result.segments.find((s) => s.id === target.id)
+          : result.segments.find((s) => (s.location?.page ?? s.location?.slide) === target.page)
         : result.segments[0];
       if (target && !actual) {
         setError(
@@ -507,6 +528,35 @@ export default function LearningWorkspace({ courseId }) {
       await refresh();
     }
   }
+  const readTime = useCallback(
+    () => Math.round((player.current?.currentTime || 0) * 1000),
+    [],
+  );
+  async function openLink(link) {
+    const material = materials.find((m) => m.id === link.material_id);
+    if (!material) {
+      setError("Bu kaynak kaldırılmış olabilir. Sayfayı yenileyip yeniden dene.");
+      return;
+    }
+    const from = selected;
+    const fromSource = source;
+    await select(material, { id: link.source_id, location: link.location });
+    setTab("sayfa");
+    setLinkNotice({
+      openedId: material.id,
+      text: `${material.title} açıldı`,
+      back: from
+        ? {
+            label: from.kind === "VIDEO" ? "Videoya dön" : "Belgeye dön",
+            go: () => select(from, from.kind === "VIDEO" ? undefined : fromSource ? { id: fromSource.id, location: fromSource.location } : undefined),
+          }
+        : null,
+    });
+  }
+  const readyOf = (kinds) => materials.some((m) => m.status === "READY" && kinds.includes(m.kind));
+  const hasReadyVideo = readyOf(["VIDEO"]);
+  const hasReadyDocument = readyOf(["PDF", "PPTX"]);
+  const shownPage = viewport?.kind === "page" ? viewport.page : viewport?.kind === "slide" ? viewport.slide : null;
   async function upload(file) {
     if (!file) return;
     setUploading(true);
@@ -797,6 +847,20 @@ export default function LearningWorkspace({ courseId }) {
           >
             Alıştırma yap ↗
           </button>
+          <button className="product-link" onClick={() => navigate(`/dersler/${courseId}`)}>
+            Kapsam haritası ↗
+          </button>
+          <button
+            type="button"
+            className="workspace-toggle self-check-open"
+            aria-expanded={selfCheckOpen}
+            aria-controls="self-check-panel"
+            ref={selfCheckButton}
+            onClick={() => setSelfCheckOpen((v) => !v)}
+          >
+            <ClipboardText size={14} weight="bold" aria-hidden="true" />
+            Beni kontrol et
+          </button>
           <button
             className="workspace-toggle"
             aria-expanded={assistantOpen}
@@ -806,6 +870,37 @@ export default function LearningWorkspace({ courseId }) {
           </button>
         </div>
       </header>
+      {/* Metin, panel kapalıyken de korunur (bileşen takılı kalır, yalnızca gizlenir). */}
+      <section
+        id="self-check-panel"
+        className="self-check-panel"
+        aria-label="Beni kontrol et"
+        hidden={!selfCheckOpen}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setSelfCheckOpen(false);
+            selfCheckButton.current?.focus();
+          }
+        }}
+      >
+        <div className="self-check-head">
+          <h2>Beni kontrol et</h2>
+          <button type="button" className="product-link" onClick={() => { setSelfCheckOpen(false); selfCheckButton.current?.focus(); }}>
+            Kapat
+          </button>
+        </div>
+        <p className="product-note">
+          Konuyu kendi cümlelerinle yaz. Her iddia ders materyallerinle karşılaştırılır; puan verilmez.
+        </p>
+        <SelfCheck
+          courseId={courseId}
+          onOpenSource={(e) => {
+            // Metin ve sonuç korunur; panel kapanır ki açılan kaynak görünsün.
+            setSelfCheckOpen(false);
+            return openEvidence(e);
+          }}
+        />
+      </section>
       {error && (
         <p role="alert" className="product-error workspace-error">
           {error}
@@ -1439,6 +1534,30 @@ export default function LearningWorkspace({ courseId }) {
           </div>
           <div className="viewer-body">
           <div ref={viewerTop} />
+          {linkNotice && (
+            <p role="status" className="material-links-notice">
+              <span>{linkNotice.text}</span>
+              {linkNotice.back && (
+                <>
+                  {" · "}
+                  <button
+                    type="button"
+                    className="product-link"
+                    onClick={() => {
+                      const back = linkNotice.back;
+                      setLinkNotice(null);
+                      void back.go();
+                    }}
+                  >
+                    {linkNotice.back.label}
+                  </button>
+                </>
+              )}
+              <button type="button" className="product-link" aria-label="Bildirimi kapat" onClick={() => setLinkNotice(null)}>
+                ×
+              </button>
+            </p>
+          )}
           {!selected && (
             <WorkspaceStart
               materials={materials}
@@ -1458,6 +1577,17 @@ export default function LearningWorkspace({ courseId }) {
                 segments={segments}
                 onSource={chooseSegment}
                 onViewportChange={viewportChanged}
+                tools={
+                  hasReadyVideo && shownPage ? (
+                    <MaterialLinks
+                      mode="video"
+                      courseId={courseId}
+                      materialId={selected.id}
+                      page={shownPage}
+                      onOpen={openLink}
+                    />
+                  ) : null
+                }
                 marks={tab === "sayfa" && selected && (() => {
                             const seen = new Set();
                             const marks = turns
@@ -1512,6 +1642,15 @@ export default function LearningWorkspace({ courseId }) {
                 />
               ) : (
                 <p role="status">Video açılıyor…</p>
+              )}
+              {hasReadyDocument && url?.id === videoId && (
+                <MaterialLinks
+                  mode="page"
+                  courseId={courseId}
+                  materialId={selected.id}
+                  getTimeMs={readTime}
+                  onOpen={openLink}
+                />
               )}
               <VideoProgressPanel
                 title={selected?.title}

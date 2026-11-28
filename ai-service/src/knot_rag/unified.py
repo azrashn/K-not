@@ -120,7 +120,9 @@ class ExamFile(StrictModel):
 class Summary(StrictModel):
     focus: Literal["summary", "concepts"] = "summary"
     language: Literal["tr", "en"] = "tr"
-    evidence: list[dict] = Field(min_length=1, max_length=8)
+    evidence: list[dict] = Field(min_length=1, max_length=12)
+    # Key terms of the material (found by the backend); a hint for which concepts matter.
+    terms: list[str] = Field(default_factory=list, max_length=24)
 
 
 class QuizDraft(Explain):
@@ -389,13 +391,39 @@ class UnifiedIndex:
                     }
                 ],
             )
+            self._learn_glossary(body)
             return {"indexed": len(entries), "version": body.material.version}
+
+    def _learn_glossary(self, body: Projection) -> None:
+        """Self-check glossary of the course follows its materials. Best-effort: never fails indexing."""
+        if not os.environ.get("STORAGE_ROOT"):
+            return
+        try:
+            from knot_rag import self_check_glossary as glossary
+
+            if glossary.update_material(
+                body.course_id, body.material.id, body.material.version, [s.text for s in body.segments]
+            ):
+                glossary.fill_in_background(body.course_id, body.material.id)
+        except Exception:
+            pass
 
     def delete(self, course_id: str, material_id: str):
         from knot_rag.visuals import purge
 
         if os.environ.get("STORAGE_ROOT"):
+            try:
+                from knot_rag.self_check_glossary import remove_material
+
+                remove_material(course_id, material_id)
+            except Exception:
+                pass
+
+        if os.environ.get("STORAGE_ROOT"):
             purge(course_id, material_id)
+            from knot_rag.frame_text import purge as purge_frame_text
+
+            purge_frame_text(course_id, material_id)
         with self.lock:
             col = self.collection()
             col.delete(
@@ -809,6 +837,51 @@ def install(app, components, auth):
     router.add_api_route("/state", index.state, methods=["POST"])
     router.add_api_route("/index", index.upsert, methods=["POST"])
     router.add_api_route("/search", index.search, methods=["POST"])
+
+    @router.post("/links")
+    def links(body: dict = Body(...)):
+        from pydantic import ValidationError
+        from fastapi.exceptions import RequestValidationError
+        from knot_rag.links import Links, find_links
+
+        try:
+            request = Links.model_validate(body)
+        except ValidationError as exc:
+            raise RequestValidationError(exc.errors(include_url=False)) from exc
+        return find_links(index, request)
+
+    @router.post("/self-check")
+    def self_check_route(body: dict = Body(...)):
+        from pydantic import ValidationError
+        from fastapi.exceptions import RequestValidationError
+        from knot_rag.self_check import SelfCheck, self_check
+
+        try:
+            request = SelfCheck.model_validate(body)
+        except ValidationError as exc:
+            raise RequestValidationError(exc.errors(include_url=False)) from exc
+        return self_check(index, request)
+
+    @router.post("/self-check/web")
+    def self_check_web_route(body: dict = Body(...)):
+        from knot_rag.self_check_web import web_check
+
+        claim = body.get("claim") if isinstance(body, dict) else None
+        if not isinstance(claim, str) or not claim.strip() or len(claim) > 600 or set(body) - {"claim"}:
+            raise HTTPException(422, "claim must be a non-empty text of at most 600 characters")
+        return web_check(claim.strip())
+
+    @router.post("/frame-text")
+    def frame_texts(body: dict = Body(...)):
+        from pydantic import ValidationError
+        from fastapi.exceptions import RequestValidationError
+        from knot_rag.frame_text import FrameText, save_batch
+
+        try:
+            request = FrameText.model_validate(body)
+        except ValidationError as exc:
+            raise RequestValidationError(exc.errors(include_url=False)) from exc
+        return save_batch(request)
 
     @router.post("/extract")
     def extract(body: Extract):

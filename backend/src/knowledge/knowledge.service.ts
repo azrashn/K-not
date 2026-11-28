@@ -14,9 +14,12 @@ import { LearningHistoryService } from "../learning/history.service";
 import { resolveScope, validateViewport, inViewport } from "./context";
 import { pickSpread, verifiedSummaryItems, SummaryFocus } from "./summary";
 import { FIND_MIN, findInSegments } from "./find";
+import { TtlLru, bucketTime } from "./links-cache";
 import { correctionsDigest } from "../videos/transcript-corrections";
 import { STUDY_FILE_MAX_BYTES, mbText } from "../common/limits";
 import { boardSteps } from "../board/steps";
+import { cleanSelfCheck, cleanWebCheck } from "./self-check";
+import { extractSummary, selectKeyPages } from "./summary-extract";
 
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -55,7 +58,15 @@ const STEP_ANSWERS = new Set([
 export class KnowledgeService {
   private readonly receipts = new Map<string, Receipt>();
   private readonly limiter = new RateLimiter(15);
+  // Self-check has its own budget: it must not be starved by chat questions (and the other way round).
+  private readonly selfLimiter = new RateLimiter(10);
+  private readonly webLimiter = new RateLimiter(6);
+  private readonly prepareLimiter = new RateLimiter(12);
   private readonly synchronizing = new Map<string, Promise<void>>();
+  private readonly linkCache = new TtlLru<{ material_id: string; links: any[]; preparing: boolean }>(200, 10 * 60_000);
+  // Scene frames of a video are read (OCR) once, in the background; a failure is remembered 10 minutes.
+  private readonly frameJobs = new Map<string, Promise<void>>();
+  private readonly frameFailed = new TtlLru<true>(100, 10 * 60_000);
   private readonly practices = new Map<
     string,
     {
@@ -520,6 +531,180 @@ export class KnowledgeService {
       segments_searched: preview.segments.length,
     };
   }
+  /** Starts reading the video's scene frames, unless that is already running or failed lately.
+   *  Returns true while frames are expected to become available. */
+  private prepareFrames(user: AuthUser, course: string, m: Material): boolean {
+    const key = `${course}:${m.id}:${m.version}`;
+    if (this.frameJobs.has(key)) return true;
+    if (this.frameFailed.get(key)) return false;
+    const job = (async () => {
+      const { frames } = await this.videos.frames(user, course, m.source_id);
+      if (!frames.length) throw new Error("no frames");
+      const batch = 6;
+      for (let i = 0; i < frames.length; i += batch) {
+        const out: any[] = [];
+        for (let j = i; j < Math.min(i + batch, frames.length); j++) {
+          const f = frames[j];
+          const next = frames[j + 1];
+          const res = await this.videos.media(user, course, m.source_id, f.index);
+          out.push({
+            start_ms: f.timestamp_ms,
+            end_ms: next ? Math.max(next.timestamp_ms, f.timestamp_ms + 1) : f.timestamp_ms + 60_000,
+            image_base64: Buffer.from(await res.arrayBuffer()).toString("base64"),
+          });
+        }
+        await this.call("POST", "/frame-text", {
+          course_id: course,
+          material_id: m.id,
+          version: m.version,
+          first: i === 0,
+          final: i + batch >= frames.length,
+          frames: out,
+        });
+      }
+    })()
+      .catch(() => {
+        this.frameFailed.set(key, true);
+      })
+      .finally(() => {
+        this.frameJobs.delete(key);
+      });
+    this.frameJobs.set(key, job);
+    return true;
+  }
+  /** Pages/slides <-> video moments that look like the same explanation. An estimate from text
+   *  similarity, returned as-is; an empty list is a valid, honest answer. */
+  async links(
+    user: AuthUser,
+    course: string,
+    materialId: string,
+    q: { page?: number; time_ms?: number },
+  ) {
+    if ((q.page === undefined) === (q.time_ms === undefined))
+      throw new ApiError("VALIDATION_ERROR", "page veya time_ms'den yalnızca biri verilmelidir.");
+    const materials = await this.materials(user, course);
+    const m = materials.find((m) => m.id === materialId && m.status === "READY");
+    if (!m) throw notFound("Material");
+    if (q.page !== undefined ? m.kind !== "PDF" && m.kind !== "PPTX" : m.kind !== "VIDEO")
+      throw new ApiError(
+        "VALIDATION_ERROR",
+        q.page !== undefined ? "page yalnızca PDF veya sunum için kullanılır." : "time_ms yalnızca video için kullanılır.",
+      );
+    const ready = materials.filter((x) => x.status === "READY");
+    const at = q.page !== undefined ? q.page : bucketTime(q.time_ms as number);
+    // The key covers who asks (private materials differ per user) and every ready version.
+    const key = [
+      user.id,
+      course,
+      m.id,
+      m.version,
+      q.page !== undefined ? "p" : "t",
+      at,
+      hash(ready.map((x) => x.id + x.version).sort().join()),
+    ].join("|");
+    const cached = this.linkCache.get(key);
+    if (cached) return cached;
+    await this.sync(user, course, ready);
+    const found = await this.call("POST", "/links", {
+      ...this.manifest(course, ready),
+      material_id: m.id,
+      version: m.version,
+      ...(q.page !== undefined ? { page: q.page } : { time_ms: at }),
+    });
+    // Videos whose on-screen text has not been read yet: read it in the background and say so.
+    let preparing = false;
+    for (const id of Array.isArray(found?.frames_missing) ? found.frames_missing : []) {
+      const video = ready.find((x) => x.id === id && x.kind === "VIDEO");
+      if (video && this.prepareFrames(user, course, video)) preparing = true;
+    }
+    const result = {
+      material_id: m.id,
+      links: (Array.isArray(found?.links) ? found.links : []).slice(0, 3),
+      preparing,
+    };
+    if (!preparing) this.linkCache.set(key, result);
+    return result;
+  }
+  async selfCheck(
+    user: AuthUser,
+    course: string,
+    body: { text: string; material_ids?: string[]; offset?: number },
+  ) {
+    if (!this.selfLimiter.take(user.id))
+      throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
+    const materials = await this.materials(user, course);
+    const scoped = resolveScope(
+      materials,
+      undefined,
+      body.material_ids?.length
+        ? { mode: "selected", material_ids: body.material_ids }
+        : { mode: "course" },
+    );
+    if (!scoped.length)
+      throw new ApiError(
+        "VALIDATION_ERROR",
+        "Kontrol için hazır materyal yok. Önce bir materyal yükleyin.",
+      );
+    await this.sync(user, course, scoped);
+    // The text is only forwarded; it is never logged or stored.
+    const r = await this.ai.call("POST", "/api/v1/knowledge/self-check", {
+      body: { ...this.manifest(course, scoped), text: body.text, offset: body.offset ?? 0 },
+      timeoutMs: 90000,
+    });
+    if (r.kind === "timeout")
+      throw new ApiError(
+        "PROVIDER_TIMEOUT",
+        "Kontrol beklenenden uzun sürdü. Metni kısaltıp yeniden deneyin.",
+      );
+    if (r.kind === "response" && r.status === 422)
+      throw new ApiError("VALIDATION_ERROR", "Metin kontrol edilemedi. Boş olmayan, en fazla 4000 karakterlik bir metin yazın.");
+    if (r.kind !== "response" || r.status !== 200)
+      throw new ApiError(
+        "AI_SERVICE_UNAVAILABLE",
+        "Kontrol şu anda yapılamadı. Yeniden deneyin.",
+      );
+    return cleanSelfCheck(
+      r.body,
+      new Map(scoped.map((m) => [m.id, { title: m.title, kind: m.kind }])),
+    );
+  }
+  /** How many ready materials are not in the search index yet (they are prepared on first use, which can take
+   *  minutes). Shown to the student while a check waits. */
+  async selfCheckReadiness(user: AuthUser, course: string) {
+    const ready = (await this.materials(user, course)).filter((m) => m.status === "READY");
+    if (!ready.length) return { total: 0, pending: 0, preparing: false };
+    const state = await this.call("POST", "/state", this.manifest(course, ready));
+    const pending = ready.filter((m) => state.versions?.[m.id] !== m.version);
+    return {
+      total: ready.length,
+      pending: pending.length,
+      preparing: pending.some((m) => this.synchronizing.has(course + ":" + m.id)),
+    };
+  }
+  /** Starts preparing the materials in the background (nothing is waited for). */
+  async selfCheckPrepare(user: AuthUser, course: string) {
+    if (!this.prepareLimiter.take(user.id))
+      throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
+    const ready = (await this.materials(user, course)).filter((m) => m.status === "READY");
+    if (ready.length) void this.sync(user, course, ready).catch(() => undefined);
+    return { started: ready.length > 0 };
+  }
+  /** Optional web check of ONE claim, started by the student. Only the claim text leaves; the answer is
+   *  kept apart from the course materials (see ai-service self_check_web.py). */
+  async selfCheckWeb(user: AuthUser, course: string, claim: string) {
+    await this.access.requireMember(user, course);
+    if (!this.webLimiter.take(user.id))
+      throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
+    const r = await this.ai.call("POST", "/api/v1/knowledge/self-check/web", {
+      body: { claim },
+      timeoutMs: 30000,
+    });
+    if (r.kind === "timeout")
+      throw new ApiError("PROVIDER_TIMEOUT", "Web araması uzun sürdü. Daha sonra yeniden deneyin.");
+    if (r.kind !== "response" || r.status !== 200)
+      throw new ApiError("AI_SERVICE_UNAVAILABLE", "Web araması şu anda yapılamadı.");
+    return cleanWebCheck(r.body);
+  }
   async summarize(
     user: AuthUser,
     course: string,
@@ -537,11 +722,41 @@ export class KnowledgeService {
         "VALIDATION_ERROR",
         "Bu materyalde özetlenecek metin yok.",
       );
-    const picked = pickSpread(usable, 8);
+    // The model reads the pages that say the most (one per section of the material, chosen by the key terms
+    // the material itself stresses), not an even sample that may be title slides.
+    const { picked, terms: keyTerms } = selectKeyPages(usable, 10);
+    let items: any[] = [];
+    let failure: ApiError | null = null;
+    try {
+      items = await this.modelSummary(focus, picked, keyTerms);
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      failure = e;
+    }
+    if (!items.length) {
+      // The model could not give a verifiable summary: the key sentences of the whole material, selected
+      // (not rewritten), are better than nothing and say so ("method").
+      const extracted = extractSummary(focus, usable);
+      if (extracted.length)
+        return { material: preview.material, focus, status: "SOURCE_VERIFIED", method: "extractive", items: extracted };
+      throw failure ?? new ApiError("GENERATION_FAILED", "Özet kaynak doğrulamasından geçmedi; yayınlanmadı.");
+    }
+    return {
+      material: preview.material,
+      focus,
+      status: "SOURCE_VERIFIED",
+      method: "model",
+      items,
+    };
+  }
+  /** The model writes the points from the pages that say the most; a point stays only when its quote is a
+   *  literal piece of the page it cites. */
+  private async modelSummary(focus: SummaryFocus, picked: any[], keyTerms: string[]) {
     const r = await this.ai.call("POST", "/api/v1/knowledge/summary", {
       body: {
         focus,
         language: "tr",
+        terms: keyTerms,
         evidence: picked.map((s: any) => ({
           id: s.id,
           text: s.text,
@@ -576,12 +791,7 @@ export class KnowledgeService {
         "GENERATION_FAILED",
         "Özet kaynak doğrulamasından geçmedi; yayınlanmadı.",
       );
-    return {
-      material: preview.material,
-      focus,
-      status: "SOURCE_VERIFIED",
-      items,
-    };
+    return items;
   }
   async visual(user: AuthUser, course: string, id: string, page: number) {
     const m = (await this.materials(user, course)).find(

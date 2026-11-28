@@ -13,7 +13,10 @@ import LearningWorkspace from "../../src/pages/LearningWorkspace";
 import { api } from "../../src/api/endpoints";
 vi.mock("../../src/api/endpoints");
 const nav = vi.hoisted(() => vi.fn());
-vi.mock("../../src/app/store", () => ({ useApp: () => ({ navigate: nav }) }));
+const pendingIntent = vi.hoisted(() => ({ value: null }));
+vi.mock("../../src/app/store", () => ({
+  useApp: () => ({ navigate: nav, takeIntent: () => { const v = pendingIntent.value; pendingIntent.value = null; return v; } }),
+}));
 vi.mock("../../src/hooks/useVideoProgress", () => ({
   useVideoProgress: () => ({
     flushForQuestion: vi.fn().mockResolvedValue(true),
@@ -399,4 +402,50 @@ test("an answer without steps (or with an empty list) stays a text answer", asyn
   const show = screen.getByRole("button", { name: "Tahtada göster" });
   expect(show).toBeDisabled();
   expect(show).toHaveAttribute("title", "Tahtada anlatılabilir bir cevap yok");
+});
+const video = { id: "video_v", kind: "VIDEO", source_id: "v", title: "Hafta 3 dersi", status: "READY" };
+const videoSegment = { id: "b".repeat(64), text: "TCP SYN gönderir.", location: { kind: "video", start_ms: 312000, end_ms: 340000 } };
+async function openSlide(user) {
+  render(<LearningWorkspace courseId="course" />);
+  await screen.findByRole("heading", { name: "Physics" });
+  await user.click((await screen.findAllByRole("button", { name: /Water cycle/ }))[0]);
+  await screen.findByRole("region", { name: "Özgün materyal görünümü" });
+}
+test("'Videoda anlatılışı' is hidden while the course has no ready video", async () => {
+  const user = userEvent.setup();
+  await openSlide(user);
+  expect(screen.queryByRole("button", { name: "Videoda anlatılışı" })).toBeNull();
+});
+test("with a ready video the slide's link opens the video at that moment and says what was opened", async () => {
+  const user = userEvent.setup();
+  api.knowledgeMaterials.mockResolvedValue({ materials: [m, video] });
+  api.materialLinks.mockResolvedValue({
+    links: [{ source_id: videoSegment.id, material_id: video.id, title: video.title, kind: "VIDEO", location: videoSegment.location, shared_terms: ["TCP"], estimated: true }],
+  });
+  api.knowledgePreview.mockImplementation(async (_c, id) =>
+    id === video.id ? { material: video, segments: [videoSegment] } : { material: m, segments: [evidence] },
+  );
+  api.videoFile.mockResolvedValue(new Blob(["v"]));
+  await openSlide(user);
+  await user.click(await screen.findByRole("button", { name: "Videoda anlatılışı" }));
+  expect(api.materialLinks).toHaveBeenCalledWith("course", m.id, { page: expect.any(Number) }, expect.any(AbortSignal));
+  await user.click(within(await screen.findByRole("region", { name: "Videoda benzer anlatımlar" })).getByRole("button", { name: /Hafta 3 dersi/ }));
+  await waitFor(() => expect(api.knowledgePreview).toHaveBeenCalledWith("course", video.id, expect.any(AbortSignal)));
+  expect(await screen.findByText("Hafta 3 dersi açıldı")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Belgeye dön" })).toBeInTheDocument();
+});
+test("çalışma alanından Kapsam haritasına gidilir", async () => {
+  const user = userEvent.setup();
+  render(<LearningWorkspace courseId="course" />);
+  await screen.findByRole("heading", { name: "Physics" });
+  await user.click(screen.getByRole("button", { name: /Kapsam haritası/ }));
+  expect(nav).toHaveBeenCalledWith("/dersler/course");
+});
+test("Kapsam haritasından gelen sayfa çalışma masasında doğrudan açılır", async () => {
+  pendingIntent.value = { openPage: { materialId: m.id, page: 2 } };
+  render(<LearningWorkspace courseId="course" />);
+  await waitFor(() =>
+    expect(api.activity).toHaveBeenCalledWith("course", { material_id: m.id, segment_id: evidence.id }),
+  );
+  expect(screen.queryByText(/Kaynak güncellenmiş/)).not.toBeInTheDocument();
 });
