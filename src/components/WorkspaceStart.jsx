@@ -1,5 +1,6 @@
 import { Btn } from "./ui";
 import { recommendedMaterial } from "../lib/last-material";
+import { displayTitle } from "../lib/material-title.js";
 
 const KIND = { PDF: "PDF", PPTX: "Sunum", TXT: "Metin", VIDEO: "Video" };
 
@@ -23,7 +24,7 @@ export default function WorkspaceStart({ materials, lastId, onOpen }) {
       <h3>Buradan başla</h3>
       <p>
         {resumed ? "En son bu materyaldeydin:" : "Önerilen ilk materyal:"}{" "}
-        <strong>{material.title}</strong> <span className="source-badge">{KIND[material.kind] || material.kind}</span>
+        <strong title={material.title}>{displayTitle(material.title)}</strong> <span className="source-badge">{KIND[material.kind] || material.kind}</span>
       </p>
       <Btn onClick={() => onOpen(material)}>Birlikte öğren</Btn>
       {others.length > 0 && (
@@ -32,8 +33,8 @@ export default function WorkspaceStart({ materials, lastId, onOpen }) {
           <ul>
             {others.map((m) => (
               <li key={m.id}>
-                <button type="button" className="product-link" onClick={() => onOpen(m)}>
-                  {m.title}
+                <button type="button" className="product-link" title={m.title} onClick={() => onOpen(m)}>
+                  {displayTitle(m.title)}
                 </button>
                 <span className="source-badge"> {KIND[m.kind] || m.kind}</span>
               </li>

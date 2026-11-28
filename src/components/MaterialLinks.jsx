@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { FilmStrip, FileText } from "@phosphor-icons/react";
 import { api } from "../api/endpoints";
 import { videoErrorText } from "../lib/video";
+import { displayTitle } from "../lib/material-title.js";
 
 // "Where was this explained?" Both directions share one panel:
 //   mode="video": a page/slide is open -> video moments that sound alike.
@@ -176,7 +177,7 @@ export default function MaterialLinks({ mode, courseId, materialId, page, getTim
                     }}
                   >
                     <span className="material-links-title" title={l.title}>
-                      {l.title}
+                      {displayTitle(l.title)}
                     </span>
                     <span className="material-links-place">{place(l.location)}</span>
                     <span className="material-links-basis">

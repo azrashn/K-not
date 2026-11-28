@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api/endpoints";
 import { videoErrorText } from "../lib/video";
+import { displayTitle } from "../lib/material-title.js";
 
 const MAX_CHARS = 4000;
 // Etiket yalnızca kayıtlı kaynakla karşılaştırmanın sonucudur; not ya da puan değildir.
@@ -329,9 +330,10 @@ export default function SelfCheck({ courseId, onOpenSource }) {
                         <button
                           type="button"
                           className="product-link"
+                          title={s.title || undefined}
                           onClick={() => onOpenSource({ material_id: s.material_id, id: s.source_id })}
                         >
-                          Kaynağa git · {s.title}
+                          Kaynağa git · {displayTitle(s.title)}
                           {place(s.location) ? ` · ${place(s.location)}` : ""}
                         </button>
                       </div>

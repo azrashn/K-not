@@ -144,3 +144,14 @@ test('the panel is placed against the window: never wider than the screen, never
   expect(parseInt(narrow.style.width, 10)).toBe(300 - 16)
   spy.mockRestore()
 })
+
+test('a long file name shows without its extension; the full name stays in the title attribute', async () => {
+  const user = userEvent.setup()
+  const name = '1.1 Introduction (reposted) - What is the Internet.mp4'
+  api.materialLinks.mockResolvedValue({ links: [{ ...videoLink, title: name }] })
+  videoPanel()
+  await user.click(screen.getByRole('button', { name: 'Videoda anlatılışı' }))
+  const region = await screen.findByRole('region', { name: 'Videoda benzer anlatımlar' })
+  const shown = within(region).getByText('1.1 Introduction (reposted) - What is the Internet')
+  expect(shown).toHaveAttribute('title', name)
+})
