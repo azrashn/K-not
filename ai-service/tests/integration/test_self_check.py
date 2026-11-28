@@ -542,3 +542,18 @@ def test_a_lucky_dictionary_translation_never_hides_a_conflict_found_through_the
     finally:
         sc.glossary.course_pairs = original
     assert only(r)["label"] == "CONFLICTS"
+
+
+def test_translation_words_are_not_shown_as_the_students_missing_terms():
+    # Türkçe iddia, İngilizce materyal: karşılaştırma çeviri üzerinden yapılır; çevirinin "every",
+    # "operation" kelimeleri öğrencinin yazmadığı kelimelerdir ve eksik terim olarak gösterilmez.
+    e = Env()
+    e.add("pdf_en", [("Pipelining is a technique where multiple instructions are overlapped in execution. "
+                      "Each instruction is divided into stages and the processor completes one stage per clock cycle.", 3)])
+    text = "Boru hattı, birden fazla komutun yürütülmesini örtüştüren bir tekniğidir; her işlemde."
+    translation = "Pipelining is a technique that overlaps the execution of multiple instructions in every operation."
+    result = self_check(e.index, SelfCheck(course_id=COURSE, materials=e.materials, text=text),
+                        translate=lambda texts, lang: [translation] * len(texts))
+    c = only(result)
+    assert c["label"] in ("IN_SOURCE", "PARTIAL")
+    assert "every" not in c["missing_terms"] and "operation" not in c["missing_terms"]
