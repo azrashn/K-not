@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ensureMysql, listeningPids, tcpReachable } from './lib/ops.mjs'
+import { backendBuildState } from './lib/build-check.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const BACKEND = path.join(ROOT, 'backend')
@@ -69,6 +70,22 @@ function launch(name, file, args, cwd) {
 
 async function start() {
   const venvPy = path.join(AI, '.venv', WIN ? 'Scripts' : 'bin', WIN ? 'python.exe' : 'python')
+  // main çekildikten sonra backend derlenmezse eski dist çalışır ve yeni uçlar 404 verir: kaynak yeniyse derle.
+  // KNOT_SKIP_BUILD=1 bu adımı atlar (yalnızca uyarır).
+  if (existsSync(path.join(BACKEND, 'node_modules'))) {
+    const build = backendBuildState(BACKEND)
+    if (build.stale && process.env.KNOT_SKIP_BUILD === '1') {
+      console.warn(`  ! Backend derlemesi eski (${build.reason}); KNOT_SKIP_BUILD=1 olduğu için derlenmedi. Yeni uçlar 404 verebilir.`)
+    } else if (build.stale) {
+      console.log(`  Backend derleniyor (${build.reason})…`)
+      const r = spawnSync(WIN ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd: BACKEND, stdio: 'inherit', shell: WIN })
+      if (r.status !== 0) {
+        console.error('HATA: backend derlenemedi; servisler başlatılmadı. Ayrıntı yukarıda (cd backend && npm run build).')
+        process.exit(1)
+      }
+      console.log('  ✓ Backend derlendi')
+    }
+  }
   const missing = [
     [path.join(ROOT, 'node_modules'), 'ön yüz bağımlılıkları'],
     [path.join(BACKEND, 'dist', 'main.js'), 'backend derlemesi'],
