@@ -521,16 +521,22 @@ def own_missing_terms(statement: str, missing: list[str]) -> list[str]:
     The comparison works on folded keys ("tekniğidir" -> "teknigidir" in a dictionary translation) and,
     for a claim in another language than the materials, on a translation: its words ("operation",
     "every") are not the student's. A term is kept only when a word of the statement has the same stem;
-    it is shown in the statement's own spelling. A translation word without one is dropped: the label
+    it is shown in the statement's own spelling; a translation word is first put back through the glossary
+    ("operation" -> "işlem"). A translation word that still has no match is dropped: the label
     (partly found) still tells the student, a word they never wrote would only confuse them."""
     surface = []
     for m in re.finditer(r"[^\W_]+", statement):
         word = m.group(0)
         surface.append((word, stem(fold(word))))
+    language = language_of(statement)
     out: list[str] = []
     for term in missing:
         key = stem(fold(term))
         word = next((w for w, s in surface if stems_match(s, key)), None)
+        back = None if word else dictionary_translate(term, language)  # "operation" -> "işlem": the student's own word
+        if back:
+            found = [next((w for w, s in surface if stems_match(s, stem(fold(b)))), None) for b in back.split()]
+            word = " ".join(found) if all(found) else None  # "handshake" -> "el sıkışma", both words written
         if word and word not in out:
             out.append(word)
     return out
