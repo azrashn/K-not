@@ -63,6 +63,7 @@ Uygulama: http://localhost:5173. İlk açılışta AI servisi gömme modelini in
 | Yüklenen PDF "Hazırlanıyor"da kalıyor | `RAG_INTERNAL_API_TOKEN`/`INGEST_CALLBACK_TOKEN`/`STORAGE_ROOT` backend ve ai-service'te aynı olmalı, `INGEST_ENABLED=true` olmalı → `npm run setup` eşitler. |
 | Özgün sayfa görüntüsü yok | Poppler (`pdftoppm`) kur (yukarıda); PPTX için ayrıca Docker açık olmalı. |
 | Video yükleme / "video servisi" hatası | Harici MomentSearch motoru kurulu ve çalışır değil, ya da FFmpeg PATH'te değil. |
+| Quiz: "Soru yazan yerel modele ulaşılamadı" | `ai-service/.env` içinde `QUIZ_LLM_BASE_URL`/`QUIZ_LLM_MODEL` (boşsa `UNIFIED_LLM_*`) dolu olmalı, ör. `http://127.0.0.1:11434/v1` ve `qwen3:4b-instruct`. Ollama açık mı ve model yüklü mü: `curl http://127.0.0.1:11434/api/tags` (yoksa `ollama serve`, `ollama pull qwen3:4b-instruct`, ~2.5 GB). 11436 video motorunun kendi Ollama'sıdır, quiz için değil. `QUIZ_ENGINE` backend ve ai-service'te aynı olmalı. Hangi adres/modelin denendiği `logs/ai.err.log` içinde `quiz_model_unreachable` satırında yazar. |
 | `Port 5173/3000/8100 in use` | `npm run doctor` portu tutan PID'yi gösterir. Önce `npm run stop:all`; başka program tutuyorsa onu kapat (Windows: `taskkill /PID <numara> /F`). |
 | Docker yeniden başladıktan sonra `pool timeout` / veritabanına bağlanılamıyor | `knot_mysql` konteyneri kendiliğinden açılmaz. `npm run start:all` açar; elle: `docker start knot_mysql`, sağlıklı olana kadar bekleyin. |
 | `npm ci` "lock file" uyarısı / eski Node | Node >= 20.19 kullan (`node -v`); `nvm use` (`.nvmrc`). |
