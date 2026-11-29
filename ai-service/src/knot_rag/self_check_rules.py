@@ -100,6 +100,16 @@ def _hits(words: list[str], stems: tuple[str, ...]) -> list[str]:
     return out
 
 
+# Words that only name the KIND of thing ("TCP is a connectionless protocol"): the statement is about TCP and
+# its property, so the sentence that says the opposite need not repeat the kind.
+_ACRONYM = re.compile(r"(?<![A-Za-z])[A-Z][A-Z0-9]{1,9}(?![A-Za-z])")
+_CATEGORY = ("protocol", "protokol", "method", "yontem", "technique", "teknik", "algorithm", "algoritma")
+
+
+def _category(word: str) -> bool:
+    return any(word.startswith(c) and len(word) - len(c) <= 5 for c in _CATEGORY)
+
+
 def antonym_conflict(claim: str, window: str, min_shared: int = 3) -> dict | None:
     """The claim uses one word of an opposite pair, the sentence the other, and the rest of the claim
     is in the sentence."""
@@ -113,12 +123,17 @@ def antonym_conflict(claim: str, window: str, min_shared: int = 3) -> dict | Non
             if not in_claim or not in_window or _hits(ww, a) or _hits(cw, b):
                 continue
             hit_parts = {part for hit in in_claim for part in hit.split("-")}  # "connection-oriented" also made "connection", "oriented"
-            rest = [t for t in dict.fromkeys(cw) if t not in in_claim and t not in hit_parts and len(t) >= 3 and t not in {"the", "and", "that", "with"}]
+            rest = [t for t in dict.fromkeys(cw) if t not in in_claim and t not in hit_parts and len(t) >= 3
+                    and t not in {"the", "and", "that", "with"} and not _category(t)]
             window_stems = {stem(t) for t in ww}
             shared = [t for t in rest if stem(t) in window_stems or stem_in(stem(t), window_stems)]
             # A short claim ("TCP is connectionless") has few other words: then ALL of them must be in the
             # sentence, and the sentence must be one line (size 1 is the caller's choice for short claims).
             needed = min(min_shared, len(rest)) if rest else 0
+            if len(rest) < min_shared and _ACRONYM.findall(window) and not set(_ACRONYM.findall(window)) <= set(_ACRONYM.findall(claim)):
+                # A short claim rests on its subject alone; a sentence that also names another subject
+                # ("TCP vs UDP: connection-oriented …") may say the opposite word about that one.
+                continue
             if needed >= 1 and len(shared) >= needed and len(shared) / max(1, len(rest)) >= (0.7 if len(rest) >= min_shared else 1.0):
                 return {"kind": "ANTONYM", "claim": [in_claim[0]], "source": [in_window[0]]}
     return None
