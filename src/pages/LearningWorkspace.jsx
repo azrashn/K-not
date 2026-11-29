@@ -11,7 +11,7 @@ import { useVideoProgress } from "../hooks/useVideoProgress";
 import { videoTime, videoErrorText } from "../lib/video";
 import DocumentCanvas from "../components/DocumentCanvas";
 import VideoProgressPanel from "../components/VideoProgressPanel";
-import { MaterialRename } from "../components/ProductUI";
+import { EmptyState, MaterialRename } from "../components/ProductUI";
 import MaterialSummary from "../components/MaterialSummary";
 import ClaimSupport from "../components/ClaimSupport";
 import MaterialFind from "../components/MaterialFind";
@@ -22,6 +22,8 @@ import WorkspaceStart from "../components/WorkspaceStart";
 import RichText from "../components/RichText";
 import { lastMaterial, rememberMaterial } from "../lib/last-material";
 import { mb, useLimits } from "../lib/limits";
+import { isFailed, sizeHint, uploadProblem } from "../lib/upload-check";
+import MaterialProblem from "../components/MaterialProblem";
 import StepBoard from "../components/board/StepBoard";
 import { hasSteps } from "../lib/board/content";
 
@@ -118,6 +120,8 @@ export default function LearningWorkspace({ courseId }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [uploading, setUploading] = useState(false);
+  // Ders yoksa ya da öğrenci üye değilse çalışma alanı hiç çizilmez (soru kutusu, yükleme yok).
+  const [missing, setMissing] = useState(false);
   const [loading, setLoading] = useState(true),
     [confirmDelete, setConfirmDelete] = useState(false);
   const [chats, setChats] = useState([]),
@@ -290,6 +294,10 @@ export default function LearningWorkspace({ courseId }) {
   // Opening a page/video from a similar-explanation link changes only what is shown. The
   // conversation, references and scope stay as they are; the student is told and can go back.
   const [linkNotice, setLinkNotice] = useState(null);
+  // Sekme başlığı dersin adını söyler (App yalnız sayfa türünü bilir).
+  useEffect(() => {
+    if (course?.name) document.title = `${course.name} — K-not`;
+  }, [course?.name]);
   useEffect(() => {
     setLinkNotice((n) => (n && n.openedId === selected?.id ? n : null));
   }, [selected?.id]);
@@ -397,8 +405,10 @@ export default function LearningWorkspace({ courseId }) {
   );
   useEffect(() => {
     const abort = new AbortController();
+    setMissing(false);
     refresh(abort.signal).catch((e) => {
       if (e.name !== "AbortError") {
+        if (e.status === 403 || e.status === 404) setMissing(true);
         setError(videoErrorText(e));
         setLoading(false);
       }
@@ -575,7 +585,23 @@ export default function LearningWorkspace({ courseId }) {
   }
   // Birden çok dosya seçilirse sırayla yüklenir; her biri ayrı iş olarak kuyruğa girer.
   async function uploadMany(files) {
-    for (const file of files) await upload(file);
+    const problems = files.map((f) => uploadProblem(f, uploadMode, limits)).filter(Boolean);
+    const sendable = files.filter((f) => !uploadProblem(f, uploadMode, limits));
+    for (const file of sendable) await upload(file);
+    // Reddedilen dosyaların nedeni, gönderilenlerin hatalarından sonra da görünür kalsın.
+    if (problems.length) setError(problems.join(" "));
+  }
+  async function retrySelected() {
+    setUploading(true);
+    try {
+      if (selected.kind === "PDF") await api.retry(selected.source_id);
+      else await api.retryVideo(courseId, selected.source_id);
+      await refresh();
+    } catch (e) {
+      setError(videoErrorText(e));
+    } finally {
+      setUploading(false);
+    }
   }
   async function ask(
     event,
@@ -822,6 +848,21 @@ export default function LearningWorkspace({ courseId }) {
     );
   }
 
+  if (missing)
+    return (
+      <PageFrame max="max-w-[110rem]" className="learning-page">
+        <MobileBar />
+        <EmptyState
+          title="Bu ders bulunamadı"
+          action={
+            <Btn onClick={() => navigate("/dersler")}>Derslerime dön</Btn>
+          }
+        >
+          Ders silinmiş olabilir ya da bu derse erişim yetkin yok.
+        </EmptyState>
+      </PageFrame>
+    );
+
   return (
     <PageFrame max="max-w-[110rem]" className="learning-page">
       <MobileBar />
@@ -982,8 +1023,8 @@ export default function LearningWorkspace({ courseId }) {
                     : "Belge yükle"}
                 <small>
                   {uploadMode === "video"
-                    ? `MP4 / WebM · ${mb(limits.video_bytes)}`
-                    : `PDF / PPTX / TXT · PPTX ve TXT: ${mb(limits.study_file_bytes)}`}
+                    ? sizeHint("video", limits)
+                    : sizeHint("document", limits)}
                 </small>
               </button>
               <input
@@ -1170,7 +1211,8 @@ export default function LearningWorkspace({ courseId }) {
                   <CopyButton text={shownTurn.answer || ""} onError={() => setError("Yanıt kopyalanamadı.")} />
                 </div>
               )}
-              {shownTurn && (
+              {/* Yazılı görünümde soru zaten sohbet balonunda: başlıkta ikinci kez çizilmez. */}
+              {boardVisible && shownTurn && (
                 <div className="active-question" key={`q-${turns.indexOf(shownTurn)}`} title={shownTurn.question || "Önceki soru"}>
                   <span>SEN</span>
                   <p>{shownTurn.question || "Önceki soru"}</p>
@@ -1427,7 +1469,7 @@ export default function LearningWorkspace({ courseId }) {
             <span className="product-eyebrow">
               {selected?.kind || "Çalışma alanı"}
             </span>
-            <h2>{selected?.title || "Kaynağın burada açılacak"}</h2>
+            <h2 title={selected?.title || undefined}>{selected?.title || "Kaynağın burada açılacak"}</h2>
           </header>
           {selected && selected.status === "READY" && (
             <div className="viewer-tabs" role="tablist" aria-label="Kaynak görünümü">
@@ -1459,19 +1501,7 @@ export default function LearningWorkspace({ courseId }) {
                 <button
                   className="product-link"
                   disabled={uploading}
-                  onClick={async () => {
-                    setUploading(true);
-                    try {
-                      if (selected.kind === "PDF")
-                        await api.retry(selected.source_id);
-                      else await api.retryVideo(courseId, selected.source_id);
-                      await refresh();
-                    } catch (e) {
-                      setError(videoErrorText(e));
-                    } finally {
-                      setUploading(false);
-                    }
-                  }}
+                  onClick={retrySelected}
                 >
                   İşlemeyi yeniden dene
                 </button>
@@ -1554,6 +1584,18 @@ export default function LearningWorkspace({ courseId }) {
                 ×
               </button>
             </p>
+          )}
+          {selected && isFailed(selected) && (
+            <MaterialProblem
+              material={selected}
+              busy={uploading}
+              onRetry={retrySelected}
+              onReupload={() => {
+                setUploadMode(selected.kind === "VIDEO" ? "video" : "document");
+                // Bağlantı sekmesi açıksa dosya alanı bir sonraki çizimde oluşur.
+                setTimeout(() => input.current?.click());
+              }}
+            />
           )}
           {!selected && (
             <WorkspaceStart
@@ -1865,7 +1907,7 @@ export default function LearningWorkspace({ courseId }) {
                   Enter gönderir · Shift+Enter yeni satır
                 </small>
                 <span>
-                  {selected
+                  {selected?.status === "READY"
                     ? "Bağlam: " +
                       selected.title +
                       (viewport?.page

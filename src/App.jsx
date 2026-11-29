@@ -59,7 +59,7 @@ function Shell() {
   const onNav = (id) => { setMenuOpen(false); navigate(pathFor(id)) }
   const pageKey = `${route.view}:${route.courseId || ''}`
   useEffect(() => {
-    const names = { home: 'Ana Sayfa', list: 'Dersler', course: 'Ders', workspace: 'Çalışma alanı', quiz: 'Quiz', exams: 'Sınav', analytics: 'Öğrenme Analizi' }
+    const names = { home: 'Ana Sayfa', list: 'Dersler', course: 'Ders', workspace: 'Çalışma alanı', learning: 'Çalışma alanı', quiz: 'Quiz', exams: 'Sınav', analytics: 'Öğrenme Analizi' }
     document.title = `${route.view === 'videos' ? 'Ders videoları' : names[route.view] || 'K-not'} — K-not`
   }, [route.view])
 
@@ -90,7 +90,7 @@ function Shell() {
             />
             <motion.nav
               aria-label="Ana gezinme"
-              className="fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-paper p-3 shadow-[8px_0_32px_-12px_rgba(22,24,30,0.3)]"
+              className="nav-drawer fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-paper p-3 shadow-[8px_0_32px_-12px_rgba(22,24,30,0.3)]"
               initial={{ x: '-100%' }} animate={{ x: 0, transition: { duration: reduce ? 0.12 : 0.28, ease: EASE_DRAWER } }}
               exit={{ x: '-100%', transition: { duration: reduce ? 0.1 : 0.2, ease: EASE_DRAWER } }}
             >

@@ -143,7 +143,8 @@ export default function HomeDashboard() {
           label="Kaynakların"
           value={
             courses.data?.reduce(
-              (n, c) => n + (c.material_count ?? c.documents.total),
+              // İşlenemeyen belgeler kaynak sayılmaz.
+              (n, c) => n + (c.material_count ?? c.documents.total) - (c.documents?.failed || 0),
               0,
             ) ?? '—'
           }
