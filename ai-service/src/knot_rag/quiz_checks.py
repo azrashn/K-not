@@ -15,7 +15,7 @@ import operator
 import random
 import re
 
-from knot_rag.text import content_tokens, fold, has_negation, numbers
+from knot_rag.text import content_tokens, fold, has_negation, numbers, stem, stem_in, stem_set
 
 # ── failure codes (stable strings; also used by quiz_engine and the backend) ─────────────────
 TIMEOUT = "TIMEOUT"
@@ -35,12 +35,13 @@ BUDGET_EXHAUSTED = "BUDGET_EXHAUSTED"
 TRUNCATED = "TRUNCATED"  # the output hit the token limit (finish_reason "length")
 NOT_SELF_CONTAINED = "NOT_SELF_CONTAINED"  # the stem leans on a sentence the student does not see
 DUPLICATE_QUOTE = "DUPLICATE_QUOTE"  # the source sentence already carries another question of the set
+SECOND_CORRECT_OPTION = "SECOND_CORRECT_OPTION"  # a wrong option is itself a sentence of the sources
 
 FAILURE_CODES = (
     TIMEOUT, MODEL_UNREACHABLE, INVALID_JSON, SCHEMA_MISMATCH, QUOTE_NOT_FOUND,
     ANSWER_NOT_IN_OPTIONS, DUPLICATE_OPTIONS, ANSWER_LEAKED, ANSWER_NOT_IN_SOURCE, BAD_FORMAT,
     CALC_MISMATCH, CALC_DATA_MISSING, DUPLICATE_STEM, BUDGET_EXHAUSTED, TRUNCATED, NOT_SELF_CONTAINED,
-    DUPLICATE_QUOTE,
+    DUPLICATE_QUOTE, SECOND_CORRECT_OPTION,
 )
 EXPLANATION_MAX = 200
 
@@ -145,9 +146,13 @@ def short_explanation(text: str, limit: int = EXPLANATION_MAX) -> str:
 
 # Explanations about the wording instead of the subject (E2E D5: "'düzgün' teriminin sadece bir kez
 # geçtiğini gösterir"). They teach nothing; the draft is repaired.
+# Matched on fold(text), where "ı" is already "i". The retest after the merge saw "Cümle 5'te 'yük faktörü'
+# terimi sadece bir kez kullanılır": a count with another verb, and a sentence number.
 _META_EXPLANATION = re.compile(
-    r"(?:\b(?:bir|iki|üç|\d+)\s+(?:kez|kere|defa)\s+geç|terim(?:i|inin)?\s+(?:cümlede\s+)?geçtiğini|"
-    r"\bappears?\s+(?:only\s+)?(?:once|twice)|\bthe\s+word\s+\S+\s+(?:occurs|appears))",
+    r"(?:\b(?:bir|iki|üç|\d+)\s+(?:kez|kere|defa)\s+(?:geç|kullan|yer\s+al|bulun|tekrarlan)|"
+    r"terim(?:i|inin)?\s+(?:cümlede\s+)?(?:geçtiğini|kullanildiğini)|"
+    r"\bcümle\s+\d+\s*'?\s*(?:te|de|da|ta)\b|\b\d+\.\s*cümlede\b|"
+    r"\bappears?\s+(?:only\s+)?(?:once|twice)|\bthe\s+word\s+\S+\s+(?:occurs|appears)|\bsentence\s+\d+\b)",
     re.IGNORECASE,
 )
 _DANGLING_END = re.compile(r"(?:,|\b(?:ve|veya|ile|ya da|ama|fakat|ancak|and|or|but))\s*$", re.IGNORECASE)
@@ -197,6 +202,34 @@ def check_option_balance(question: str, correct: str, wrong: list[str]) -> None:
                                          "wrong options must be the same type of answer")
 
 
+# Sentence ends, or a blank line. A single line break inside a sentence is a PDF wrap and is joined first.
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n{2,}")
+_WRAP = re.compile(r"(?<!\n)\n(?!\n)")
+
+
+def stated_in_sources(option: str, evidence: list[dict]) -> bool:
+    """True when one source sentence already says everything the option says: every content word of the
+    option is in that sentence, with the same polarity and no number the sentence lacks. A small model
+    takes such sentences as "wrong" options, and the question then has two right answers (retest after
+    the E2E merge: "α = n / m" and "O(1 + α)" both offered as wrong, both true). A good distractor
+    changes at least one concept, so it keeps a word the sentence does not have."""
+    terms = [stem(t) for t in dict.fromkeys(content_tokens(option)) if not t.replace(".", "").isdigit()]
+    if len(terms) < 3:
+        return False
+    option_numbers, negated = set(numbers(option)), has_negation(option)
+    for item in evidence:
+        text = item.get("text") if isinstance(item, dict) else None
+        if not isinstance(text, str):
+            continue
+        for sentence in _SENTENCE_END.split(_WRAP.sub(" ", text)):
+            words = stem_set(sentence)
+            if (all(stem_in(t, words) for t in terms) and has_negation(sentence) == negated
+                    and option_numbers <= set(numbers(sentence))
+                    and _complexities(option) <= _complexities(sentence)):
+                return True
+    return False
+
+
 def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = None) -> dict:
     question = _text(draft, "question", 10, 600)
     options = draft.get("options")
@@ -221,6 +254,9 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     source_index, quote = _quote(draft, evidence)
     if not shares_root(correct, quote):
         raise QuizCheckError(ANSWER_NOT_IN_SOURCE, correct[:120])
+    for wrong in (o for i, o in enumerate(options) if i != hits[0]):
+        if stated_in_sources(wrong, evidence):
+            raise QuizCheckError(SECOND_CORRECT_OPTION, wrong[:120])
     explanation = _explanation(draft)
     # Small models favour one letter; the server decides the position, reproducibly.
     order = list(range(4))

@@ -187,6 +187,8 @@ REPAIR_HINTS = {
     qc.QUOTE_NOT_FOUND: "quote_id must be the number [n] of one sentence of the sources.",
     qc.ANSWER_NOT_IN_OPTIONS: "answer must be exactly one of the four options.",
     qc.DUPLICATE_OPTIONS: "Use four clearly different options.",
+    qc.SECOND_CORRECT_OPTION: "A wrong option was itself true according to the sources. Every wrong option must "
+                              "be false: change one concept, number or relation of a true statement.",
     qc.ANSWER_LEAKED: "Do not put the correct answer in the question.",
     qc.ANSWER_NOT_IN_SOURCE: "The correct answer must come from the words of the chosen sentence, or choose "
                              "the sentence that contains it.",

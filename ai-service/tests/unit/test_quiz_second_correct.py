@@ -1,0 +1,60 @@
+"""Retest after the E2E merge: a wrong option that the sources state is a second right answer, and an
+explanation about where or how often a word occurs teaches nothing."""
+
+import pytest
+
+from knot_rag import quiz_checks as qc
+from knot_rag.quiz_checks import QuizCheckError, check_question, stated_in_sources
+
+HASH = ("Zincirleme yönteminde aynı indekse düşen anahtarlar bağlı bir listede tutulur. "
+        "Yük faktörü α = n / m olarak tanımlanır; burada n eleman sayısı, m\ntablo boyutudur. "
+        "Zincirlemede ortalama arama maliyeti O(1 + α) olur.")
+EVIDENCE = [{"text": HASH}]
+QUOTE = "Zincirleme yönteminde aynı indekse düşen anahtarlar bağlı bir listede tutulur."
+
+
+def mc(options, answer):
+    return {"question": "Zincirleme yönteminde aynı indekse düşen anahtarlar nerede tutulur?",
+            "options": options, "answer": answer, "quote": QUOTE,
+            "explanation": "Zincirlemede çakışan anahtarlar bir bağlı listede birlikte durur."}
+
+
+def test_a_wrong_option_the_source_states_is_refused():
+    draft = mc(["Bağlı bir listede tutulur", "Yük faktörü α = n / m olarak tanımlanır ve n eleman sayısıdır",
+                "Ayrı bir yığında tutulur", "Tablonun başına yazılır"], "Bağlı bir listede tutulur")
+    with pytest.raises(QuizCheckError) as exc:
+        check_question("MULTIPLE_CHOICE", draft, EVIDENCE)
+    assert exc.value.code == qc.SECOND_CORRECT_OPTION
+
+
+def test_distractors_that_change_a_concept_pass():
+    draft = mc(["Bağlı bir listede tutulur", "Ayrı bir yığında tutulur", "Sıralı bir dizide tutulur",
+                "İkili arama ağacında tutulur"], "Bağlı bir listede tutulur")
+    assert check_question("MULTIPLE_CHOICE", draft, EVIDENCE)["kind"] == "MULTIPLE_CHOICE"
+
+
+@pytest.mark.parametrize("option, stated", [
+    ("Yük faktörü α = n / m olarak tanımlanır ve n eleman sayısıdır", True),   # wrapped line joined
+    ("Zincirlemede ortalama arama maliyeti O(1 + α) olur", True),
+    ("Zincirlemede ortalama arama maliyeti O(n) olur", False),                 # number the source lacks
+    ("Zincirlemede ortalama arama maliyeti O(1 + α) olmaz", False),            # flipped polarity
+    ("Yük faktörü tablo boyutuna eşittir", False),                             # changed relation
+    ("Bağlı liste", False),                                                    # too short to judge
+])
+def test_stated_in_sources(option, stated):
+    assert stated_in_sources(option, EVIDENCE) is stated
+
+
+@pytest.mark.parametrize("explanation", [
+    "Cümle 5'te 'yük faktörü' terimi sadece bir kez kullanılır ve performansı etkiler.",
+    "Bu terim metinde iki kez yer alır.",
+    "3. cümlede geçen kavram budur.",
+])
+def test_explanations_about_the_wording_are_refused(explanation):
+    with pytest.raises(QuizCheckError) as exc:
+        qc._explanation({"explanation": explanation})
+    assert exc.value.code == qc.BAD_FORMAT
+
+
+def test_an_explanation_about_the_subject_passes():
+    assert qc._explanation({"explanation": "Yük faktörü, eleman sayısının tablo boyutuna oranıdır."})
