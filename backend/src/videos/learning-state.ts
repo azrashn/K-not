@@ -1,6 +1,14 @@
 import type { WatchInterval } from './watch-intervals';
 
 export type LearningState = 'WATCHED' | 'PARTIALLY_WATCHED' | 'UNWATCHED' | 'UNKNOWN';
+/** Student-facing guidance per watch state (no mastery claim). */
+export const LEARNING_GUIDANCE: Record<LearningState, string> = {
+  WATCHED: 'İlgili bölüm kayıtlı izleme aralıklarında bulunuyor.',
+  PARTIALLY_WATCHED: 'İlgili bölümün yalnızca bir kısmı izleme kaydında var. Bölüme geçebilir veya konuyu şimdi açıklamamı isteyebilirsin.',
+  UNWATCHED: 'Bu konu videonun izleme kaydına henüz girmeyen bir bölümünde anlatılıyor. İstersen ilgili bölüme geçebilir veya konuyu şimdi açıklamamı isteyebilirsin.',
+  UNKNOWN: 'Bu bölümün izlenme durumunu güvenilir biçimde belirleyemedim. Kaynağa geçebilir veya şimdi açıklama isteyebilirsin.',
+};
+
 export interface RelevantSpan { start_ms: number; end_ms: number }
 
 /** Strict source-span coverage. Last position and global percentage are irrelevant. */

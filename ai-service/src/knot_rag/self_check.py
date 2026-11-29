@@ -69,6 +69,11 @@ class SelfCheck(Manifest):
     offset: int = Field(default=0, ge=0, le=500)
 
 
+
+def _missing(support):
+    """Missing terms folded for comparison: check_claim returns them in the claim's own spelling ("AES")."""
+    return {fold(t) for t in support.get("missing_terms", [])}
+
 def split_claims(text: str) -> tuple[list[str], list[dict]]:
     """(claim candidates, skipped sentences with a reason). Rule based; nothing is dropped silently
     except empty fragments."""
@@ -365,7 +370,7 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
                            "unmatched_numbers": [*support.get("unmatched_numbers", []), *missing_quantity]}
             if support.get("reason") == "TERMS_FOUND_TRANSLATED" and len(support.get("matched_terms", [])) < 2:
                 support = {**support, "label": "UNCHECKED"}
-            if support["label"] == "SUPPORTED" and set(support.get("missing_terms", [])) & acronyms:
+            if support["label"] == "SUPPORTED" and _missing(support) & acronyms:
                 # check_claim forgives ONE missing word as rephrasing; an acronym (AES, TLS) is no rephrasing,
                 # it is the very thing the claim asserts.
                 support = {**support, "label": "UNSUPPORTED", "reason": "MISSING_ACRONYM"}
@@ -395,7 +400,7 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
                 # a number of the claim that is nowhere in the window is a specific the source does not give
                 or (support.get("unmatched_numbers") and (support["coverage"] or 0) < PARTIAL_NUMBER_COVERAGE)
                 # an acronym of the claim (AES, TLS) that the source lacks is the very thing being asserted
-                or set(support["missing_terms"]) & acronyms
+                or _missing(support) & acronyms
             ):
                 support = {**support, "label": "UNSUPPORTED", "reason": "LOW_COVERAGE"}
             # Polarity is compared one sentence at a time: a negation in a neighbouring sentence of a

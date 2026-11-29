@@ -1335,10 +1335,14 @@ export default function LearningWorkspace({ courseId }) {
                         </p>
                       )}
                       {(t.video_learning || []).map((l) => {
-                        const e = evidence.find((e) => e.id === l.source_id);
+                        // Withheld (unwatched) spans are not in the answer's
+                        // evidence; their location comes with the watch state.
+                        const loc =
+                          evidence.find((e) => e.id === l.source_id)
+                            ?.location || l.location;
                         return (
                           <p key={l.source_id} className="viewer-note">
-                            {e ? locationLabel(e.location) + " · " : ""}
+                            {loc ? locationLabel(loc) + " · " : ""}
                             {watchLabel[l.state]}
                           </p>
                         );

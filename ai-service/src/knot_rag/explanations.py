@@ -271,6 +271,14 @@ def language_rule(lang):
 def explain(body):
     mode = body.response_mode
     if not body.evidence:
+        # The whole course was searched: the topic is not in the course sources. Asking the student to pick
+        # a material would send them looking for a source that does not exist.
+        if getattr(body, "scope", None) == "course":
+            return {
+                "answer": "Bu soru dersin kaynaklarında geçmiyor. Kaynaklarda olmayan bir konuda cevap üretmiyorum.",
+                "llm_used": False,
+                "status": "NO_EVIDENCE",
+            }
         return {
             "answer": "Hangi materyal, sayfa veya video bölümünü kastediyorsun? Açık kaynağı seçerek soruyu netleştirebilir misin?",
             "llm_used": False,

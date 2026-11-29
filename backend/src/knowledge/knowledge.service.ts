@@ -9,6 +9,7 @@ import { ApiError, notFound } from "../common/errors";
 import { newId } from "../common/ids";
 import { VideosService } from "../videos/videos.service";
 import { classifyLearning } from "../videos/learning-state";
+import { applyWatchGate } from "./watch-gate";
 import { RateLimiter } from "../common/rate-limit";
 import { LearningHistoryService } from "../learning/history.service";
 import { resolveScope, validateViewport, inViewport } from "./context";
@@ -353,10 +354,12 @@ export class KnowledgeService {
   }
   async upload(user: AuthUser, course: string, file?: Express.Multer.File) {
     await this.access.requireMember(user, course);
-    if (!file || file.size > STUDY_FILE_MAX_BYTES || file.size === 0)
+    if (!file || file.size === 0)
+      throw new ApiError("VALIDATION_ERROR", "Dosya boş. PDF, PPTX ya da TXT dosyası seçin.");
+    if (file.size > STUDY_FILE_MAX_BYTES)
       throw new ApiError(
-        "VALIDATION_ERROR",
-        `En fazla ${mbText(STUDY_FILE_MAX_BYTES)} PPTX veya UTF-8 metin dosyası seçin.`,
+        "PAYLOAD_TOO_LARGE",
+        `Dosya ${mbText(STUDY_FILE_MAX_BYTES)} sınırını aşıyor. PPTX ve TXT dosyaları en fazla ${mbText(STUDY_FILE_MAX_BYTES)} olabilir.`,
       );
     const filename = file.originalname
       .split(/[\\/]/)
@@ -368,11 +371,13 @@ export class KnowledgeService {
       : /\.txt$/i.test(filename)
         ? "TXT"
         : null;
-    if (!kind)
+    if (!kind) {
+      const ext = /\.([A-Za-z0-9]{1,10})$/.exec(filename)?.[1]?.toLowerCase();
       throw new ApiError(
         "UNSUPPORTED_MEDIA_TYPE",
-        "Bu alanda PPTX ve TXT destekleniyor.",
+        `Bu dosya türü desteklenmiyor${ext ? ` (.${ext})` : ""}. PDF, PPTX ya da TXT yükleyin.`,
       );
+    }
     const digest = createHash("sha256").update(file.buffer).digest("hex");
     const extracted = await this.call("POST", "/extract", {
       kind,
@@ -1275,27 +1280,26 @@ export class KnowledgeService {
         return {
           source_id: e.id,
           material_id: m.id,
+          location: e.location ?? null,
           ...classifyLearning(
             e.location,
             progress.find((p) => p.videoId === m.source_id)?.intervals,
           ),
         };
       });
-    const primaryVideo = evidence[0]?.kind === "VIDEO";
     const videoTarget =
       active?.kind === "VIDEO" ||
       references.some((e) => e.kind === "VIDEO") ||
       directVideoQuestion;
-    const independentText = evidence.some(
-      (e) => e.kind !== "VIDEO" && !e.location.empty,
-    );
-    const guidance =
-      primaryVideo &&
-      (videoTarget || !independentText) &&
-      !body.explain_now &&
-      learning.some(
-        (l) => l.source_id === evidence[0].id && l.state !== "WATCHED",
-      );
+    // Unwatched/partially watched video spans never reach the model, board
+    // steps or the claim check unless the student asked to explain now.
+    const foundIds = evidence.map((e) => e.id);
+    const gate = applyWatchGate(evidence, learning, {
+      explainNow: Boolean(body.explain_now),
+      videoTarget,
+    });
+    evidence = gate.evidence;
+    const guidance = Boolean(gate.guidance);
     const imageSource = contextEvidence.find((c) =>
       evidence.some((e) => e.id === c.id),
     );
@@ -1395,8 +1399,7 @@ export class KnowledgeService {
           ? { answer: clarification, status: "CLARIFICATION", llm_used: false }
           : guidance
             ? {
-                answer:
-                  "Bu video bölümünün tamamı izleme kaydında görünmüyor. Bu, konuyu öğrenmediğin anlamına gelmez. İlgili bölüme geçebilir veya bu soru için şimdi açıklama isteyebilirsin.",
+                answer: gate.guidance!.message,
                 status: "GUIDANCE",
                 llm_used: false,
               }
@@ -1410,6 +1413,7 @@ export class KnowledgeService {
                   ? viewport?.selected_text
                   : undefined,
                 response_mode: body.response_mode || "default",
+                scope: requestedScope?.mode || "course",
                 conversation_context: prior?.answer.slice(0, 3000) || "",
               });
     // Re-check immediately before returning model text as well.
@@ -1469,6 +1473,7 @@ export class KnowledgeService {
         source_id: materials.find((m) => m.id === e.material_id)!.source_id,
       })),
       video_learning: learning,
+      withheld_video_sources: gate.withheld,
       associations: relations,
       conflicts,
       indexed_materials: indexed,
@@ -1488,7 +1493,7 @@ export class KnowledgeService {
           kind: m.kind,
           title: m.title,
         })),
-        found_source_ids: evidence.map((e) => e.id),
+        found_source_ids: foundIds,
         debug: retrievalDebug,
         used_source_ids: Array.isArray(generated.claims)
           ? [

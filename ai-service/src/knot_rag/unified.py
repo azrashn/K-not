@@ -92,6 +92,8 @@ class Explain(StrictModel):
     image_region: dict | None = None
     image_location: dict | None = None
     selected_text: str | None = Field(default=None, max_length=1500)
+    # Where the backend searched; decides how "nothing found" is worded.
+    scope: Literal["course", "active", "selected"] | None = None
 
 
 def _extract_limit() -> int:
