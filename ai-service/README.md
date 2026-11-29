@@ -137,6 +137,28 @@ pytest tests/ingest        # HashingEmbedder (mock embeddings), in-memory Chroma
 python tests/ingest/fixtures/make_pdfs.py   # regenerate fixture PDFs (needs reportlab)
 ```
 
+## Wrong options from the course (multiple choice)
+
+The question model writes the question, the answer and its own wrong options. A wrong option that is
+also true according to the sources, or a word the course never uses, is replaced by a term of the
+course itself (`src/knot_rag/distractors.py`):
+
+1. Terms (1-3 word noun phrases) are taken from the chosen source texts.
+2. Those close in meaning to the answer are kept (the multilingual sentence embedder of retrieval).
+3. Each is put into the answer's place in the source sentence and scored by a Turkish masked language
+   model (how well it fits there).
+
+The checks still decide: a term the sources state as true is never used.
+
+- Method: DisGeM, Çavuşoğlu et al., Findings of EMNLP 2024, <https://github.com/obss/disgem>
+  (Apache-2.0). No code is copied; the two stages (candidate generation, candidate selection with a
+  masked language model) are implemented here for Turkish.
+- Model: [`dbmdz/bert-base-turkish-cased`](https://huggingface.co/dbmdz/bert-base-turkish-cased)
+  (BERTurk, MIT), about 440 MB, downloaded on first use into the Hugging Face cache. It needs
+  `requirements-embeddings.txt` (torch, transformers). Without them, or with `QUIZ_DISTRACTORS=off`,
+  only the question model's options are used.
+- About 1 s per question on a CPU after loading; loading takes 15-45 s once per process.
+
 ## Board teacher voice (optional TTS)
 
 The board explanation can be read aloud with local [Piper](https://github.com/rhasspy/piper)

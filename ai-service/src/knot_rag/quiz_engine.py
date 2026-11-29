@@ -26,6 +26,7 @@ from fastapi import HTTPException
 from pydantic import Field
 
 from knot_rag import quiz_checks as qc
+from knot_rag.distractors import engine as distractor_engine
 from knot_rag.generation.providers.base import (
     LLMRequest,
     ProviderError,
@@ -441,6 +442,7 @@ class Run:
     input_tokens: int = 0
     output_tokens: int = 0
     unreachable: str | None = None
+    distractors: object | None = None  # distractors.MaskedLMDistractors for Turkish multiple choice
 
     def remaining(self) -> float:
         return self.deadline - self.clock()
@@ -487,7 +489,10 @@ class Run:
         return parse_questions(response.text, count)
 
     def check(self, slot: int, item: QuizItem, draft, attempt: int, started: float) -> None:
-        result = qc.check_question(item.kind, resolve_quote(draft, self.sentences), self.req.evidence,
+        draft = resolve_quote(draft, self.sentences)
+        if item.kind == "MULTIPLE_CHOICE" and item.variant is None:
+            draft = with_course_distractors(draft, self.distractors, self.sources)
+        result = qc.check_question(item.kind, draft, self.req.evidence,
                                    variant=item.variant,
                                    language=self.req.language, existing_stems=self.stems(),
                                    used_quotes=self.used_quotes())
@@ -587,6 +592,41 @@ def topic_sources(sources: list[dict], topic: str) -> list[dict]:
     return matching or sources
 
 
+def with_course_distractors(draft, engine, sources: list[dict]):
+    """The draft with wrong options from the course's own terms put first among the spare options (see
+    distractors.py). The checks replace a wrong option that is also true with the first spare that passes,
+    so a course term is preferred over a spare the question model invented. Without an engine, or when the
+    draft is not usable yet, the draft is returned as it is: the checks report its problem."""
+    if engine is None or not isinstance(draft, dict):
+        return draft
+    answer, quote = draft.get("answer"), draft.get("quote")
+    if not isinstance(answer, str) or not isinstance(quote, str):
+        return draft
+    texts = [s["text"] for s in sources]
+    found = engine.candidates(quote, answer.strip(), texts)
+    if not found:
+        return draft
+    options = draft.get("options")
+    if isinstance(options, list) and all(isinstance(o, str) for o in options):
+        # A wrong option made of words the course never uses ("önbelle-ekler") is an invented term; a course
+        # term takes its place. Number words ("dört katına") are kept: they are the same kind as the answer.
+        course = set().union(*(stem_set(t) for t in texts))
+        key = qc.canonical(answer)
+        options = list(options)
+        for i, option in enumerate(options):
+            if qc.canonical(option) == key or _NUMBER_WORD.search(option.lower()):
+                continue
+            if all(stem_in(stem(tok), course) for tok in content_tokens(option)) or not found:
+                continue
+            options[i] = found.pop(0)
+        draft = {**draft, "options": options}
+    model_spares = [s for s in draft.get("spare_options") or [] if isinstance(s, str)]
+    return {**draft, "spare_options": found + model_spares}
+
+
+_NUMBER_WORD = re.compile(r"\d|\b(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yüz|bin|yarı|kat|çeyrek)\w*\b")
+
+
 # How many numbered sentences away (in the same source) a topic mention may be: a slide or a paragraph.
 TOPIC_WINDOW = 4
 
@@ -652,12 +692,15 @@ def plan_items(items: list[QuizItem], sources: list[dict]) -> tuple[list[QuizIte
 
 
 def generate(req: QuizRequest, provider, *, speed: Speed | None = None,
-             clock: Callable[[], float] = time.monotonic, max_batch: int | None = None) -> dict:
+             clock: Callable[[], float] = time.monotonic, max_batch: int | None = None,
+             distractors=None) -> dict:
     started = clock()
     sources = topic_sources(trim_sources(req.evidence), req.topic)
+    if distractors is None and any(item.kind == "MULTIPLE_CHOICE" for item in req.items):
+        distractors = distractor_engine(req.language)
     run = Run(req=req, provider=provider, speed=speed or Speed.from_env(), clock=clock,
               deadline=started + req.budget_seconds, sources=sources,
-              sentences=number_sentences(sources, req.avoid_quotes))
+              sentences=number_sentences(sources, req.avoid_quotes), distractors=distractors or None)
     if not sources:
         raise HTTPException(422, {"code": "QUIZ_NO_SOURCE", "message": "No source text for quiz"})
     if not run.sentences:
