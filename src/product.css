@@ -2247,15 +2247,20 @@
 .nav-tab:hover { margin-right: -16px; }
 .nav-tab[aria-current='page'] { margin-right: -20px; background: color-mix(in srgb, var(--tab) 72%, #000) !important; color: var(--color-white) !important; } /* koyulaştırılmış ton: 10,5 px yazı AA kontrastı (4,5:1) */
 :root[data-theme='dark'] .nav-tab[aria-current='page'] { background: var(--tab) !important; color: #1e1b18 !important; }
-nav[aria-label='Ana gezinme'] { z-index: 2; }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
+/* Mobil çekmece: sekmeler tam genişlikte, etiket tek satırda; çekmece kendi örtüsünün üstünde kalır (E2E O9). */
+.nav-tab.nav-tab-row { width: 100%; margin-right: 0; border-radius: 12px !important; white-space: nowrap; }
+.nav-tab.nav-tab-row:hover,
+.nav-tab.nav-tab-row[aria-current='page'] { margin-right: 0; }
 @media (prefers-reduced-motion: reduce) { .nav-tab { transition: none; } }
 
 /* ── Bu hafta şeridi ─────────────────────────────────────── */
 .week-strip { margin-bottom: 32px; }
-.week-strip ol { display: flex; gap: 12px; list-style: none; margin: 0 0 10px; padding: 0; }
+/* Yedi gün her genişlikte tek satıra sığar: sütunlar eşit, pul sütuna göre küçülür (E2E O9, 390 px). */
+.week-strip ol { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); gap: clamp(4px, 2vw, 12px); list-style: none; margin: 0 0 10px; padding: 0; }
 .week-strip li { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .week-day { font-family: 'Courier Prime', var(--font-mono); font-weight: 700; font-size: 10.5px; letter-spacing: 0.1em; color: var(--color-ink-3); text-transform: uppercase; }
-.week-stamp { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px dashed var(--color-line-strong); border-radius: 50%; font-family: var(--font-serif); font-style: italic; font-size: 17px; color: var(--color-ink-3); }
+.week-stamp { display: grid; place-items: center; width: min(44px, 100%); height: auto; aspect-ratio: 1; border: 1.5px dashed var(--color-line-strong); border-radius: 50%; font-family: var(--font-serif); font-style: italic; font-size: 17px; color: var(--color-ink-3); }
 .week-strip li[data-on='true'] .week-stamp { border-style: solid; border-color: var(--tone-coral); color: var(--tone-coral); background: color-mix(in srgb, var(--tone-coral) 14%, transparent); transform: rotate(-6deg); font-style: normal; font-weight: 700; }
 .week-strip li[data-today='true'] .week-day { color: var(--tone-blue); }
 .week-strip li[data-today='true'] .week-stamp { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone-blue) 35%, transparent); }
@@ -2778,6 +2783,12 @@ nav[aria-label='Ana gezinme'] { z-index: 2; }
 .voice-settings-panel select { max-width: 150px; font-size: 12px; }
 .voice-settings-panel .voice-check { justify-content: flex-start; }
 .voice-settings-panel p { margin: 0; font-size: 11px; line-height: 1.5; color: var(--color-ink-3); }
+/* Telefonda panel asistan başlığının genişliğinde açılır; düğmenin yerine göre ekran dışına taşmaz (E2E O9). */
+@media (max-width: 640px) {
+  .learning-assistant > header { position: relative; }
+  .voice-settings { position: static; }
+  .voice-settings-panel { left: 0; right: 0; width: auto; top: auto; margin-top: 6px; }
+}
 
 /* ── Asistan başlığı + güncel soru tek blokta; cevap araç çubuğu yukarıda sabit ── */
 .learning-assistant > header { flex-wrap: wrap; row-gap: 10px; }
