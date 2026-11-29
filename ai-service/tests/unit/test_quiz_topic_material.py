@@ -3,7 +3,7 @@
 import pytest
 
 from knot_rag import quiz_checks as qc
-from knot_rag.quiz_engine import check_single_material, topic_sources
+from knot_rag.quiz_engine import check_single_material, mentions_topic, topic_roots, topic_sources
 
 HASH = {"material_id": "notes", "text": "Karma tablosu anahtarları bir karma fonksiyonu ile kovalara dağıtır. "
                                         "Kötü bir karma fonksiyonunda arama O(n) sürer."}
@@ -68,3 +68,31 @@ def test_topic_check_is_skipped_when_the_text_never_names_the_topic():
     from knot_rag.quiz_engine import check_on_topic
     check_on_topic(LECTURE[7]["text"], LECTURE, "Bellman-Ford yöntemi")
     check_on_topic("Kaynakta olmayan bir cümle.", LECTURE, "karma tabloları")
+
+
+def test_a_derived_word_is_not_a_mention_of_the_topic():
+    # Veri Yapıları retest: "Karmaşıklık Özeti" on the AVL slide counted as "karma", and its
+    # "Kümeleme analizi" sentence became a "karma tabloları" question.
+    slide = {"source": 2, "text": "Karmaşıklık Özeti. Döndürmeler O(1) sürer; "
+                                  "Kümeleme analizinde O(n²) karşılaştırma gerekir."}
+    sources = [{"source": 1, "text": HASH["text"]}, slide]
+    assert [s["source"] for s in topic_sources(sources, "karma tabloları")] == [1]
+
+
+@pytest.mark.parametrize("topic,text", [
+    ("karma tabloları", "Uygulamada karma tablolarının temeli"),
+    ("karma tabloları", "her karma tablosunda kaçınılmazdır"),
+    ("AVL ağacı", "AVL ağaçlarında döndürme"),
+    ("yük faktörü", "Yük faktörü α = n / m"),
+    ("TCP congestion control", "congested routers drop packets"),
+])
+def test_inflected_forms_still_mention_the_topic(topic, text):
+    assert mentions_topic(topic_roots(topic), text)
+
+
+@pytest.mark.parametrize("topic,text", [
+    ("karma tabloları", "Karmaşıklık Özeti"),
+    ("yük faktörü", "Yükseklik her zaman log n"),
+])
+def test_other_words_with_the_same_start_do_not(topic, text):
+    assert not mentions_topic(topic_roots(topic), text)

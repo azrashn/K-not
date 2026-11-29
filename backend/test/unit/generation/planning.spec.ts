@@ -21,6 +21,11 @@ describe('quiz topic: the parts that are about it', () => {
     expect(ids(rankParts('garbage collection', pool.parts, ['n4']))).toEqual(['n4']);
   });
 
+  test('Y1: a retrieved part without the topic word is left out when other parts name the topic', () => {
+    const other = pool.parts.find((p) => p.key === 'n4')!;
+    expect(ids(rankParts('kalıtım', pool.parts, [other.id]))).toEqual(['n2', 'n3']);
+  });
+
   test('a topic only the transcript mentions: the hint to choose the video', () => {
     expect(() => quizTopic('Intelijayda derleicisi', { ...pool, transcriptsLeftOut: true })).toThrow(TOPIC_NOT_IN_DOCUMENTS);
     expect(() => quizTopic('Python listeleri', { ...pool, transcriptsLeftOut: false })).toThrow(TOPIC_NOT_IN_SOURCES);

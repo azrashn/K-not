@@ -85,15 +85,19 @@ function score(topicWords: string[], part: SourcePart): { found: number; hits: n
 export function rankParts(topic: string, parts: SourcePart[], retrieved: string[] = []): SourcePart[] {
   const topicWords = contentWords(topic);
   const rank = new Map(retrieved.map((id, i) => [id, i]));
-  return parts
-    .map((p) => {
-      const s = score(topicWords, p);
-      const r = rank.get(p.id);
-      // Share of the topic's words found, plus up to 0.5 for the search rank.
-      const value = (topicWords.length ? s.found / topicWords.length : 0) + (r === undefined ? 0 : 0.5 * (1 - r / (rank.size + 1)));
-      return { p, value, hits: s.hits };
-    })
-    .filter((x) => x.value > 0)
+  const ranked = parts.map((p) => {
+    const s = score(topicWords, p);
+    const r = rank.get(p.id);
+    // Share of the topic's words found, plus up to 0.5 for the search rank.
+    const value = (topicWords.length ? s.found / topicWords.length : 0) + (r === undefined ? 0 : 0.5 * (1 - r / (rank.size + 1)));
+    return { p, value, hits: s.hits, found: s.found };
+  });
+  // When some part names the topic, a part the search returned without naming it is another subject
+  // (retest Y1: the AVL "Karmaşıklık Özeti" slide was retrieved for "karma tabloları" and gave a
+  // "Kümeleme analizi" question). The search alone counts only when no part names the topic.
+  const named = ranked.some((x) => x.found > 0);
+  return ranked
+    .filter((x) => x.value > 0 && (!named || x.found > 0))
     .sort((a, b) => b.value - a.value || b.hits - a.hits || a.p.order - b.p.order)
     .map((x) => x.p);
 }

@@ -680,11 +680,50 @@ def has_formula(sources: list[dict]) -> bool:
 def topic_sources(sources: list[dict], topic: str) -> list[dict]:
     """Only the source texts that mention the requested topic (E2E Y1: AVL slides used for "karma
     tabloları"). When no source mentions it, all are kept: the topic may be phrased differently."""
-    terms = {stem(tok) for _, tok in question_key_terms(topic)}
+    terms = topic_roots(topic)
     if not terms:
         return sources
-    matching = [s for s in sources if any(stem_in(t, stem_set(s["text"])) for t in terms)]
+    matching = [s for s in sources if mentions_topic(terms, s["text"])]
     return matching or sources
+
+
+_ASCII_FOLD = str.maketrans("çğıöşüâîû", "cgiosuaiu")
+# Inflection only (case, plural, possessive, copula and the English plural/past/-ing): a topic word
+# with these endings is the same word. Derivational endings make a new word: "karmaşıklık" is not
+# "karma" (Veri Yapıları retest: the AVL slide "Karmaşıklık Özeti" counted as a mention of "karma
+# tabloları", so its "Kümeleme analizi" sentence became a hash-table question).
+_INFLECTION = re.compile(
+    r"(?:lar|ler|nin|nun|in|un|si|su|yi|yu|ya|ye|nda|nde|ndan|nden|da|de|ta|te|dan|den|tan|ten"
+    r"|na|ne|yla|yle|la|le|ki|dir|dur|tir|tur|i|u|a|e|s|es|ed|ing)$")
+_SOFTENED = {"b": "p", "c": "c", "d": "t", "g": "k"}
+
+
+def _root(token: str) -> str:
+    """A word without its inflection endings, ASCII-folded: "tablolarında" → "tablo"."""
+    word = token.translate(_ASCII_FOLD)
+    for _ in range(4):
+        m = _INFLECTION.search(word)
+        if not m or len(word) - len(m.group(0)) < 3:
+            break
+        word = word[: m.start()]
+    return word[:-1] + _SOFTENED.get(word[-1], word[-1]) if word else word
+
+
+def topic_roots(topic: str) -> set[str]:
+    return {_root(tok) for _, tok in question_key_terms(topic)}
+
+
+def _same_word(a: str, b: str) -> bool:
+    if a == b:
+        return True
+    short, long_ = (a, b) if len(a) <= len(b) else (b, a)
+    # "congest" ~ "congestion": a long root may be a prefix; a short one ("karma") may not.
+    return len(short) >= 6 and long_.startswith(short)
+
+
+def mentions_topic(roots: set[str], text: str) -> bool:
+    words = {_root(tok) for tok in content_tokens(text)}
+    return any(_same_word(r, w) for r in roots for w in words)
 
 
 def with_course_distractors(draft, engine, sources: list[dict]):
@@ -734,11 +773,11 @@ def check_on_topic(quote: str, sentences: list[dict], topic: str, window: int = 
     gave an AVL sentence for "karma tabloları"). It does when the sentence itself, or one of the `window`
     sentences before or after it in the same source, names a topic term. When no sentence names the
     topic at all the check is skipped: the topic may be phrased differently from the text."""
-    terms = {stem(tok) for _, tok in question_key_terms(topic)}
+    terms = topic_roots(topic)
     key = qc.canonical(quote)
     if not terms or not key:
         return
-    mentions = [s for s in sentences if any(stem_in(t, stem_set(s["text"])) for t in terms)]
+    mentions = [s for s in sentences if mentions_topic(terms, s["text"])]
     chosen = next((s for s in sentences if qc.canonical(s["text"]) == key), None)
     if not mentions or chosen is None:
         return
