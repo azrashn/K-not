@@ -9,6 +9,7 @@ import { PageTitle, EmptyState } from "../components/ProductUI";
 import { videoErrorText } from "../lib/video";
 import { HISTORY_FILTERS, filterHistory, historyLabel, summarizeHistory } from "../lib/quiz-history";
 import { orderSetQuestions } from "../lib/quiz-set-order";
+import { joinWrappedLines } from "../lib/quiz-text";
 const labels = {
   MULTIPLE_CHOICE: "Çoktan seçmeli",
   TRUE_FALSE: "Doğru / yanlış",
@@ -558,7 +559,7 @@ export default function CourseQuiz({ courseId }) {
                   Bu eski alıştırma yeni kalite kontrolünden geçmemiştir.
                 </p>
               )}
-              <h2><RichInline text={quiz.question} /></h2>
+              <h2><RichInline text={joinWrappedLines(quiz.question)} /></h2>
               {quiz.note && <p className="product-note mb-5">{quiz.note}</p>}
               <form
                 className="product-form"
