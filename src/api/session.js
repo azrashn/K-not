@@ -47,6 +47,10 @@ export function clearUserScoped(userId) {
     for (const k of Object.keys(window.localStorage)) {
       if ((k.startsWith('knot-exam') || k.startsWith('knot.last-material.')) && k.endsWith(suffix)) window.localStorage.removeItem(k)
     }
+    // Sekmeye ait sohbet kimlikleri (knot.chat.<dersId>) çıkıştan sonra kalmaz.
+    for (const k of Object.keys(window.sessionStorage)) {
+      if (k.startsWith('knot.chat.')) window.sessionStorage.removeItem(k)
+    }
   } catch { /* depolama kapalı */ }
 }
 

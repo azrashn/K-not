@@ -294,6 +294,10 @@ export default function LearningWorkspace({ courseId }) {
   // Opening a page/video from a similar-explanation link changes only what is shown. The
   // conversation, references and scope stay as they are; the student is told and can go back.
   const [linkNotice, setLinkNotice] = useState(null);
+  // Sekme başlığı dersin adını söyler (App yalnız sayfa türünü bilir).
+  useEffect(() => {
+    if (course?.name) document.title = `${course.name} — K-not`;
+  }, [course?.name]);
   useEffect(() => {
     setLinkNotice((n) => (n && n.openedId === selected?.id ? n : null));
   }, [selected?.id]);
@@ -1207,7 +1211,8 @@ export default function LearningWorkspace({ courseId }) {
                   <CopyButton text={shownTurn.answer || ""} onError={() => setError("Yanıt kopyalanamadı.")} />
                 </div>
               )}
-              {shownTurn && (
+              {/* Yazılı görünümde soru zaten sohbet balonunda: başlıkta ikinci kez çizilmez. */}
+              {boardVisible && shownTurn && (
                 <div className="active-question" key={`q-${turns.indexOf(shownTurn)}`} title={shownTurn.question || "Önceki soru"}>
                   <span>SEN</span>
                   <p>{shownTurn.question || "Önceki soru"}</p>
