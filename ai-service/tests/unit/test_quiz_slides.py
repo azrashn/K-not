@@ -128,3 +128,18 @@ def test_label_quote_is_refused_even_when_the_part_language_is_unknown():
     quote = "Approaches towards congestion control\ndatadataACKs ACKs"
     assert not turkish(quote) and not english_statement(quote)
     assert turkish("Karesel sondalama ve çift karma bu sorunu azaltır.")
+
+
+def test_figure_labels_are_not_offered_to_the_model():
+    text = ("Approaches towards congestion control\ndatadataACKs ACKs\n\n"
+            "Routers provide direct feedback to the sending hosts. Congestion is inferred from observed loss and delay.")
+    texts = [s["text"] for s in number_sentences([{"source": 1, "text": text}])]
+    assert not any("datadataACKs" in t for t in texts) and len(texts) == 2
+
+
+def test_a_figure_annotation_cluster_is_not_a_statement():
+    from knot_rag.quiz_engine import statement
+    tcp_header = ("32 bits\nnot\nused receive window flow control: # bytes\nreceiver willing to accept\n"
+                  "sequence number\nsegment seq #: counting\nbytes of data into bytestream")
+    assert not statement(tcp_header)
+    assert statement("routers provide direct feedback\nto sending/receiving hosts with\nflows passing through congested\nrouter")

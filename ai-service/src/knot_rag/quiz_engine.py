@@ -333,7 +333,7 @@ def number_sentences(sources: list[dict], avoid: list[str] | None = None) -> lis
               for begin, end in _spans(source["text"]) for chunk in _chunks(source["text"][begin:end].strip())]
     # Slide labels, page footers and diagram captions are not statements to ask about ("Apache Web server",
     # "Transport Layer: 3-12", "GET O1 GET O2"). They are left out while enough real sentences remain.
-    statements = [c for c in chunks if quotable(c[1])]
+    statements = [c for c in chunks if statement(c[1])]
     if len(statements) >= QUOTABLE_MIN:
         chunks = statements
     out: list[dict] = []
@@ -371,6 +371,18 @@ def quotable(sentence: str) -> bool:
 
 
 _EN_WORDS = frozenset("the of and to is are a an in for with by on that this from as be".split())
+
+
+def statement(sentence: str) -> bool:
+    """A sentence a question can rest on: quotable, and in English it carries a function word (figure labels
+    read in a row do not). Used both for the sentences shown to the model and for the chosen quote."""
+    lines = [line for line in sentence.split("\n") if line.strip()]
+    if len(lines) >= FIGURE_LINES and sum(len(line.split()) for line in lines) < 5 * len(lines):
+        return False  # a figure's annotations joined line by line (TCP header: "32 bits / not / used ...")
+    return quotable(sentence) and (turkish(sentence) or english_statement(sentence))
+
+
+FIGURE_LINES = 5
 
 
 def turkish(sentence: str) -> bool:
@@ -562,7 +574,7 @@ class Run:
                                    used_quotes=self.used_quotes())
         check_single_material(result["question"], result["source_index"], self.req.evidence)
         check_on_topic(result["quote"], self.sentences, self.req.topic)
-        if not quotable(result["quote"]) or (not turkish(result["quote"]) and not english_statement(result["quote"])):
+        if not statement(result["quote"]):
             raise qc.QuizCheckError(qc.BAD_FORMAT, "the chosen sentence is a slide label or a page footer, not a "
                                                    "statement; choose a full sentence")
         for correction in result.pop(qc.CORRECTIONS_KEY, []):
