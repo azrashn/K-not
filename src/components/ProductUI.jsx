@@ -51,6 +51,8 @@ export function Dialog({ title, children, onClose }) {
   return (
     <dialog
       ref={ref}
+      role="dialog"
+      aria-modal="true"
       aria-labelledby={id}
       className="product-dialog"
       onCancel={(e) => {
@@ -68,7 +70,9 @@ export function Dialog({ title, children, onClose }) {
     </dialog>
   )
 }
+const NAME_MAX = 200
 export function CourseEditor({ course, onClose, onSaved }) {
+  const nameId = useId()
   const [name, setName] = useState(course?.name || ''),
     [description, setDescription] = useState(course?.description || ''),
     [category, setCategory] = useState(course?.category || '')
@@ -98,17 +102,23 @@ export function CourseEditor({ course, onClose, onSaved }) {
           }
         }}
       >
-        <label>
-          Ders adı
+        <div className="product-field">
+          <label htmlFor={nameId}>Ders adı</label>
           <input
+            id={nameId}
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            maxLength={200}
+            aria-describedby={`${nameId}-count`}
+            maxLength={NAME_MAX}
             placeholder="Örn. Diferansiyel Denklemler"
           />
-        </label>
+          <p id={`${nameId}-count`} className="product-counter" aria-live="polite">
+            Zorunlu alan · {name.length >= NAME_MAX ? `${NAME_MAX} karakter sınırına ulaşıldı` : `${name.length}/${NAME_MAX}`}
+            {!name.trim() && ' · Dersi oluşturmak için bir ad yaz.'}
+          </p>
+        </div>
         <label>
           Açıklama <span>isteğe bağlı</span>
           <textarea

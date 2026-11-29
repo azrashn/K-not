@@ -27,6 +27,7 @@ export function NavButton({ item, current, onSelect, vertical = true }) {
     <button
       type="button"
       onClick={() => onSelect(item.id)}
+      aria-label={item.label}
       aria-current={current ? 'page' : undefined}
       data-tone={item.id}
       className={`nav-tab press group flex ${vertical ? 'w-14 flex-col items-center gap-1 py-2' : 'nav-tab-row w-full flex-row items-center gap-3 px-3 py-2.5'} rounded-xl ${
@@ -34,7 +35,7 @@ export function NavButton({ item, current, onSelect, vertical = true }) {
       }`}
     >
       <Icon size={vertical ? 22 : 20} weight={current ? 'fill' : 'regular'} aria-hidden />
-      <span className={vertical ? 'text-[10.5px] font-medium leading-none' : 'text-[14px] font-medium'}>{item.label}</span>
+      <span aria-hidden className={vertical ? 'text-[10.5px] font-medium leading-none' : 'text-[14px] font-medium'}>{item.label}</span>
     </button>
   )
 }

@@ -148,3 +148,15 @@ test('home displays missing-data state instead of sample exams or mastery', asyn
   expect(screen.queryByText(/Vize ·|%82|60 saat/)).toBeNull()
   expect(screen.getByText('Physics')).toBeVisible()
 })
+
+test('the course dialog is a named modal and the name field shows it is required with a counter', async () => {
+  const user = userEvent.setup()
+  render(<CourseEditor onClose={vi.fn()} onSaved={vi.fn()} />)
+  const dialog = screen.getByRole('dialog', { name: 'Yeni ders oluştur' })
+  expect(dialog).toHaveAttribute('aria-modal', 'true')
+  const field = screen.getByLabelText('Ders adı')
+  expect(field).toBeRequired()
+  expect(field).toHaveAccessibleDescription(/Zorunlu alan · 0\/200 · Dersi oluşturmak için bir ad yaz\./)
+  await user.type(field, 'Fizik')
+  expect(field).toHaveAccessibleDescription('Zorunlu alan · 5/200')
+})
