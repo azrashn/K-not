@@ -73,7 +73,10 @@ def test_an_explanation_about_the_subject_passes():
     # E2E retest: both items of the list answer "Hangisi çakışmayı azaltır?"
     ("karesel sondalama", "çift karma", "Karesel sondalama ve çift karma bu sorunu azaltır.", True),
     ("sözlükler", "önbellekler", "Karma tabloları sözlükler, önbellekler ve küme veri yapılarının temelidir.", True),
-    ("sözlükler", "kümeler", "Karma tabloları sözlükler, önbellekler ve kümeler için kullanılır.", False),
+    # Live retest: the third item of the list, and the answer misspelt on purpose.
+    ("sözlükler", "kümeler", "Karma tabloları sözlükler, önbellekler ve küme veri yapılarının temelidir.", True),
+    ("sözlükler", "önbelle-ekler", "Karma tabloları sözlükler, önbellekler ve küme veri yapılarının temelidir.", True),
+    ("sözlükler", "ağaçlar", "Karma tabloları sözlükler, önbellekler ve küme veri yapılarının temelidir.", False),
     # Named in the sentence, but not as an item of the same list.
     ("karesel sondalama", "doğrusal sondalama",
      "Doğrusal sondalama kümelenmeye yol açar; karesel sondalama bunu azaltır.", False),
@@ -92,3 +95,32 @@ def test_a_wrong_option_listed_with_the_answer_is_refused():
     with pytest.raises(QuizCheckError) as exc:
         check_question("MULTIPLE_CHOICE", draft, [{"text": draft["quote"]}])
     assert exc.value.code == qc.SECOND_CORRECT_OPTION
+
+
+LISTED = {"question": "Hangisi kümelenme sorununu azaltır?",
+          "options": ["karesel sondalama", "çift karma", "doğrusal sondalama", "zincir uzatma"],
+          "answer": "karesel sondalama", "quote": "Karesel sondalama ve çift karma bu sorunu azaltır.",
+          "explanation": "Karesel sondalama adımları büyüterek kümelenmeyi azaltır."}
+
+
+def test_a_second_right_option_is_replaced_by_a_spare_one():
+    draft = {**LISTED, "spare_options": ["çift karma", "rastgele silme"]}  # the first spare is also true
+    result = check_question("MULTIPLE_CHOICE", draft, [{"text": draft["quote"]}])
+    assert "çift karma" not in result["options"]
+    assert "rastgele silme" in result["options"]
+    assert result["options"][int(result["expected"])] == "karesel sondalama"
+    assert result[qc.CORRECTIONS_KEY] == [qc.REPLACED_SECOND_CORRECT]
+
+
+def test_without_a_usable_spare_the_question_is_still_refused():
+    draft = {**LISTED, "spare_options": ["çift karma", "doğrusal sondalama"]}
+    with pytest.raises(QuizCheckError) as exc:
+        check_question("MULTIPLE_CHOICE", draft, [{"text": draft["quote"]}])
+    assert exc.value.code == qc.SECOND_CORRECT_OPTION
+
+
+def test_a_clean_draft_has_no_correction():
+    draft = mc(["Bağlı bir listede tutulur", "Ayrı bir yığında tutulur", "Sıralı bir dizide tutulur",
+                "İkili arama ağacında tutulur"], "Bağlı bir listede tutulur")
+    draft["spare_options"] = ["Kökte tutulur", "Silinir"]
+    assert qc.CORRECTIONS_KEY not in check_question("MULTIPLE_CHOICE", draft, EVIDENCE)

@@ -9,6 +9,7 @@ among the options or in the quote, and calculations are recomputed.
 from __future__ import annotations
 
 import ast
+import difflib
 import hashlib
 import math
 import operator
@@ -51,6 +52,7 @@ MAX_OPTION_WORDS = 8
 # Server corrections of an otherwise valid draft. Internal: quiz_engine logs and removes them.
 CORRECTIONS_KEY = "_corrections"
 COPIED_FALSE_TO_TRUE = "copied_false_to_true"
+REPLACED_SECOND_CORRECT = "replaced_second_correct_option_with_spare"
 TRUE_COPY_EXPLANATION = {
     "tr": "İfade, kaynaktaki cümleyle birebir aynıdır; bu yüzden doğrudur.",
     "en": "The statement is the source sentence word for word, so it is true.",
@@ -238,23 +240,51 @@ _LIST_JOINERS = frozenset({",", ";", "ve", "veya", "yahut", "ya", "da", "de", "a
 _LIST_TOKEN = re.compile(r"\w+|[,;]")
 
 
+# A hyphen, hyphen sign or soft hyphen inside a word: "önbelle-ekler" is read as one word.
+_INNER_HYPHEN = re.compile(r"(?<=\w)[\-\u2010\u00ad](?=\w)")
+
+
+def _same_word(a: str, b: str) -> bool:
+    """Same word up to its suffix, or the same word misspelt on purpose ("önbelle-ekler" for "önbellekler")."""
+    if stems_match(stem(a), stem(b)):
+        return True
+    return min(len(a), len(b)) >= 6 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85
+
+
 def _spans(phrase: str, tokens: list[str]) -> list[tuple[int, int]]:
-    words = [stem(w) for w in re.findall(r"\w+", fold(phrase))]
+    words = re.findall(r"\w+", _INNER_HYPHEN.sub("", fold(phrase)))
     if not words:
         return []
     return [(i, i + len(words)) for i in range(len(tokens) - len(words) + 1)
-            if all(stems_match(w, stem(t)) for w, t in zip(words, tokens[i:i + len(words)]))]
+            if all(_same_word(w, t) for w, t in zip(words, tokens[i:i + len(words)]))]
+
+
+# Items of a list may themselves have a few words: "sözlükler, önbellekler ve küme veri yapıları".
+_LIST_ITEM_WORDS = 3
+
+
+def _only_list_items(between: list[str]) -> bool:
+    """The tokens between two options are joiners, or other short items separated by joiners
+    (", önbellekler ve"): the two options are items of the same list."""
+    if not between or between[0] not in _LIST_JOINERS or between[-1] not in _LIST_JOINERS:
+        return False
+    run = 0
+    for token in between:
+        run = 0 if token in _LIST_JOINERS else run + 1
+        if run > _LIST_ITEM_WORDS:
+            return False
+    return True
 
 
 def listed_with(correct: str, wrong: str, quote: str) -> bool:
-    """The quote lists the wrong option right next to the correct one as items of the same list
-    ("Karesel sondalama ve çift karma bu sorunu azaltır"): both answer the question, so the wrong
-    option is a second right answer. Short options escape stated_in_sources, so they are checked here."""
+    """The quote lists the wrong option in the same list as the correct one ("Karesel sondalama ve
+    çift karma bu sorunu azaltır", "sözlükler, önbellekler ve küme"): both answer the question, so the
+    wrong option is a second right answer. Short options escape stated_in_sources, so they are checked here."""
     tokens = _LIST_TOKEN.findall(fold(quote))
     for a_start, a_end in _spans(correct, tokens):
         for b_start, b_end in _spans(wrong, tokens):
             between = tokens[a_end:b_start] if a_end <= b_start else tokens[b_end:a_start]
-            if between and all(t in _LIST_JOINERS for t in between):
+            if _only_list_items(between):
                 return True
     return False
 
@@ -286,19 +316,43 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     source_index, quote = _quote(draft, evidence)
     if not shares_root(correct, quote):
         raise QuizCheckError(ANSWER_NOT_IN_SOURCE, correct[:120])
-    for wrong in (o for i, o in enumerate(options) if i != hits[0]):
-        if stated_in_sources(wrong, evidence) or listed_with(correct, wrong, quote):
+    corrections = []
+    spares = [s.strip() for s in draft.get("spare_options") or [] if isinstance(s, str) and s.strip()]
+    for i, wrong in enumerate(options):
+        if i == hits[0] or not _also_true(correct, wrong, quote, evidence):
+            continue
+        # A wrong option that is also true is replaced by a spare one rather than losing the question.
+        keys = [canonical(o) for o in options]
+        spare = next((s for s in spares if len(s) <= 180 and len(s.split()) <= MAX_OPTION_WORDS
+                      and canonical(s) and canonical(s) not in keys
+                      and not _contains_word(canonical(question), canonical(s))
+                      and not _also_true(correct, s, quote, evidence)), None)
+        if spare is None:
             raise QuizCheckError(SECOND_CORRECT_OPTION, wrong[:120])
+        spares.remove(spare)
+        options[i] = spare
+        corrections.append(REPLACED_SECOND_CORRECT)
+    if corrections:
+        if max(map(len, options)) > 4 * max(4, min(map(len, options))):
+            raise QuizCheckError(BAD_FORMAT, "option lengths are conspicuously unbalanced")
+        check_option_balance(question, correct, [o for i, o in enumerate(options) if i != hits[0]])
     explanation = _explanation(draft)
     # Small models favour one letter; the server decides the position, reproducibly.
     order = list(range(4))
     random.Random(seed if seed is not None else hashlib.sha256(question.encode()).hexdigest()).shuffle(order)
     shuffled = [options[i] for i in order]
-    return {
+    result = {
         "kind": "MULTIPLE_CHOICE", "question": question, "options": shuffled,
         "expected": str(order.index(hits[0])), "quote": quote, "source_index": source_index,
         "explanation": explanation, "objective": _objective(draft),
     }
+    if corrections:
+        result[CORRECTIONS_KEY] = corrections
+    return result
+
+
+def _also_true(correct: str, wrong: str, quote: str, evidence: list[dict]) -> bool:
+    return stated_in_sources(wrong, evidence) or listed_with(correct, wrong, quote)
 
 
 # "O(n)", "Θ(n log n)": the letter must start a word, so "foo(x)" is not a complexity.

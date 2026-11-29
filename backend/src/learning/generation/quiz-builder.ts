@@ -23,8 +23,10 @@ import { quizTopic } from "./topic-planner";
 export const NOTHING_TO_ASK = "Bu konuda soru hazırlamaya uygun kaynak metni bulunamadı.";
 export const NOT_WATCHED =
   "Bu konuda tamamen izlenmiş video bölümü bulunamadı. Son oynatma konumu tek başına izleme kanıtı değildir.";
-/** Quiz setinde bir sorunun en fazla deneme sayısı (sınav ve tek soru kendi değerini korur). */
-export const SET_MAX_TRIES = 3;
+/** Quiz setinde bir sorunun en fazla deneme sayısı (sınav ve tek soru kendi değerini korur). Öğrenci kaç soru
+ *  istediyse o kadar gelmeli: reddedilen soru, sıradaki kaynak parçalarıyla yeniden yazılır. Model hiç
+ *  ulaşılamaz ya da art arda zaman aşımı olursa koşu yine hemen durur. */
+export const SET_MAX_TRIES = 6;
 export const SET_RUNNING = "Bu ders için bir alıştırma seti zaten hazırlanıyor. Bitmesini bekleyin.";
 
 export type QuizRequest = {
@@ -125,7 +127,8 @@ export class QuizBuilder {
         generator: this.generator, user: u, course: c, scope: b.scope, styleHint: b.styleHint ?? null,
         budgetSeconds, guard: new RepeatGuard(), purpose: "PRACTICE",
         // Kısa yanıt / boşluk doldurmada kaynakta temellenmeyen sorular reddedilir; eksik kalan soru için
-        // yedek parçalarla ikinci kez daha denenir (tek soruda bekleme süresi yüzünden 1 deneme kalır).
+        // önce yedek parçalarla, sonra sıradaki parçalarla yeniden denenir (tek soruda bekleme süresi yüzünden
+        // 1 deneme kalır).
         maxTries: SET_MAX_TRIES,
       },
     });

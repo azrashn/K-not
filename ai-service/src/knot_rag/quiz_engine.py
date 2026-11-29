@@ -50,7 +50,7 @@ CALL_OVERHEAD_SECONDS = 5.0
 # Output caps per question. Turkish text costs a small local model's tokenizer many tokens: with the
 # earlier caps (TRUE_FALSE 160) a 2B model ran out mid-JSON. QUIZ_OUTPUT_TOKEN_SCALE scales them all.
 OUTPUT_TOKENS = {
-    "MULTIPLE_CHOICE": 420, "TRUE_FALSE": 320, "CLOZE": 280,
+    "MULTIPLE_CHOICE": 480, "TRUE_FALSE": 320, "CLOZE": 280,
     "SHORT_ANSWER": 280, "OPEN": 320, qc.CALCULATION: 400,
 }
 OUTPUT_TOKENS_OVERHEAD = 20  # the {"questions": [...]} wrapper
@@ -148,7 +148,9 @@ QUOTE_ID = {"type": "integer", "minimum": 1}
 FIELDS = {
     "MULTIPLE_CHOICE": {"quote_id": QUOTE_ID, "question": _s(400),
                         "options": {"type": "array", "items": _s(150), "minItems": 4, "maxItems": 4},
-                        "answer": _s(150), "explanation": _s(qc.EXPLANATION_MAX)},
+                        "answer": _s(150),
+                        "spare_options": {"type": "array", "items": _s(150), "minItems": 2, "maxItems": 2},
+                        "explanation": _s(qc.EXPLANATION_MAX)},
     "TRUE_FALSE": {"quote_id": QUOTE_ID, "statement": _s(300), "is_true": {"type": "boolean"},
                    "explanation": _s(qc.EXPLANATION_MAX)},
     "CLOZE": {"quote_id": QUOTE_ID, "answer": _s(80), "explanation": _s(qc.EXPLANATION_MAX)},
@@ -166,7 +168,9 @@ RULES = {
                        "Give exactly four short, distinct options of the same type: the three wrong "
                        "options are plausible answers to the same question (a year for a year, a company for a "
                        "company) and about as long as the correct one. The correct option must not be the longest "
-                       "or the only one with a number. answer is copied exactly from options. Exactly one option "
+                       "or the only one with a number. answer is copied exactly from options. spare_options are "
+                       "two more wrong options of the same kind, used when one of the three turns out to be "
+                       "true. Exactly one option "
                        "is correct. The question must not contain the answer.",
     "TRUE_FALSE": "Write one clear statement and set is_true. A false statement changes one fact of the chosen "
                   "sentence (a number, a name or a concept); it must not copy the sentence.",

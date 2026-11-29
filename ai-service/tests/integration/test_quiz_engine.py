@@ -166,11 +166,11 @@ def truncated(output_tokens=None):
 
 
 def test_truncated_output_is_retried_once_with_twice_the_limit_instead_of_a_repair():
-    provider = Scripted(truncated(440), [mc()])
+    provider = Scripted(truncated(500), [mc()])
     out = run(request("MULTIPLE_CHOICE"), provider)
     assert out["failures"] == [] and out["questions"][0]["quality"]["attempts"] == 2
     first, retry = provider.requests
-    assert first.max_output_tokens == qe.output_tokens("MULTIPLE_CHOICE", 1) == 440
+    assert first.max_output_tokens == qe.output_tokens("MULTIPLE_CHOICE", 1) == 500
     assert retry.max_output_tokens == 2 * first.max_output_tokens
     user = json.loads(retry.user)
     assert "previous_draft" not in user and "problem" not in user  # a fresh attempt, not a repair
@@ -460,7 +460,7 @@ def test_other_kinds_keep_the_general_hint():
 def test_output_caps_per_kind(monkeypatch):
     monkeypatch.delenv("QUIZ_OUTPUT_TOKEN_SCALE", raising=False)
     caps = {key: qe.output_tokens(key, 1) - qe.OUTPUT_TOKENS_OVERHEAD for key in qe.OUTPUT_TOKENS}
-    assert caps == {"MULTIPLE_CHOICE": 420, "TRUE_FALSE": 320, "CLOZE": 280, "SHORT_ANSWER": 280,
+    assert caps == {"MULTIPLE_CHOICE": 480, "TRUE_FALSE": 320, "CLOZE": 280, "SHORT_ANSWER": 280,
                     "OPEN": 320, "CALCULATION": 400}
     assert qe.output_tokens("TRUE_FALSE", 3) == 3 * 320 + 20
     assert qe.output_tokens("TRUE_FALSE", 1, 2) == 2 * (320 + 20)
@@ -486,7 +486,7 @@ def test_the_time_estimate_uses_the_scaled_caps(monkeypatch):
     monkeypatch.setenv("QUIZ_OUTPUT_TOKEN_SCALE", "1.5")
     provider = Scripted([mc()])
     run(request("MULTIPLE_CHOICE"), provider)
-    assert provider.requests[0].max_output_tokens == round(420 * 1.5) + 20
+    assert provider.requests[0].max_output_tokens == round(480 * 1.5) + 20
 
 
 # ── explanation ──────────────────────────────────────────────────────────────────────────────
