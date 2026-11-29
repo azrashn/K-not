@@ -59,3 +59,30 @@ def test_a_number_word_counts_as_a_number():
     with pytest.raises(qc.QuizCheckError) as exc:
         qc.check_option_balance("How many RTTs are needed?", "one RTT", ["browsers", "issues", "between"])
     assert exc.value.code == qc.BAD_FORMAT
+
+
+@pytest.mark.parametrize("option, example", [
+    ("www.someSchool.edu", True), ("gaia.cs.umass.edu", True), ("someDepartment/home.index", True),
+    ("http://netcinema.com/6Y7B23V", True), ("/index.html", True),
+    ("HTTP/1.1", False), ("HTTP/2", False), ("TCP/IP", False), ("port 80", False), ("Web cache", False),
+    ("127.0.0.1", False), ("O(n log n)", False),
+])
+def test_example_address(option, example):
+    assert qc.example_address(option) is example
+
+
+def test_a_slide_example_address_is_not_an_answer():
+    draft = {"question": "What is the domain name of the server in the HTTP connection?",
+             "options": ["www.someSchool.edu", "home.index", "port 80", "someDepartment"],
+             "answer": "www.someSchool.edu", "quote": "The client connects to the process at www.someSchool.edu on port 80.",
+             "explanation": "The URL names the server host."}
+    with pytest.raises(qc.QuizCheckError) as exc:
+        qc.check_question("MULTIPLE_CHOICE", draft, [{"text": draft["quote"]}])
+    assert exc.value.code == qc.BAD_FORMAT and "example address" in str(exc.value)
+
+
+@pytest.mark.parametrize("raw, clean", [
+    ("10 jpeg images”,", "10 jpeg images"), ("“effective”", "effective"), ("'GET',", "GET"), ("O(1)", "O(1)"),
+])
+def test_clean_option(raw, clean):
+    assert qc.clean_option(raw) == clean

@@ -305,12 +305,29 @@ def listed_with(correct: str, wrong: str, quote: str) -> bool:
     return False
 
 
+# Computer Networks retest: "What is the domain name of the server?" → www.someSchool.edu. A slide's example
+# address or file name teaches nothing about the concept it illustrates, so it is not an answer.
+_EXAMPLE_ADDRESS = re.compile(
+    r"://|^www\.|^[\w-]+(?:\.[\w-]+)*\.(?:com|edu|org|net|gov|io|fr|de|uk|tr)$"
+    r"|^[\w.~-]*/[\w./~-]*\.(?:html?|index|jpe?g|png|gif|txt|php|js|css|pdf)$", re.IGNORECASE)
+_EDGE_PUNCT = "\"'`“”‘’„«»,;"
+
+
+def example_address(option: str) -> bool:
+    return bool(_EXAMPLE_ADDRESS.search(option.strip()))
+
+
+def clean_option(option: str) -> str:
+    """Strips quote marks and commas a PDF line left at the edges ('10 jpeg images”,' → '10 jpeg images')."""
+    return option.strip().strip(_EDGE_PUNCT).strip()
+
+
 def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = None) -> dict:
     question = _text(draft, "question", 10, 600)
     options = draft.get("options")
     if not isinstance(options, list) or any(not isinstance(o, str) for o in options):
         raise QuizCheckError(SCHEMA_MISMATCH, "options must be a list of strings")
-    options = [o.strip() for o in options]
+    options = [clean_option(o) for o in options]
     if len(options) != 4 or any(not 1 <= len(o) <= 180 for o in options):
         raise QuizCheckError(BAD_FORMAT, "exactly four options of 1-180 characters required")
     keys = [canonical(o) for o in options]
@@ -329,6 +346,9 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     if len(hits) != 1:
         raise QuizCheckError(ANSWER_NOT_IN_OPTIONS, answer[:120])
     correct = options[hits[0]]
+    if example_address(correct):
+        raise QuizCheckError(BAD_FORMAT, "the answer is an example address or file name from a slide; ask about "
+                                         "the concept it illustrates, not the example")
     check_option_balance(question, correct, [o for i, o in enumerate(options) if i != hits[0]])
     if len(keys[hits[0]]) >= 4 and (_contains_word(canonical(question), keys[hits[0]])
                                      or _named_in(correct, question)):
@@ -337,7 +357,7 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     if not shares_root(correct, quote):
         raise QuizCheckError(ANSWER_NOT_IN_SOURCE, correct[:120])
     corrections = []
-    spares = [s.strip() for s in draft.get("spare_options") or [] if isinstance(s, str) and s.strip()]
+    spares = [clean_option(s) for s in draft.get("spare_options") or [] if isinstance(s, str) and clean_option(s)]
     for i, wrong in enumerate(options):
         if i == hits[0] or not _also_true(correct, wrong, quote, evidence):
             continue
