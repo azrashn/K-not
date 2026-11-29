@@ -1158,6 +1158,12 @@ test("the upload limits the server enforces are published to signed-in users", a
     document_bytes: expect.any(Number),
     study_file_bytes: STUDY_FILE_MAX_BYTES,
     video_bytes: expect.any(Number),
+    by_type: {
+      PDF: res.body.document_bytes,
+      PPTX: STUDY_FILE_MAX_BYTES,
+      TXT: STUDY_FILE_MAX_BYTES,
+      VIDEO: res.body.video_bytes,
+    },
   });
   await h.http().get("/limits").expect(401);
 });

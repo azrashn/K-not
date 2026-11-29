@@ -354,10 +354,12 @@ export class KnowledgeService {
   }
   async upload(user: AuthUser, course: string, file?: Express.Multer.File) {
     await this.access.requireMember(user, course);
-    if (!file || file.size > STUDY_FILE_MAX_BYTES || file.size === 0)
+    if (!file || file.size === 0)
+      throw new ApiError("VALIDATION_ERROR", "Dosya boş. PDF, PPTX ya da TXT dosyası seçin.");
+    if (file.size > STUDY_FILE_MAX_BYTES)
       throw new ApiError(
-        "VALIDATION_ERROR",
-        `En fazla ${mbText(STUDY_FILE_MAX_BYTES)} PPTX veya UTF-8 metin dosyası seçin.`,
+        "PAYLOAD_TOO_LARGE",
+        `Dosya ${mbText(STUDY_FILE_MAX_BYTES)} sınırını aşıyor. PPTX ve TXT dosyaları en fazla ${mbText(STUDY_FILE_MAX_BYTES)} olabilir.`,
       );
     const filename = file.originalname
       .split(/[\\/]/)
@@ -369,11 +371,13 @@ export class KnowledgeService {
       : /\.txt$/i.test(filename)
         ? "TXT"
         : null;
-    if (!kind)
+    if (!kind) {
+      const ext = /\.([A-Za-z0-9]{1,10})$/.exec(filename)?.[1]?.toLowerCase();
       throw new ApiError(
         "UNSUPPORTED_MEDIA_TYPE",
-        "Bu alanda PPTX ve TXT destekleniyor.",
+        `Bu dosya türü desteklenmiyor${ext ? ` (.${ext})` : ""}. PDF, PPTX ya da TXT yükleyin.`,
       );
+    }
     const digest = createHash("sha256").update(file.buffer).digest("hex");
     const extracted = await this.call("POST", "/extract", {
       kind,

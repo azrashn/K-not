@@ -9,9 +9,13 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Inject,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { mbText, STUDY_FILE_MAX_BYTES, VIDEO_MAX_BYTES } from './limits';
 
 export const PUBLIC_SCHEMA_VERSION = 'api.v1';
 
@@ -97,9 +101,24 @@ const FRAMEWORK_CODES: Record<number, PublicErrorCode> = {
   429: 'RATE_LIMITED',
 };
 
+/** Upload size limits by file type: what /limits reports and what 413 messages name. */
+export function uploadLimits(config?: Pick<AppConfig, 'uploadMaxBytes'> | null) {
+  const study = STUDY_FILE_MAX_BYTES;
+  return { PDF: config?.uploadMaxBytes ?? 30 * 1024 * 1024, PPTX: study, TXT: study, VIDEO: VIDEO_MAX_BYTES };
+}
+
+/** A framework 413 (multer LIMIT_FILE_SIZE) carries only "File too large": name the limit of the route's file type. */
+export function tooLargeMessage(path: string, limits: ReturnType<typeof uploadLimits>): string {
+  if (/\/knowledge\/materials\b/.test(path)) return `Dosya ${mbText(limits.PPTX)} sınırını aşıyor. PPTX ve TXT dosyaları en fazla ${mbText(limits.PPTX)} olabilir.`;
+  if (/\/videos\b/.test(path)) return `Video ${mbText(limits.VIDEO)} sınırını aşıyor.`;
+  if (/\/documents\b/.test(path)) return `Dosya ${mbText(limits.PDF)} sınırını aşıyor. PDF dosyaları en fazla ${mbText(limits.PDF)} olabilir.`;
+  return 'Gönderilen dosya izin verilen boyutu aşıyor.';
+}
+
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
   private readonly log = new Logger('http');
+  constructor(@Optional() @Inject(APP_CONFIG) private readonly config?: AppConfig) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
@@ -121,7 +140,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
       const details = status === 400 && typeof body === 'object' && body && 'message' in body
         ? { errors: (body as { message: unknown }).message }
         : null;
-      const message = code === 'VALIDATION_ERROR' ? 'The request is invalid.' : exception.message;
+      const message = code === 'VALIDATION_ERROR' ? 'The request is invalid.'
+        : code === 'PAYLOAD_TOO_LARGE' ? tooLargeMessage(req.originalUrl ?? req.url ?? '', uploadLimits(this.config))
+        : code === 'UNSUPPORTED_MEDIA_TYPE' ? 'Bu dosya türü desteklenmiyor. PDF, PPTX ya da TXT yükleyin.'
+        : exception.message;
       res.status(STATUS[code]).json(envelope(code, message, requestId, RETRYABLE.has(code), details));
       return;
     }
