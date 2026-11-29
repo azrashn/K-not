@@ -8,6 +8,7 @@ import { MobileBar } from "../components/PageBits";
 import { PageTitle, EmptyState } from "../components/ProductUI";
 import { videoErrorText } from "../lib/video";
 import { HISTORY_FILTERS, filterHistory, historyLabel, summarizeHistory } from "../lib/quiz-history";
+import { orderSetQuestions } from "../lib/quiz-set-order";
 const labels = {
   MULTIPLE_CHOICE: "Çoktan seçmeli",
   TRUE_FALSE: "Doğru / yanlış",
@@ -87,7 +88,12 @@ export default function CourseQuiz({ courseId }) {
     setError("Hazırlama iptal edildi. Sunucu soruyu yine de tamamlayabilir; bittiyse “Önceki alıştırmalar” içinde görünür.");
   }
   useEffect(() => () => { requestEpoch.current += 1; }, []);
-  const setQuestions = (quizSet?.questions ?? []).filter((q) => q.available);
+  // Stable order for the set being worked through (see lib/quiz-set-order.js).
+  const setOrder = useRef({ id: null, ids: [] });
+  if (setOrder.current.id !== (quizSet?.id ?? null)) setOrder.current = { id: quizSet?.id ?? null, ids: [] };
+  const ordered = orderSetQuestions(setOrder.current.ids, quizSet?.questions);
+  setOrder.current.ids = ordered.ids;
+  const setQuestions = ordered.questions;
   const setRunning = quizSet?.status === "GENERATING";
   const sourceWarning = quiz?.source_warning || quizSet?.source_warning || "";
   // A set is written in the background: follow it until it is done, then refresh the history.
