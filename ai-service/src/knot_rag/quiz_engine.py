@@ -269,6 +269,18 @@ def _chunks(text: str) -> list[str]:
     return out + ([text] if text else [])
 
 
+_CONTINUES = re.compile(r"(?:,|\b(?:ve|veya|ile|ya da|ama|fakat|ancak|çünkü|için|and|or|but|of|the|a|an))$", re.IGNORECASE)
+
+
+def _wrapped_line(piece: str, next_char: str) -> bool:
+    """A PDF line break inside a sentence (E2E D5: "… tabloya düzgün dağıtır ve" / "yer bulur."): the line
+    has no closing punctuation and the next line continues in lower case, or the line ends with a
+    connective that cannot close a sentence."""
+    if not next_char or re.search(r"[.!?…:;]$", piece):
+        return False
+    return bool(_CONTINUES.search(piece)) or next_char.islower()
+
+
 def _spans(text: str) -> list[tuple[int, int]]:
     """(start, end) of each sentence of `text`. A piece shorter than SENTENCE_MIN joins the next one."""
     spans: list[tuple[int, int]] = []
@@ -280,7 +292,7 @@ def _spans(text: str) -> list[tuple[int, int]]:
         piece = text[begin:stop].strip()
         if not piece:
             continue
-        if len(piece) < SENTENCE_MIN:
+        if len(piece) < SENTENCE_MIN or _wrapped_line(piece, text[after:after + 1]):
             pending = begin
             continue
         spans.append((begin, stop))

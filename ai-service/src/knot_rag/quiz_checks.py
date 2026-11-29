@@ -143,8 +143,21 @@ def short_explanation(text: str, limit: int = EXPLANATION_MAX) -> str:
     return (cut[:space] if space > limit // 2 else cut).rstrip(" ,;:") + "…"
 
 
+# Explanations about the wording instead of the subject (E2E D5: "'düzgün' teriminin sadece bir kez
+# geçtiğini gösterir"). They teach nothing; the draft is repaired.
+_META_EXPLANATION = re.compile(
+    r"(?:\b(?:bir|iki|üç|\d+)\s+(?:kez|kere|defa)\s+geç|terim(?:i|inin)?\s+(?:cümlede\s+)?geçtiğini|"
+    r"\bappears?\s+(?:only\s+)?(?:once|twice)|\bthe\s+word\s+\S+\s+(?:occurs|appears))",
+    re.IGNORECASE,
+)
+_DANGLING_END = re.compile(r"(?:,|\b(?:ve|veya|ile|ya da|ama|fakat|ancak|and|or|but))\s*$", re.IGNORECASE)
+
+
 def _explanation(draft: dict) -> str:
-    return short_explanation(_text(draft, "explanation", 10, 700))
+    text = short_explanation(_text(draft, "explanation", 10, 700))
+    if _META_EXPLANATION.search(fold(text)):
+        raise QuizCheckError(BAD_FORMAT, "the explanation describes the wording, not the subject; explain the fact")
+    return text
 
 
 def _objective(draft: dict) -> str | None:
@@ -281,6 +294,8 @@ def check_cloze(draft: dict, evidence: list[dict], language: str = "tr") -> dict
         raise QuizCheckError(BAD_FORMAT, "the blank must hide a meaningful term")
     if len(answer) > 0.6 * len(quote):
         raise QuizCheckError(BAD_FORMAT, "the blank hides most of the sentence")
+    if _DANGLING_END.search(quote):
+        raise QuizCheckError(BAD_FORMAT, "the sentence is cut off; choose a complete sentence")
     # Case-insensitive: a small model often writes "Transport" where the source has "transport". The key
     # then uses the source's own spelling.
     found = list(re.finditer(r"(?<!\w)" + re.escape(answer) + r"(?!\w)", quote, re.IGNORECASE))
