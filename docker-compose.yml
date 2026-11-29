@@ -8,7 +8,8 @@
 services:
   db:
     image: mysql:8
-    container_name: knot_mysql
+    # Another project may already own "knot_mysql" on this machine: set KNOT_DB_CONTAINER in .env.docker.
+    container_name: ${KNOT_DB_CONTAINER:-knot_mysql}
     command: --mysql-native-password=ON
     ports:
       - "127.0.0.1:${MYSQL_HOST_PORT:-3306}:3306"
