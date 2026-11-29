@@ -1,4 +1,5 @@
 import { api } from '../api/endpoints'
+import { requestSpeech } from '../api/tts'
 
 // Yerel (çevrimdışı) sinirsel ses: metin sunucudan WAV olarak gelir, cümle cümle sıraya konup çalınır.
 // Sıradaki cümle, çalan bitmeden hazırlanır; böylece cümleler arasında boşluk kalmaz.
@@ -18,7 +19,8 @@ export function resetLocalVoice() { status = null }
 
 /** Sunucu sesi üretip önbelleğe koyar ve süreli, imzalı bir adres döner; tarayıcı sesi bu adresten çalar. */
 export async function fetchSpeechUrl(text, signal, lang = 'tr') {
-  const r = await api.tts(text, lang, signal)
+  // Shared with any other caller asking for the same sentence right now (see api/tts.js).
+  const r = await requestSpeech(text, lang, signal)
   if (!r?.url) throw new Error('empty audio')
   return r.url
 }
