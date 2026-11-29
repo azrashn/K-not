@@ -193,6 +193,22 @@ _QUESTION_WORD = (r"(?:hangi\w*|ne|neyi|neye|neden|nerede|nereye|nereden|ne\s+za
 _DOUBLE_QUESTION = re.compile(rf"(?<!\w){_QUESTION_WORD}(?!\w).*?(?<!\w)(?:ve|and)\s+{_QUESTION_WORD}(?!\w)")
 
 
+# A digit or a number word: "one RTT" is a number as much as "2RTT".
+_NUMBER_LIKE = re.compile(r"\d|(?<!\w)(?:one|two|three|four|five|six|seven|eight|nine|ten|twice|half|"
+                          r"bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yarı)(?!\w)", re.IGNORECASE)
+# A word broken by a PDF font that maps the "ti"/"tt" ligatures to other characters: "connec&on",
+# "ac@on", "semanOcs", "na1onal", "9me", "h#p", "liFle".
+_BROKEN_WORD = re.compile(r"[a-z][&@#)][a-z]|[a-z][OF][a-z]{2}|[a-z][19][a-z]{2}|(?<![\w.])[19][a-z]{2,}")
+
+
+def check_readable(question: str, options: list[str]) -> None:
+    """BAD_FORMAT when the question or an option holds a word the PDF extraction broke."""
+    for text in [question, *options]:
+        if _BROKEN_WORD.search(text):
+            raise QuizCheckError(BAD_FORMAT, "a word is broken by the PDF text extraction; use another sentence "
+                                             "or write the word correctly")
+
+
 def check_option_balance(question: str, correct: str, wrong: list[str]) -> None:
     """BAD_FORMAT when the question asks two things, when the correct option is clearly the longest, or
     when only the correct option holds a number (a year, an amount): a student could guess it unread."""
@@ -201,7 +217,7 @@ def check_option_balance(question: str, correct: str, wrong: list[str]) -> None:
     longest_wrong = max(len(o) for o in wrong)
     if len(correct) > LONGEST_RATIO * longest_wrong and len(correct) - longest_wrong >= LONGEST_MIN_GAP:
         raise QuizCheckError(BAD_FORMAT, "the correct option is clearly the longest; make the options alike")
-    has_digit = re.compile(r"\d")
+    has_digit = _NUMBER_LIKE
     if has_digit.search(correct) and sum(1 for o in wrong if not has_digit.search(o)) >= 2:
         raise QuizCheckError(BAD_FORMAT, "only the correct option holds a number or year; "
                                          "wrong options must be the same type of answer")
@@ -300,6 +316,7 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     keys = [canonical(o) for o in options]
     if len(set(keys)) != 4 or not all(keys):
         raise QuizCheckError(DUPLICATE_OPTIONS, " | ".join(options))
+    check_readable(question, options)
     if len({math_key(o) for o in options}) != 4:
         raise QuizCheckError(DUPLICATE_OPTIONS, "two options are the same expression: " + " | ".join(options))
     if any(len(o.split()) > MAX_OPTION_WORDS for o in options):

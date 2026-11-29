@@ -329,15 +329,61 @@ def number_sentences(sources: list[dict], avoid: list[str] | None = None) -> lis
     Every text is an exact substring of its source, so the existing quote check still applies.
     Sentences in `avoid` (already used by the same exam or quiz) are left out: the model cannot pick them."""
     avoid_keys = [k for k in (qc.canonical(a) for a in avoid or []) if k]
+    chunks = [(source["source"], chunk) for source in sources
+              for begin, end in _spans(source["text"]) for chunk in _chunks(source["text"][begin:end].strip())]
+    # Slide labels, page footers and diagram captions are not statements to ask about ("Apache Web server",
+    # "Transport Layer: 3-12", "GET O1 GET O2"). They are left out while enough real sentences remain.
+    statements = [c for c in chunks if quotable(c[1])]
+    if len(statements) >= QUOTABLE_MIN:
+        chunks = statements
     out: list[dict] = []
-    for source in sources:
-        text = source["text"]
-        for begin, end in _spans(text):
-            for chunk in _chunks(text[begin:end].strip()):
-                if avoid_keys and _used(chunk, avoid_keys):
-                    continue
-                out.append({"id": len(out) + 1, "source": source["source"], "text": chunk})
+    for source, chunk in chunks:
+        if avoid_keys and _used(chunk, avoid_keys):
+            continue
+        out.append({"id": len(out) + 1, "source": source, "text": chunk})
     return out
+
+
+QUOTABLE_MIN = 1
+_FOOTER = re.compile(r"^[^\W\d_][\w ()’'.-]{0,60}:\s*\d+\s*-\s*\d+$")  # "Introduction: 1-12"
+_EDGE = "".join(map(chr, [46, 44, 59, 58, 33, 63, 40, 41, 34, 39, 0x201C, 0x201D, 0x2018, 0x2019, 0x2022, 0xA7, 0x2013]))
+_INNER = re.compile("[-'" + chr(0x2019) + "]")
+
+
+def _words(sentence: str) -> list[str]:
+    """Whole words of three or more letters; "PHP/7.4.9" or "1.0.2k-fips" are not words."""
+    out = []
+    for token in sentence.split():
+        word = _INNER.sub("", token.strip(_EDGE))
+        if len(word) >= 3 and word.isalpha():
+            out.append(word.lower())
+    return out
+
+
+def quotable(sentence: str) -> bool:
+    """A statement a question can rest on: at least four words of three letters, three of them different,
+    not a slide footer, and not a diagram's labels repeated ("transport network link transport ...")."""
+    words = _words(sentence)
+    if len(words) < 4 or len(set(words)) < 3 or _FOOTER.match(sentence.strip()):
+        return False
+    content = [w for w in words if w not in _EN_WORDS and w not in _TR_WORDS]
+    return len(content) < 8 or len(set(content)) >= 0.6 * len(content)
+
+
+_EN_WORDS = frozenset("the of and to is are a an in for with by on that this from as be".split())
+_TR_WORDS = frozenset("ve bir bu için ile olarak da de olan ise gibi daha en çok her".split())
+
+
+def source_language(texts: list[str]) -> str | None:
+    """"en" or "tr" when the texts are clearly in one of them, else None."""
+    words = re.findall(r"\w+", " ".join(texts).lower())
+    en = sum(w in _EN_WORDS for w in words)
+    tr = sum(w in _TR_WORDS for w in words)
+    if en >= 4 and en > 3 * tr:
+        return "en"
+    if tr >= 4 and tr > 3 * en:
+        return "tr"
+    return None
 
 
 def numbered_sources(sentences: list[dict]) -> list[dict]:
@@ -499,6 +545,9 @@ class Run:
                                    used_quotes=self.used_quotes())
         check_single_material(result["question"], result["source_index"], self.req.evidence)
         check_on_topic(result["quote"], self.sentences, self.req.topic)
+        if not quotable(result["quote"]):
+            raise qc.QuizCheckError(qc.BAD_FORMAT, "the chosen sentence is a slide label or a page footer, not a "
+                                                   "statement; choose a full sentence")
         for correction in result.pop(qc.CORRECTIONS_KEY, []):
             log.info("quiz_item slot=%s kind=%s corrected: %s", slot, _key(item), correction)
         self.questions[slot] = finish(slot, result, attempt)
@@ -700,6 +749,12 @@ def generate(req: QuizRequest, provider, *, speed: Speed | None = None,
              distractors=None) -> dict:
     started = clock()
     sources = topic_sources(trim_sources(req.evidence), req.topic)
+    # One language per set: the model followed English slides anyway and mixed the two (Computer Networks
+    # retest: 14 English questions and 1 Turkish). Questions are written in the language of the sources.
+    spoken = source_language([s["text"] for s in sources])
+    if spoken and spoken != req.language:
+        log.info("quiz_request language=%s sources=%s using=%s", req.language, spoken, spoken)
+        req = req.model_copy(update={"language": spoken})
     if distractors is None and any(item.kind == "MULTIPLE_CHOICE" for item in req.items):
         distractors = distractor_engine(req.language)
     run = Run(req=req, provider=provider, speed=speed or Speed.from_env(), clock=clock,
