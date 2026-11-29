@@ -27,6 +27,7 @@ from pydantic import Field
 
 from knot_rag import quiz_checks as qc
 from knot_rag.distractors import engine as distractor_engine
+from knot_rag.distractors import usable_option
 from knot_rag.generation.providers.base import (
     LLMRequest,
     ProviderError,
@@ -603,7 +604,8 @@ def with_course_distractors(draft, engine, sources: list[dict]):
     if not isinstance(answer, str) or not isinstance(quote, str):
         return draft
     texts = [s["text"] for s in sources]
-    found = engine.candidates(quote, answer.strip(), texts)
+    question = draft.get("question") if isinstance(draft.get("question"), str) else ""
+    found = engine.candidates(quote, answer.strip(), texts, question=question)
     if not found:
         return draft
     options = draft.get("options")
@@ -616,7 +618,9 @@ def with_course_distractors(draft, engine, sources: list[dict]):
         for i, option in enumerate(options):
             if qc.canonical(option) == key or _NUMBER_WORD.search(option.lower()):
                 continue
-            if all(stem_in(stem(tok), course) for tok in content_tokens(option)) or not found:
+            invented = not all(stem_in(stem(tok), course) for tok in content_tokens(option))
+            # A verb form or a cut piece of a sentence ("kaçınılmazdır", "indekslerine") is not an answer.
+            if not found or not (invented or not usable_option(option)):
                 continue
             options[i] = found.pop(0)
         draft = {**draft, "options": options}

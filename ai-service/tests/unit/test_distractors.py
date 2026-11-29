@@ -17,7 +17,7 @@ def test_terms_are_noun_phrases_of_the_text():
     for term in ["zincirleme", "açık adresleme", "doğrusal sondalamada", "yük faktörü", "birincil kümelenmeye"]:
         assert term in found
     # Not a term: a verb form, a cut phrase with a case ending inside, a short word.
-    for junk in ["tutulur", "sondalamada çakışma", "aranır", "bir"]:
+    for junk in ["tutulur", "sondalamada çakışma", "aranır", "bir", "doğrusal"]:
         assert junk not in found
 
 
@@ -61,7 +61,8 @@ class FakeEngine:
     def __init__(self, found):
         self.found = found
 
-    def candidates(self, quote, answer, texts, k=4):
+    def candidates(self, quote, answer, texts, k=4, question=""):
+        self.question = question
         return list(self.found)
 
 
@@ -90,7 +91,40 @@ def test_an_invented_wrong_option_is_replaced_by_a_course_term():
     assert out["spare_options"] == ["zincirleme"]
 
 
+def test_the_engine_sees_the_question_so_its_words_are_not_offered():
+    engine = FakeEngine(["açık adresleme"])
+    with_course_distractors(draft(["karesel sondalama", "çift karma", "x", "y"]), engine, SOURCES)
+    assert engine.question == "Hangisi kümelenme sorununu azaltır?"
+
+
 def test_without_an_engine_the_draft_is_unchanged():
     d = draft(["karesel sondalama", "x", "y", "z"])
     assert with_course_distractors(d, None, SOURCES) is d
     assert with_course_distractors(d, FakeEngine([]), SOURCES) is d
+
+
+@pytest.mark.parametrize("option", ["kaçınılmazdır", "indekslerine", "anahtarları aynı", "düzgün dağıtır",
+                                    "hızlı hesaplanır", "arama başarısız olur"])
+def test_verb_forms_and_cut_pieces_are_not_options(option):
+    assert not dg.usable_option(option)
+
+
+@pytest.mark.parametrize("option", ["zincirleme", "yük faktörü", "tablo boyutu", "sözlükler", "iki katına",
+                                    "doğrusal sondalama", "yeniden boyutlandırma", "metinler", "ikili arama ağacı"])
+def test_concepts_are_options(option):
+    assert dg.usable_option(option)
+
+
+def test_a_verb_form_wrong_option_is_replaced_by_a_course_term():
+    out = with_course_distractors(draft(["karesel sondalama", "kaçınılmazdır", "doğrusal sondalama", "zincirleme"]),
+                                  FakeEngine(["açık adresleme"]), SOURCES)
+    assert out["options"][1] == "açık adresleme"
+
+
+def test_an_answer_named_in_the_question_with_a_suffix_is_a_leak():
+    d = {"question": "Aşağıdakilerden hangisi yük faktörüne eşittir?",
+         "options": ["yük faktörü", "tablo boyutu", "anahtar sayısı", "zincirleme"], "answer": "yük faktörü",
+         "quote": "Yük faktörü α = n / m olarak tanımlanır.", "explanation": "Yük faktörü n / m oranıdır."}
+    with pytest.raises(qc.QuizCheckError) as exc:
+        qc.check_question("MULTIPLE_CHOICE", d, [{"text": d["quote"]}])
+    assert exc.value.code == qc.ANSWER_LEAKED

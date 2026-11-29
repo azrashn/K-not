@@ -300,6 +300,8 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     keys = [canonical(o) for o in options]
     if len(set(keys)) != 4 or not all(keys):
         raise QuizCheckError(DUPLICATE_OPTIONS, " | ".join(options))
+    if len({math_key(o) for o in options}) != 4:
+        raise QuizCheckError(DUPLICATE_OPTIONS, "two options are the same expression: " + " | ".join(options))
     if any(len(o.split()) > MAX_OPTION_WORDS for o in options):
         raise QuizCheckError(BAD_FORMAT, f"options must be short answers of at most {MAX_OPTION_WORDS} words; "
                                          "ask a specific question whose answer is a term, a name or a number")
@@ -311,7 +313,8 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
         raise QuizCheckError(ANSWER_NOT_IN_OPTIONS, answer[:120])
     correct = options[hits[0]]
     check_option_balance(question, correct, [o for i, o in enumerate(options) if i != hits[0]])
-    if len(keys[hits[0]]) >= 4 and _contains_word(canonical(question), keys[hits[0]]):
+    if len(keys[hits[0]]) >= 4 and (_contains_word(canonical(question), keys[hits[0]])
+                                     or _named_in(correct, question)):
         raise QuizCheckError(ANSWER_LEAKED, correct[:120])
     source_index, quote = _quote(draft, evidence)
     if not shares_root(correct, quote):
@@ -349,6 +352,26 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     if corrections:
         result[CORRECTIONS_KEY] = corrections
     return result
+
+
+def math_key(option: str) -> str:
+    """The same expression however it is written: "O(1 + α)", "O(α + 1)" and "1 + α" give one key.
+    A big-O wrapper is dropped, spaces removed, the terms of a plain sum sorted. Words stay as they are."""
+    text = re.sub(r"\s+", "", option)
+    inner = re.fullmatch(r"[OΘΩoθω]\((.+)\)", text)
+    if inner:
+        text = inner.group(1)
+    if "+" in text and re.fullmatch(r"[\w.α-ωΑ-Ω^*/]+(?:\+[\w.α-ωΑ-Ω^*/]+)+", text):
+        text = "+".join(sorted(text.split("+")))
+    return canonical(text) or text
+
+
+def _named_in(answer: str, question: str) -> bool:
+    """Every word of the answer stands in the question with only a suffix added ("Hangisi yük faktörüne
+    eşittir?" for "yük faktörü"): the question gives the answer away."""
+    words = content_tokens(answer)
+    asked = stem_set(question)
+    return bool(words) and all(stem_in(stem(w), asked) for w in words)
 
 
 def _also_true(correct: str, wrong: str, quote: str, evidence: list[dict]) -> bool:

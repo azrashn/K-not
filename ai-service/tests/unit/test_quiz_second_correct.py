@@ -124,3 +124,20 @@ def test_a_clean_draft_has_no_correction():
                 "İkili arama ağacında tutulur"], "Bağlı bir listede tutulur")
     draft["spare_options"] = ["Kökte tutulur", "Silinir"]
     assert qc.CORRECTIONS_KEY not in check_question("MULTIPLE_CHOICE", draft, EVIDENCE)
+
+
+@pytest.mark.parametrize("a, b, same", [
+    ("O(1 + α)", "1 + α", True), ("O(1 + α)", "O(α + 1)", True), ("O(n)", "O(1)", False),
+    ("iki katına", "dört katına", False), ("O(n log n)", "O(nlogn)", True),
+])
+def test_math_key(a, b, same):
+    assert (qc.math_key(a) == qc.math_key(b)) is same
+
+
+def test_the_same_expression_written_twice_is_refused():
+    d = {"question": "Ortalama arama maliyeti nedir?", "options": ["O(1 + α)", "α + 1", "O(n)", "O(log n)"],
+         "answer": "O(1 + α)", "quote": "Ortalama arama maliyeti O(1 + α) olur.",
+         "explanation": "Zincirlemede arama listenin ortalama uzunluğu kadar sürer."}
+    with pytest.raises(QuizCheckError) as exc:
+        check_question("MULTIPLE_CHOICE", d, [{"text": d["quote"]}])
+    assert exc.value.code == qc.DUPLICATE_OPTIONS

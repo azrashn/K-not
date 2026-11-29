@@ -40,7 +40,7 @@ MEANING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"  #
 
 _STOP = frozenset("""
 ve veya ile bir bu şu o da de ki için gibi en çok daha her tüm olarak olur ancak aksi halde nedenle burada
-iki üç sonra önce kadar göre ise ya hem ne mi mı mu mü değil var yok olan olduğu olduğunda
+iki üç sonra önce kadar göre ise ya hem ne mi mı mu mü değil var yok olan olduğu olduğunda aynı farklı
 the a an and or of to in on for is are be as by with that this it
 """.split())
 # Case and possessive endings a noun phrase's last word may carry in the text ("sondalamada", "tablosunda").
@@ -49,6 +49,7 @@ _SUFFIXES = sorted("nda nde da de ta te ndan nden dan den tan ten nın nin nun n
 # A word that ends like a verb or a verb form ("tutulur", "yapılmalıdır", "aştığında", "düşmesidir").
 _VERB_END = re.compile(r"(?:[dt][ıiuü]r|m[ae]l[ıi]d[ıi]r|d[ıiuü][ğk][ıiuü]nda|m[ae]s[ıi]d[ıi]r|[ae]r[ae]k|"
                        r"[ıiuü]r|[ae]r|m[ae]k|d[ıiuü]|t[ıiuü]|y[ae]n|[ıiuü]p)$")
+_ADJECTIVE_END = ("sal", "sel", "lı", "li", "lu", "lü", "sız", "siz", "suz", "süz")
 _SEGMENT = re.compile(r"[.,;:!?()\[\]{}\n=/\"“”'’]+")
 _WORD = re.compile(r"[^\W\d_]+")
 
@@ -70,7 +71,7 @@ _LONE_OBLIQUE_END = ("ğı", "ği", "ğu", "ğü", "sı", "si", "su", "sü", "y�
 
 
 _CASE_END = ("nda", "nde", "da", "de", "ta", "te", "ndan", "nden", "dan", "den", "tan", "ten", "ya", "ye",
-             "yla", "yle", "la", "le")
+             "yla", "yle", "la", "le", "ına", "ine", "una", "üne", "nına", "nine")
 
 
 def _bare(form: str) -> bool:
@@ -88,7 +89,7 @@ def _bare(form: str) -> bool:
 
 def _inflected(word: str) -> bool:
     w = _lower(word)
-    return any(w.endswith(s) and len(w) - len(s) >= 3 for s in _SUFFIXES)
+    return any(w.endswith(s) and len(w) - len(s) >= 3 for s in (*_SUFFIXES, "ları", "leri", "ını", "ini"))
 
 
 def terms(texts: list[str]) -> list[str]:
@@ -104,7 +105,8 @@ def terms(texts: list[str]) -> list[str]:
                     lowered = [_lower(w) for w in gram]
                     if any(w in _STOP for w in lowered) or any(len(w) < 3 for w in gram):
                         continue
-                    if n == 1 and len(gram[0]) < 5:
+                    # A lone adjective ("doğrusal", "karesel", "bağlı") is not a concept to answer with.
+                    if n == 1 and (len(gram[0]) < 5 or lowered[0].endswith(_ADJECTIVE_END)):
                         continue
                     # A modifier inside a Turkish noun phrase carries no case ending ("doğrusal sondalama",
                     # not "sondalamada çakışma"); the head is not a verb form.
@@ -224,8 +226,11 @@ class MaskedLMDistractors:
                       for row, i in enumerate(index)]
             return sum(scores) / len(scores)
 
-    def candidates(self, quote: str, answer: str, texts: list[str], k: int = CANDIDATES_PER_QUESTION) -> list[str]:
-        """Up to k wrong options for `answer`, best first. Numbers and answers not found in the quote get none."""
+    def candidates(self, quote: str, answer: str, texts: list[str], k: int = CANDIDATES_PER_QUESTION,
+                   question: str = "") -> list[str]:
+        """Up to k wrong options for `answer`, best first. Numbers and answers not found in the quote get none.
+        No candidate repeats a word of the quote or of the question ("Hangisi çakışmaları azaltır?" never
+        gets "çakışma" as an option)."""
         if not answer or re.search(r"\d", answer) or len(answer.split()) > 3:
             return []
         sentence = re.sub(r"\s+", " ", quote)
@@ -234,7 +239,7 @@ class MaskedLMDistractors:
             return []
         try:
             started = time.monotonic()
-            taken = {_stem(w) for w in _WORD.findall(sentence)} | {_stem(w) for w in _WORD.findall(answer)}
+            taken = {_stem(w) for w in _WORD.findall(f"{sentence} {answer} {question}")}
             size = len(answer.split())
             pool = [t for t in terms(texts)
                     if abs(len(t.split()) - size) <= 1 and not any(_stem(w) in taken for w in t.split())]
@@ -280,6 +285,22 @@ def _meaning_model():
     except Exception as exc:
         log.info("distractors: no sentence embedder (%s); BERTurk vectors are used", str(exc)[:120])
         return None
+
+
+def usable_option(option: str) -> bool:
+    """A wrong option a student can read as an answer: no verb form ("kaçınılmazdır", "dağıtır") and no
+    word cut out of a sentence with its case ending ("indekslerine"). Numbers and short words pass."""
+    words = _WORD.findall(option)
+    if not words or len(words) > 4:
+        return True  # long options are judged by the other checks
+    last = _lower(words[-1])
+    if last in _STOP or _OPTION_VERB_END.search(last):
+        return False
+    return _bare(" ".join(words))
+
+
+# Verb endings only (not the plural "-ler", not a possessive "-u"): "-dır", "-maz", "-ır/-ar", "-yor".
+_OPTION_VERB_END = re.compile(r"(?:[dt][ıiuü]r|m[ae]z|[^l\W][ae]r|[ıiuü]r|yor)$")
 
 
 _ENGINE: MaskedLMDistractors | None = None
