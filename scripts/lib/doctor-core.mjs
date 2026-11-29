@@ -26,7 +26,7 @@ export function prefersLoopbackIp(url) {
   return /^(mysql|mariadb):\/\/[^@]+@localhost[:/]/.test(String(url))
 }
 
-export function useLoopbackIp(url) {
+export function toLoopbackIp(url) {
   return String(url).replace(/^((?:mysql|mariadb):\/\/[^@]+@)localhost([:/])/, '$1127.0.0.1$2')
 }
 

@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { duplicateEnvKeys, getEnv, setEnv } from './lib/envfile.mjs'
-import { classifyPortOwner, effectiveDockerStatus, diagnose, formatReport, hasFailure, modelNames, prefersLoopbackIp, useLoopbackIp } from './lib/doctor-core.mjs'
+import { classifyPortOwner, effectiveDockerStatus, diagnose, formatReport, hasFailure, modelNames, prefersLoopbackIp, toLoopbackIp } from './lib/doctor-core.mjs'
 import { resolveVoicesDir } from './lib/tts-install.mjs'
 import { databaseTarget, dbLogin, dockerDb, localVoiceState, modelProbe, popplerAvailable, dockerStatus, fetchJson, listeningPids, mysqlState, tcpReachable } from './lib/ops.mjs'
 
@@ -24,7 +24,7 @@ if (process.argv.includes('--fix')) {
   const url = getEnv(BACKEND_ENV, 'DATABASE_URL')
   if (url && prefersLoopbackIp(url)) {
     copyFileSync(BACKEND_ENV, `${BACKEND_ENV}.bak`)
-    setEnv(BACKEND_ENV, 'DATABASE_URL', useLoopbackIp(url))
+    setEnv(BACKEND_ENV, 'DATABASE_URL', toLoopbackIp(url))
     console.log('DATABASE_URL "localhost" yerine 127.0.0.1 yapıldı (yedek: backend/.env.bak).\n')
   } else console.log('Düzeltilecek bir şey yok.\n')
 }

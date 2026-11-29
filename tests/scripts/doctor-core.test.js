@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   classifyPortOwner, diagnose, formatReport, hasFailure, listeningPidsFromNetstat, maskDatabaseUrl,
-  modelNames, mysqlContainerState, usesDockerMysql, effectiveDockerStatus, sameProjectDir, parseDatabaseUrl, parseDockerPs, prefersLoopbackIp, useLoopbackIp,
+  modelNames, mysqlContainerState, usesDockerMysql, effectiveDockerStatus, sameProjectDir, parseDatabaseUrl, parseDockerPs, prefersLoopbackIp, toLoopbackIp,
 } from '../../scripts/lib/doctor-core.mjs'
 
 const base = {
@@ -22,7 +22,7 @@ describe('database url helpers', () => {
   test('detects and rewrites localhost to the loopback IP only for the host part', () => {
     const url = 'mysql://knot:localhost@localhost:3306/knot_dev'
     expect(prefersLoopbackIp(url)).toBe(true)
-    expect(useLoopbackIp(url)).toBe('mysql://knot:localhost@127.0.0.1:3306/knot_dev')
+    expect(toLoopbackIp(url)).toBe(url.replace('@localhost:', '@127.0.0.1:'))
     expect(prefersLoopbackIp('mysql://knot:pw@127.0.0.1:3306/db')).toBe(false)
   })
 })
