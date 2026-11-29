@@ -9,6 +9,7 @@ import { ApiError, notFound } from "../common/errors";
 import { newId } from "../common/ids";
 import { VideosService } from "../videos/videos.service";
 import { classifyLearning } from "../videos/learning-state";
+import { applyWatchGate } from "./watch-gate";
 import { RateLimiter } from "../common/rate-limit";
 import { LearningHistoryService } from "../learning/history.service";
 import { resolveScope, validateViewport, inViewport } from "./context";
@@ -1275,27 +1276,26 @@ export class KnowledgeService {
         return {
           source_id: e.id,
           material_id: m.id,
+          location: e.location ?? null,
           ...classifyLearning(
             e.location,
             progress.find((p) => p.videoId === m.source_id)?.intervals,
           ),
         };
       });
-    const primaryVideo = evidence[0]?.kind === "VIDEO";
     const videoTarget =
       active?.kind === "VIDEO" ||
       references.some((e) => e.kind === "VIDEO") ||
       directVideoQuestion;
-    const independentText = evidence.some(
-      (e) => e.kind !== "VIDEO" && !e.location.empty,
-    );
-    const guidance =
-      primaryVideo &&
-      (videoTarget || !independentText) &&
-      !body.explain_now &&
-      learning.some(
-        (l) => l.source_id === evidence[0].id && l.state !== "WATCHED",
-      );
+    // Unwatched/partially watched video spans never reach the model, board
+    // steps or the claim check unless the student asked to explain now.
+    const foundIds = evidence.map((e) => e.id);
+    const gate = applyWatchGate(evidence, learning, {
+      explainNow: Boolean(body.explain_now),
+      videoTarget,
+    });
+    evidence = gate.evidence;
+    const guidance = Boolean(gate.guidance);
     const imageSource = contextEvidence.find((c) =>
       evidence.some((e) => e.id === c.id),
     );
@@ -1395,8 +1395,7 @@ export class KnowledgeService {
           ? { answer: clarification, status: "CLARIFICATION", llm_used: false }
           : guidance
             ? {
-                answer:
-                  "Bu video bölümünün tamamı izleme kaydında görünmüyor. Bu, konuyu öğrenmediğin anlamına gelmez. İlgili bölüme geçebilir veya bu soru için şimdi açıklama isteyebilirsin.",
+                answer: gate.guidance!.message,
                 status: "GUIDANCE",
                 llm_used: false,
               }
@@ -1469,6 +1468,7 @@ export class KnowledgeService {
         source_id: materials.find((m) => m.id === e.material_id)!.source_id,
       })),
       video_learning: learning,
+      withheld_video_sources: gate.withheld,
       associations: relations,
       conflicts,
       indexed_materials: indexed,
@@ -1488,7 +1488,7 @@ export class KnowledgeService {
           kind: m.kind,
           title: m.title,
         })),
-        found_source_ids: evidence.map((e) => e.id),
+        found_source_ids: foundIds,
         debug: retrievalDebug,
         used_source_ids: Array.isArray(generated.claims)
           ? [

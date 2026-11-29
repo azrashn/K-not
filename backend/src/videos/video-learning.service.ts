@@ -6,19 +6,13 @@ import { RateLimiter } from '../common/rate-limit';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { AccessService } from '../courses/access.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { classifyLearning, type LearningState } from './learning-state';
+import { classifyLearning, LEARNING_GUIDANCE as GUIDANCE } from './learning-state';
 import type { EngineCitation } from './videos.service';
 import { boardSteps, clock } from '../board/steps';
 
 export interface LearningQuestion { current_time_ms?: number; explain_now?: boolean; evidence_id?: string }
 interface Selection { ownerId: string; courseId: string; videoId: string; engineId: string; question: string;
   expires: number; raw: any }
-const GUIDANCE: Record<LearningState, string> = {
-  WATCHED: 'İlgili bölüm kayıtlı izleme aralıklarında bulunuyor.',
-  PARTIALLY_WATCHED: 'İlgili bölümün yalnızca bir kısmı izleme kaydında var. Bölüme geçebilir veya konuyu şimdi açıklamamı isteyebilirsin.',
-  UNWATCHED: 'Bu konu videonun izleme kaydına henüz girmeyen bir bölümünde anlatılıyor. İstersen ilgili bölüme geçebilir veya konuyu şimdi açıklamamı isteyebilirsin.',
-  UNKNOWN: 'Bu bölümün izlenme durumunu güvenilir biçimde belirleyemedim. Kaynağa geçebilir veya şimdi açıklama isteyebilirsin.',
-};
 
 @Injectable()
 export class VideoLearningService {

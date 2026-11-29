@@ -870,6 +870,13 @@ test("unwatched video does not block an explanation supported by another course 
   expect(r.body.video_learning[0].state).toBe("UNWATCHED");
   expect(r.body.status).toBe("SOURCE_EXCERPTS");
   expect(h.ai.calls("POST", "/api/v1/knowledge/explain")).toHaveLength(1);
+  // The unwatched span is withheld from the model and from the answer's sources.
+  const sent = h.ai.calls("POST", "/api/v1/knowledge/explain")[0].body.evidence;
+  expect(sent.some((e: any) => e.kind === "VIDEO")).toBe(false);
+  expect(r.body.evidence.some((e: any) => e.kind === "VIDEO")).toBe(false);
+  expect(r.body.withheld_video_sources).toEqual([
+    expect.objectContaining({ state: "UNWATCHED", location: expect.objectContaining({ start_ms: 100000 }) }),
+  ]);
 });
 test("private material invisible to other member and foreign course is rejected", async () => {
   const list = await h
