@@ -1409,6 +1409,7 @@ export class KnowledgeService {
                   ? viewport?.selected_text
                   : undefined,
                 response_mode: body.response_mode || "default",
+                scope: requestedScope?.mode || "course",
                 conversation_context: prior?.answer.slice(0, 3000) || "",
               });
     // Re-check immediately before returning model text as well.
