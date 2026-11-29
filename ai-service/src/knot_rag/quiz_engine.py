@@ -373,13 +373,20 @@ def quotable(sentence: str) -> bool:
 _EN_WORDS = frozenset("the of and to is are a an in for with by on that this from as be".split())
 
 
+def turkish(sentence: str) -> bool:
+    """Turkish letters or a Turkish function word; a slide part of labels may be too short to tell
+    its language from the whole request, so each quote is judged by itself."""
+    low = sentence.lower()
+    return any(c in "çğıöşü" for c in low) or any(w in _TR_WORDS for w in re.findall(r"\w+", low))
+
+
 def english_statement(sentence: str) -> bool:
     """An English statement has at least one function word; labels of a figure read in a row do not
     ("FSR Urg data pointer", "Explicit congestion notification (ECN)")."""
     return any(w in _EN_WORDS or w in _EN_STATEMENT_WORDS for w in re.findall(r"[a-z]+", sentence.lower()))
 
 
-_EN_STATEMENT_WORDS = frozenset("from at into when if than then not no can may will was were has have it its "
+_EN_STATEMENT_WORDS = frozenset("from at into when if than then can may will was were has have it its "
                                 "their which who what how all each one".split())
 _TR_WORDS = frozenset("ve bir bu için ile olarak da de olan ise gibi daha en çok her".split())
 
@@ -555,7 +562,7 @@ class Run:
                                    used_quotes=self.used_quotes())
         check_single_material(result["question"], result["source_index"], self.req.evidence)
         check_on_topic(result["quote"], self.sentences, self.req.topic)
-        if not quotable(result["quote"]) or (self.req.language == "en" and not english_statement(result["quote"])):
+        if not quotable(result["quote"]) or (not turkish(result["quote"]) and not english_statement(result["quote"])):
             raise qc.QuizCheckError(qc.BAD_FORMAT, "the chosen sentence is a slide label or a page footer, not a "
                                                    "statement; choose a full sentence")
         for correction in result.pop(qc.CORRECTIONS_KEY, []):

@@ -121,3 +121,10 @@ def test_fragment(option, fragment):
 def test_english_statement(sentence, ok):
     from knot_rag.quiz_engine import english_statement
     assert english_statement(sentence) is ok
+
+
+def test_label_quote_is_refused_even_when_the_part_language_is_unknown():
+    from knot_rag.quiz_engine import english_statement, turkish
+    quote = "Approaches towards congestion control\ndatadataACKs ACKs"
+    assert not turkish(quote) and not english_statement(quote)
+    assert turkish("Karesel sondalama ve çift karma bu sorunu azaltır.")
