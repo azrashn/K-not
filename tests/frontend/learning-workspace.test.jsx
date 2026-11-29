@@ -449,3 +449,16 @@ test("Kapsam haritasından gelen sayfa çalışma masasında doğrudan açılır
   );
   expect(screen.queryByText(/Kaynak güncellenmiş/)).not.toBeInTheDocument();
 });
+
+test("a course the student cannot open shows a not-found screen without the question box or upload", async () => {
+  const { ApiError } = await vi.importActual("../../src/api/client");
+  api.course.mockRejectedValue(
+    new ApiError({ status: 404, code: "NOT_FOUND", message: "Course not found" }),
+  );
+  render(<LearningWorkspace courseId="someone-elses" />);
+  expect(await screen.findByRole("heading", { name: "Bu ders bulunamadı" })).toBeInTheDocument();
+  expect(screen.queryByText("+ Ekle")).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Derslerime dön" }));
+  expect(nav).toHaveBeenCalledWith("/dersler");
+});

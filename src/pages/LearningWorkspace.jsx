@@ -11,7 +11,7 @@ import { useVideoProgress } from "../hooks/useVideoProgress";
 import { videoTime, videoErrorText } from "../lib/video";
 import DocumentCanvas from "../components/DocumentCanvas";
 import VideoProgressPanel from "../components/VideoProgressPanel";
-import { MaterialRename } from "../components/ProductUI";
+import { EmptyState, MaterialRename } from "../components/ProductUI";
 import MaterialSummary from "../components/MaterialSummary";
 import ClaimSupport from "../components/ClaimSupport";
 import MaterialFind from "../components/MaterialFind";
@@ -120,6 +120,8 @@ export default function LearningWorkspace({ courseId }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [uploading, setUploading] = useState(false);
+  // Ders yoksa ya da öğrenci üye değilse çalışma alanı hiç çizilmez (soru kutusu, yükleme yok).
+  const [missing, setMissing] = useState(false);
   const [loading, setLoading] = useState(true),
     [confirmDelete, setConfirmDelete] = useState(false);
   const [chats, setChats] = useState([]),
@@ -399,8 +401,10 @@ export default function LearningWorkspace({ courseId }) {
   );
   useEffect(() => {
     const abort = new AbortController();
+    setMissing(false);
     refresh(abort.signal).catch((e) => {
       if (e.name !== "AbortError") {
+        if (e.status === 403 || e.status === 404) setMissing(true);
         setError(videoErrorText(e));
         setLoading(false);
       }
@@ -839,6 +843,21 @@ export default function LearningWorkspace({ courseId }) {
       </div>
     );
   }
+
+  if (missing)
+    return (
+      <PageFrame max="max-w-[110rem]" className="learning-page">
+        <MobileBar />
+        <EmptyState
+          title="Bu ders bulunamadı"
+          action={
+            <Btn onClick={() => navigate("/dersler")}>Derslerime dön</Btn>
+          }
+        >
+          Ders silinmiş olabilir ya da bu derse erişim yetkin yok.
+        </EmptyState>
+      </PageFrame>
+    );
 
   return (
     <PageFrame max="max-w-[110rem]" className="learning-page">
