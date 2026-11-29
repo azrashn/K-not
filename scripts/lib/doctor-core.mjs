@@ -26,7 +26,7 @@ export function prefersLoopbackIp(url) {
   return /^(mysql|mariadb):\/\/[^@]+@localhost[:/]/.test(String(url))
 }
 
-export function useLoopbackIp(url) {
+export function toLoopbackIp(url) {
   return String(url).replace(/^((?:mysql|mariadb):\/\/[^@]+@)localhost([:/])/, '$1127.0.0.1$2')
 }
 
@@ -42,17 +42,29 @@ export function parseDockerPs(text) {
     })
 }
 
-/** MySQL'i bu proje Docker ile yönetiyor mu? (kurulum .env.docker üretmişse ve adres yerelse) */
-export function usesDockerMysql({ envDockerExists, host }) {
-  return Boolean(envDockerExists) && ['localhost', '127.0.0.1', '::1'].includes(host)
+/**
+ * MySQL'i bu proje Docker ile yönetiyor mu? Kurulum .env.docker üretmiş, adres yerel ve DATABASE_URL'in
+ * portu Docker'daki MySQL'in portu (MYSQL_HOST_PORT, varsayılan 3306) olmalı. .env.docker dursa bile
+ * DATABASE_URL başka bir portu gösteriyorsa (E2E E1: 3316) veritabanı Docker konteyneri değildir.
+ */
+export function usesDockerMysql({ envDockerExists, host, port, dockerPort }) {
+  if (!envDockerExists || !['localhost', '127.0.0.1', '::1'].includes(host)) return false
+  return port == null || Number(port) === Number(dockerPort ?? 3306)
+}
+
+/** Konteyner bu klasörün compose projesine mi ait? Etiket yoksa (elle kurulmuş) ait sayılır. */
+export function sameProjectDir(labelDir, root) {
+  if (!labelDir) return true
+  const norm = (p) => String(p).split(/[/\\]+/).filter(Boolean).join('/').toLowerCase()
+  return norm(labelDir) === norm(root)
 }
 
 /**
  * Docker kontrolünün sonucu: 'skipped' ise Docker bu kurulum için gerekli değildir.
  * Docker kapalı olsa bile veritabanı ulaşılabilirse MySQL başka yoldan sağlanıyordur.
  */
-export function effectiveDockerStatus({ dockerStatus, mysqlReachable, envDockerExists, host }) {
-  if (!usesDockerMysql({ envDockerExists, host })) return 'skipped'
+export function effectiveDockerStatus({ dockerStatus, mysqlReachable, envDockerExists, host, port, dockerPort }) {
+  if (!usesDockerMysql({ envDockerExists, host, port, dockerPort })) return 'skipped'
   if (dockerStatus !== 'running' && mysqlReachable) return 'skipped'
   return dockerStatus
 }

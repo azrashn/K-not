@@ -162,6 +162,7 @@ run('npm', ['run', 'build'], BACKEND)
 console.log('\nKurulum tamamlandı.')
 console.log('  • Giriş hesapları (admin@knot.local, ayse@knot.local, …): yukarıda "written to <dosya>" satırındaki geçici dosyada;')
 console.log('    ilk girişten sonra dosyayı sil. (Seed tekrar çalışınca mevcut kullanıcılara yeni parola üretmez.)')
+console.log('  • Yerel seslendirme (Piper) kurulumla gelmez; kurmazsan tarayıcı sesi kullanılır: npm run tts:install')
 if (has('--start')) {
   run(process.execPath, [path.join(ROOT, 'scripts', 'dev.mjs'), 'start'], ROOT)
 } else {

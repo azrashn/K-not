@@ -4,7 +4,7 @@ import net from 'node:net'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { getEnv } from './envfile.mjs'
-import { listeningPidsFromNetstat, mysqlContainerState, parseDatabaseUrl, parseDockerPs, usesDockerMysql } from './doctor-core.mjs'
+import { listeningPidsFromNetstat, mysqlContainerState, parseDatabaseUrl, parseDockerPs, sameProjectDir, usesDockerMysql } from './doctor-core.mjs'
 
 const WIN = process.platform === 'win32'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -47,6 +47,23 @@ export function listeningPids(port) {
   return r.status === 0 ? r.stdout.split(/\s+/).filter(Boolean).map(Number) : []
 }
 
+/** Docker'daki MySQL'in ayarları (.env.docker): var mı, host portu, konteyner adı. */
+export function dockerDb(root) {
+  const file = path.join(root, '.env.docker')
+  return {
+    envDockerExists: existsSync(file),
+    dockerPort: Number(getEnv(file, 'MYSQL_HOST_PORT') || 3306),
+    container: getEnv(file, 'KNOT_DB_CONTAINER') || 'knot_mysql',
+  }
+}
+
+/** Konteynerin compose çalışma klasörü etiketi (yoksa null). */
+export function containerProjectDir(name) {
+  const r = docker(['inspect', '--format', '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}', name])
+  const dir = r.status === 0 ? r.stdout.trim() : ''
+  return dir && dir !== '<no value>' ? dir : null
+}
+
 export function databaseTarget(backendEnvFile) {
   return parseDatabaseUrl(getEnv(backendEnvFile, 'DATABASE_URL') || '')
 }
@@ -63,7 +80,8 @@ export function isLocalHost(host) {
 export async function ensureMysql({ root, backendEnv, log = () => {}, waitSeconds = 90 }) {
   const db = databaseTarget(backendEnv)
   if (!db) return { ok: false, message: 'backend/.env içindeki DATABASE_URL okunamadı. Önce: npm run setup' }
-  const dockerManaged = usesDockerMysql({ envDockerExists: existsSync(path.join(root, '.env.docker')), host: db.host })
+  const dd = dockerDb(root)
+  const dockerManaged = usesDockerMysql({ envDockerExists: dd.envDockerExists, host: db.host, port: db.port, dockerPort: dd.dockerPort })
   if (!dockerManaged) {
     return (await tcpReachable(db.host, db.port))
       ? { ok: true, message: `Veritabanı hazır (${db.host}:${db.port})` }
@@ -76,10 +94,17 @@ export async function ensureMysql({ root, backendEnv, log = () => {}, waitSecond
       : { ok: false, message: "Docker çalışmıyor. Docker Desktop'ı açın, hazır olunca tekrar deneyin." }
   }
 
-  let state = mysqlState()
+  let state = mysqlState(dd.container)
+  if (state !== 'missing') {
+    // Aynı adda başka bir projenin konteyneri olabilir (E2E E1): ona dokunma.
+    const owner = containerProjectDir(dd.container)
+    if (!sameProjectDir(owner, root)) {
+      return { ok: false, message: `${dd.container} konteyneri başka bir klasöre ait (${owner}); başlatılmadı. .env.docker içinde KNOT_DB_CONTAINER ve MYSQL_HOST_PORT ile bu projeye ayrı bir konteyner verin.` }
+    }
+  }
   if (state === 'stopped') {
     log('MySQL konteyneri kapalı, başlatılıyor…')
-    docker(['start', 'knot_mysql'], 60000)
+    docker(['start', dd.container], 60000)
   } else if (state === 'missing') {
     log('MySQL konteyneri yok, oluşturuluyor…')
     const r = docker(['compose', '--env-file', '.env.docker', 'up', '-d', 'db'], 180000)
@@ -87,14 +112,14 @@ export async function ensureMysql({ root, backendEnv, log = () => {}, waitSecond
   }
   const until = Date.now() + waitSeconds * 1000
   while (Date.now() < until) {
-    state = mysqlState()
+    state = mysqlState(dd.container)
     if (state === 'healthy' && (await tcpReachable(db.host === 'localhost' ? '127.0.0.1' : db.host, db.port))) {
-      return { ok: true, message: 'MySQL hazır (knot_mysql sağlıklı)' }
+      return { ok: true, message: `MySQL hazır (${dd.container} sağlıklı)` }
     }
     if (state === 'unhealthy') break
     await sleep(2000)
   }
-  return { ok: false, message: `MySQL ${waitSeconds} saniyede sağlıklı olmadı (durum: ${state}). Günlük: docker logs knot_mysql --tail 30` }
+  return { ok: false, message: `MySQL ${waitSeconds} saniyede sağlıklı olmadı (durum: ${state}). Günlük: docker logs ${dd.container} --tail 30` }
 }
 
 export async function fetchJson(url, timeout = 2500) {

@@ -15,7 +15,7 @@ import operator
 import random
 import re
 
-from knot_rag.text import content_tokens, fold
+from knot_rag.text import content_tokens, fold, has_negation, numbers
 
 # ── failure codes (stable strings; also used by quiz_engine and the backend) ─────────────────
 TIMEOUT = "TIMEOUT"
@@ -143,8 +143,21 @@ def short_explanation(text: str, limit: int = EXPLANATION_MAX) -> str:
     return (cut[:space] if space > limit // 2 else cut).rstrip(" ,;:") + "…"
 
 
+# Explanations about the wording instead of the subject (E2E D5: "'düzgün' teriminin sadece bir kez
+# geçtiğini gösterir"). They teach nothing; the draft is repaired.
+_META_EXPLANATION = re.compile(
+    r"(?:\b(?:bir|iki|üç|\d+)\s+(?:kez|kere|defa)\s+geç|terim(?:i|inin)?\s+(?:cümlede\s+)?geçtiğini|"
+    r"\bappears?\s+(?:only\s+)?(?:once|twice)|\bthe\s+word\s+\S+\s+(?:occurs|appears))",
+    re.IGNORECASE,
+)
+_DANGLING_END = re.compile(r"(?:,|\b(?:ve|veya|ile|ya da|ama|fakat|ancak|and|or|but))\s*$", re.IGNORECASE)
+
+
 def _explanation(draft: dict) -> str:
-    return short_explanation(_text(draft, "explanation", 10, 700))
+    text = short_explanation(_text(draft, "explanation", 10, 700))
+    if _META_EXPLANATION.search(fold(text)):
+        raise QuizCheckError(BAD_FORMAT, "the explanation describes the wording, not the subject; explain the fact")
+    return text
 
 
 def _objective(draft: dict) -> str | None:
@@ -220,6 +233,29 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     }
 
 
+# "O(n)", "Θ(n log n)": the letter must start a word, so "foo(x)" is not a complexity.
+_BIG_O = re.compile(r"(?<!\w)[OΘΩoθω]\s*\(([^()]{1,30})\)")
+
+
+def _complexities(text: str) -> set[str]:
+    """Asymptotic notations written the same way regardless of spacing: "O( n log n )" -> "O(nlogn)"."""
+    return {"O(" + re.sub(r"\s+", "", m.group(1)).lower() + ")" for m in _BIG_O.finditer(text)}
+
+
+def check_true_key(statement: str, quote: str) -> None:
+    """A "true" key must not contradict its own source sentence (E2E K1: "O(1)" keyed true over a quote
+    saying "O(n)"). Numbers and complexity notations of the statement must be in the quote, and the
+    statement must not flip the quote's polarity."""
+    extra = sorted(numbers(statement) - numbers(quote))
+    if extra:
+        raise QuizCheckError(ANSWER_NOT_IN_SOURCE, "true statement has numbers the source lacks: " + ", ".join(extra))
+    bigo = sorted(_complexities(statement) - _complexities(quote))
+    if bigo:
+        raise QuizCheckError(ANSWER_NOT_IN_SOURCE, "true statement has a complexity the source lacks: " + ", ".join(bigo))
+    if has_negation(statement) != has_negation(quote):
+        raise QuizCheckError(ANSWER_NOT_IN_SOURCE, "true statement flips the polarity of the source sentence")
+
+
 def check_true_false(draft: dict, evidence: list[dict], language: str = "tr") -> dict:
     statement = _text(draft, "statement", 10, 400)
     is_true = draft.get("is_true")
@@ -237,6 +273,8 @@ def check_true_false(draft: dict, evidence: list[dict], language: str = "tr") ->
     elif not is_true and canonical(statement) in canonical(quote):
         # Only part of the sentence: cutting words can change the meaning, so neither key is safe.
         raise QuizCheckError(BAD_FORMAT, "a false statement cannot be copied from the source")
+    if is_true:
+        check_true_key(statement, quote)
     result = {
         "kind": "TRUE_FALSE", "question": statement, "options": list(TRUE_FALSE_OPTIONS[language]),
         "expected": "0" if is_true else "1", "quote": quote, "source_index": source_index,
@@ -256,6 +294,8 @@ def check_cloze(draft: dict, evidence: list[dict], language: str = "tr") -> dict
         raise QuizCheckError(BAD_FORMAT, "the blank must hide a meaningful term")
     if len(answer) > 0.6 * len(quote):
         raise QuizCheckError(BAD_FORMAT, "the blank hides most of the sentence")
+    if _DANGLING_END.search(quote):
+        raise QuizCheckError(BAD_FORMAT, "the sentence is cut off; choose a complete sentence")
     # Case-insensitive: a small model often writes "Transport" where the source has "transport". The key
     # then uses the source's own spelling.
     found = list(re.finditer(r"(?<!\w)" + re.escape(answer) + r"(?!\w)", quote, re.IGNORECASE))

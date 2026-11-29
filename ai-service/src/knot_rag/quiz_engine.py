@@ -36,6 +36,7 @@ from knot_rag.generation.providers.base import (
 from knot_rag.generation.providers.openai_compatible import OpenAICompatibleProvider
 from knot_rag.generation.providers.policy import is_local_endpoint
 from knot_rag.schemas.common import StrictModel
+from knot_rag.text import QUESTION_STOPWORDS, content_tokens, question_key_terms, stem, stem_in, stem_set
 
 log = logging.getLogger(__name__)
 
@@ -268,6 +269,18 @@ def _chunks(text: str) -> list[str]:
     return out + ([text] if text else [])
 
 
+_CONTINUES = re.compile(r"(?:,|\b(?:ve|veya|ile|ya da|ama|fakat|ancak|çünkü|için|and|or|but|of|the|a|an))$", re.IGNORECASE)
+
+
+def _wrapped_line(piece: str, next_char: str) -> bool:
+    """A PDF line break inside a sentence (E2E D5: "… tabloya düzgün dağıtır ve" / "yer bulur."): the line
+    has no closing punctuation and the next line continues in lower case, or the line ends with a
+    connective that cannot close a sentence."""
+    if not next_char or re.search(r"[.!?…:;]$", piece):
+        return False
+    return bool(_CONTINUES.search(piece)) or next_char.islower()
+
+
 def _spans(text: str) -> list[tuple[int, int]]:
     """(start, end) of each sentence of `text`. A piece shorter than SENTENCE_MIN joins the next one."""
     spans: list[tuple[int, int]] = []
@@ -279,7 +292,7 @@ def _spans(text: str) -> list[tuple[int, int]]:
         piece = text[begin:stop].strip()
         if not piece:
             continue
-        if len(piece) < SENTENCE_MIN:
+        if len(piece) < SENTENCE_MIN or _wrapped_line(piece, text[after:after + 1]):
             pending = begin
             continue
         spans.append((begin, stop))
@@ -465,6 +478,7 @@ class Run:
                                    variant=item.variant,
                                    language=self.req.language, existing_stems=self.stems(),
                                    used_quotes=self.used_quotes())
+        check_single_material(result["question"], result["source_index"], self.req.evidence)
         for correction in result.pop(qc.CORRECTIONS_KEY, []):
             log.info("quiz_item slot=%s kind=%s corrected: %s", slot, _key(item), correction)
         self.questions[slot] = finish(slot, result, attempt)
@@ -549,6 +563,41 @@ def has_formula(sources: list[dict]) -> bool:
     return False
 
 
+def topic_sources(sources: list[dict], topic: str) -> list[dict]:
+    """Only the source texts that mention the requested topic (E2E Y1: AVL slides used for "karma
+    tabloları"). When no source mentions it, all are kept: the topic may be phrased differently."""
+    terms = {stem(tok) for _, tok in question_key_terms(topic)}
+    if not terms:
+        return sources
+    matching = [s for s in sources if any(stem_in(t, stem_set(s["text"])) for t in terms)]
+    return matching or sources
+
+
+def _material(evidence: list[dict], index: int) -> str:
+    item = evidence[index - 1] if 1 <= index <= len(evidence) else {}
+    return str(item.get("material_id") or f"source-{index}") if isinstance(item, dict) else f"source-{index}"
+
+
+def check_single_material(question: str, source_index: int, evidence: list[dict]) -> None:
+    """A question may not join two materials: a term of the question that its own material never uses
+    but another material does is borrowed (E2E Y1: "Karma tablolarında döndürmelerin süresi" over an AVL
+    sentence). Terms absent from every material are left to the other checks."""
+    own = _material(evidence, source_index)
+    own_stems, other_stems = set(), set()
+    for index, item in enumerate(evidence, 1):
+        text = item.get("text") if isinstance(item, dict) else None
+        if isinstance(text, str):
+            (own_stems if _material(evidence, index) == own else other_stems).update(stem_set(text))
+    if not other_stems:
+        return
+    borrowed = sorted({tok for tok in content_tokens(question)
+                       if tok not in QUESTION_STOPWORDS and len(tok) >= 4
+                       and not stem_in(stem(tok), own_stems) and stem_in(stem(tok), other_stems)})
+    if borrowed:
+        raise qc.QuizCheckError(qc.ANSWER_NOT_IN_SOURCE,
+                                "question joins another material's terms: " + ", ".join(borrowed[:4]))
+
+
 def plan_items(items: list[QuizItem], sources: list[dict]) -> tuple[list[QuizItem], set[int]]:
     """A calculation needs a number or a formula in the chosen source texts. Without either it cannot be
     grounded, so such slots are asked as SHORT_ANSWER instead. Returns the items and the changed slots."""
@@ -569,7 +618,7 @@ def plan_items(items: list[QuizItem], sources: list[dict]) -> tuple[list[QuizIte
 def generate(req: QuizRequest, provider, *, speed: Speed | None = None,
              clock: Callable[[], float] = time.monotonic, max_batch: int | None = None) -> dict:
     started = clock()
-    sources = trim_sources(req.evidence)
+    sources = topic_sources(trim_sources(req.evidence), req.topic)
     run = Run(req=req, provider=provider, speed=speed or Speed.from_env(), clock=clock,
               deadline=started + req.budget_seconds, sources=sources,
               sentences=number_sentences(sources, req.avoid_quotes))

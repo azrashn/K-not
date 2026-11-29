@@ -267,7 +267,9 @@ def test_the_quote_comes_from_the_right_source():
     second = "Dijkstra algoritması negatif ağırlıklı kenarlarla doğru çalışmaz."
     draft = {"quote_id": 4, "statement": "Dijkstra negatif kenarlarla doğru çalışır.", "is_true": False,
              "explanation": "Kaynak, Dijkstra'nın negatif kenarlarla doğru çalışmadığını söyler."}
-    out = run(request("TRUE_FALSE", evidence=[{"text": BFS}, {"text": second}]), Scripted([draft]))
+    # The topic names both sources: a source that never mentions the topic is not offered (E2E Y1).
+    out = run(request("TRUE_FALSE", topic="BFS ve Dijkstra", evidence=[{"text": BFS}, {"text": second}]),
+              Scripted([draft]))
     q = out["questions"][0]
     assert q["quote"] == second and q["source_index"] == 2
 

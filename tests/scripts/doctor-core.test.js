@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   classifyPortOwner, diagnose, formatReport, hasFailure, listeningPidsFromNetstat, maskDatabaseUrl,
-  modelNames, mysqlContainerState, usesDockerMysql, effectiveDockerStatus, parseDatabaseUrl, parseDockerPs, prefersLoopbackIp, useLoopbackIp,
+  modelNames, mysqlContainerState, usesDockerMysql, effectiveDockerStatus, sameProjectDir, parseDatabaseUrl, parseDockerPs, prefersLoopbackIp, toLoopbackIp,
 } from '../../scripts/lib/doctor-core.mjs'
 
 const base = {
@@ -22,7 +22,7 @@ describe('database url helpers', () => {
   test('detects and rewrites localhost to the loopback IP only for the host part', () => {
     const url = 'mysql://knot:localhost@localhost:3306/knot_dev'
     expect(prefersLoopbackIp(url)).toBe(true)
-    expect(useLoopbackIp(url)).toBe('mysql://knot:localhost@127.0.0.1:3306/knot_dev')
+    expect(toLoopbackIp(url)).toBe(url.replace('@localhost:', '@127.0.0.1:'))
     expect(prefersLoopbackIp('mysql://knot:pw@127.0.0.1:3306/db')).toBe(false)
   })
 })
@@ -160,5 +160,18 @@ describe('effective docker status', () => {
   })
   test('a remote database never needs docker', () => {
     expect(effectiveDockerStatus({ ...base, host: 'db.example.com' })).toBe('skipped')
+  })
+})
+
+describe('E2E E1: Docker MySQL decided by the DATABASE_URL port', () => {
+  test('.env.docker present but DATABASE_URL on another port is not the Docker database', () => {
+    expect(usesDockerMysql({ envDockerExists: true, host: '127.0.0.1', port: 3316, dockerPort: 3306 })).toBe(false)
+    expect(usesDockerMysql({ envDockerExists: true, host: '127.0.0.1', port: 3307, dockerPort: 3307 })).toBe(true)
+    expect(effectiveDockerStatus({ dockerStatus: 'stopped', mysqlReachable: false, envDockerExists: true, host: '127.0.0.1', port: 3316, dockerPort: 3306 })).toBe('skipped')
+  })
+  test('a container of another folder is not ours', () => {
+    expect(sameProjectDir(String.raw`C:\Users\a\quiz-kalite`, String.raw`C:\Users\a\K-not`)).toBe(false)
+    expect(sameProjectDir(String.raw`C:\Users\a\K-not` + '/', 'c:/users/a/k-not')).toBe(true)
+    expect(sameProjectDir(null, '/repo')).toBe(true)
   })
 })
