@@ -324,8 +324,8 @@ def test_duplicate_stem_rejects_a_repeated_question():
 
 
 def test_failure_codes_are_unique_strings():
-    assert len(set(qc.FAILURE_CODES)) == len(qc.FAILURE_CODES) == 18
-    assert {qc.TRUNCATED, qc.NOT_SELF_CONTAINED, qc.DUPLICATE_QUOTE, qc.SECOND_CORRECT_OPTION} <= set(qc.FAILURE_CODES)
+    assert len(set(qc.FAILURE_CODES)) == len(qc.FAILURE_CODES) == 19
+    assert {qc.TRUNCATED, qc.NOT_SELF_CONTAINED, qc.DUPLICATE_QUOTE, qc.SECOND_CORRECT_OPTION, qc.OFF_TOPIC} <= set(qc.FAILURE_CODES)
 
 
 @pytest.mark.parametrize("text,expected", [

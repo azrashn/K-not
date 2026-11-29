@@ -15,7 +15,7 @@ import operator
 import random
 import re
 
-from knot_rag.text import content_tokens, fold, has_negation, numbers, stem, stem_in, stem_set
+from knot_rag.text import content_tokens, fold, has_negation, numbers, stem, stem_in, stem_set, stems_match
 
 # ── failure codes (stable strings; also used by quiz_engine and the backend) ─────────────────
 TIMEOUT = "TIMEOUT"
@@ -36,14 +36,17 @@ TRUNCATED = "TRUNCATED"  # the output hit the token limit (finish_reason "length
 NOT_SELF_CONTAINED = "NOT_SELF_CONTAINED"  # the stem leans on a sentence the student does not see
 DUPLICATE_QUOTE = "DUPLICATE_QUOTE"  # the source sentence already carries another question of the set
 SECOND_CORRECT_OPTION = "SECOND_CORRECT_OPTION"  # a wrong option is itself a sentence of the sources
+OFF_TOPIC = "OFF_TOPIC"  # the chosen sentence is far from every mention of the requested topic
 
 FAILURE_CODES = (
     TIMEOUT, MODEL_UNREACHABLE, INVALID_JSON, SCHEMA_MISMATCH, QUOTE_NOT_FOUND,
     ANSWER_NOT_IN_OPTIONS, DUPLICATE_OPTIONS, ANSWER_LEAKED, ANSWER_NOT_IN_SOURCE, BAD_FORMAT,
     CALC_MISMATCH, CALC_DATA_MISSING, DUPLICATE_STEM, BUDGET_EXHAUSTED, TRUNCATED, NOT_SELF_CONTAINED,
-    DUPLICATE_QUOTE, SECOND_CORRECT_OPTION,
+    DUPLICATE_QUOTE, SECOND_CORRECT_OPTION, OFF_TOPIC,
 )
 EXPLANATION_MAX = 200
+# Long sentence options are easy to tell apart by wording alone and often make a second true option.
+MAX_OPTION_WORDS = 8
 
 # Server corrections of an otherwise valid draft. Internal: quiz_engine logs and removes them.
 CORRECTIONS_KEY = "_corrections"
@@ -230,6 +233,32 @@ def stated_in_sources(option: str, evidence: list[dict]) -> bool:
     return False
 
 
+# Words that join the items of a list: "A, B ve C", "A veya B", "A ya da B", "A and B".
+_LIST_JOINERS = frozenset({",", ";", "ve", "veya", "yahut", "ya", "da", "de", "and", "or"})
+_LIST_TOKEN = re.compile(r"\w+|[,;]")
+
+
+def _spans(phrase: str, tokens: list[str]) -> list[tuple[int, int]]:
+    words = [stem(w) for w in re.findall(r"\w+", fold(phrase))]
+    if not words:
+        return []
+    return [(i, i + len(words)) for i in range(len(tokens) - len(words) + 1)
+            if all(stems_match(w, stem(t)) for w, t in zip(words, tokens[i:i + len(words)]))]
+
+
+def listed_with(correct: str, wrong: str, quote: str) -> bool:
+    """The quote lists the wrong option right next to the correct one as items of the same list
+    ("Karesel sondalama ve çift karma bu sorunu azaltır"): both answer the question, so the wrong
+    option is a second right answer. Short options escape stated_in_sources, so they are checked here."""
+    tokens = _LIST_TOKEN.findall(fold(quote))
+    for a_start, a_end in _spans(correct, tokens):
+        for b_start, b_end in _spans(wrong, tokens):
+            between = tokens[a_end:b_start] if a_end <= b_start else tokens[b_end:a_start]
+            if between and all(t in _LIST_JOINERS for t in between):
+                return True
+    return False
+
+
 def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = None) -> dict:
     question = _text(draft, "question", 10, 600)
     options = draft.get("options")
@@ -241,6 +270,9 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     keys = [canonical(o) for o in options]
     if len(set(keys)) != 4 or not all(keys):
         raise QuizCheckError(DUPLICATE_OPTIONS, " | ".join(options))
+    if any(len(o.split()) > MAX_OPTION_WORDS for o in options):
+        raise QuizCheckError(BAD_FORMAT, f"options must be short answers of at most {MAX_OPTION_WORDS} words; "
+                                         "ask a specific question whose answer is a term, a name or a number")
     if max(map(len, options)) > 4 * max(4, min(map(len, options))):
         raise QuizCheckError(BAD_FORMAT, "option lengths are conspicuously unbalanced")
     answer = _text(draft, "answer", 1, 180)
@@ -255,7 +287,7 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     if not shares_root(correct, quote):
         raise QuizCheckError(ANSWER_NOT_IN_SOURCE, correct[:120])
     for wrong in (o for i, o in enumerate(options) if i != hits[0]):
-        if stated_in_sources(wrong, evidence):
+        if stated_in_sources(wrong, evidence) or listed_with(correct, wrong, quote):
             raise QuizCheckError(SECOND_CORRECT_OPTION, wrong[:120])
     explanation = _explanation(draft)
     # Small models favour one letter; the server decides the position, reproducibly.

@@ -20,11 +20,20 @@ def mc(options, answer):
 
 
 def test_a_wrong_option_the_source_states_is_refused():
-    draft = mc(["Bağlı bir listede tutulur", "Yük faktörü α = n / m olarak tanımlanır ve n eleman sayısıdır",
+    draft = mc(["Bağlı bir listede tutulur", "Zincirlemede ortalama arama maliyeti O(1 + α) olur",
                 "Ayrı bir yığında tutulur", "Tablonun başına yazılır"], "Bağlı bir listede tutulur")
     with pytest.raises(QuizCheckError) as exc:
         check_question("MULTIPLE_CHOICE", draft, EVIDENCE)
     assert exc.value.code == qc.SECOND_CORRECT_OPTION
+
+
+def test_sentence_long_options_are_refused():
+    draft = mc(["Bağlı bir listede tutulur", "Yük faktörü α = n / m olarak tanımlanır ve n eleman sayısıdır",
+                "Ayrı bir yığında tutulur", "Tablonun başına yazılır"], "Bağlı bir listede tutulur")
+    with pytest.raises(QuizCheckError) as exc:
+        check_question("MULTIPLE_CHOICE", draft, EVIDENCE)
+    assert exc.value.code == qc.BAD_FORMAT
+    assert "at most 8 words" in str(exc.value)
 
 
 def test_distractors_that_change_a_concept_pass():
@@ -58,3 +67,28 @@ def test_explanations_about_the_wording_are_refused(explanation):
 
 def test_an_explanation_about_the_subject_passes():
     assert qc._explanation({"explanation": "Yük faktörü, eleman sayısının tablo boyutuna oranıdır."})
+
+
+@pytest.mark.parametrize("correct, wrong, quote, listed", [
+    # E2E retest: both items of the list answer "Hangisi çakışmayı azaltır?"
+    ("karesel sondalama", "çift karma", "Karesel sondalama ve çift karma bu sorunu azaltır.", True),
+    ("sözlükler", "önbellekler", "Karma tabloları sözlükler, önbellekler ve küme veri yapılarının temelidir.", True),
+    ("sözlükler", "kümeler", "Karma tabloları sözlükler, önbellekler ve kümeler için kullanılır.", False),
+    # Named in the sentence, but not as an item of the same list.
+    ("karesel sondalama", "doğrusal sondalama",
+     "Doğrusal sondalama kümelenmeye yol açar; karesel sondalama bunu azaltır.", False),
+    ("eleman sayısı", "tablo boyutu", "Burada n eleman sayısı, m tablo boyutudur.", False),
+    ("zincirleme", "yük faktörü", "Zincirleme yönteminde anahtarlar listede tutulur.", False),
+])
+def test_listed_with(correct, wrong, quote, listed):
+    assert qc.listed_with(correct, wrong, quote) is listed
+
+
+def test_a_wrong_option_listed_with_the_answer_is_refused():
+    draft = {"question": "Hangisi kümelenme sorununu azaltır?",
+             "options": ["karesel sondalama", "çift karma", "doğrusal sondalama", "zincir uzatma"],
+             "answer": "karesel sondalama", "quote": "Karesel sondalama ve çift karma bu sorunu azaltır.",
+             "explanation": "Karesel sondalama adımları büyüterek kümelenmeyi azaltır."}
+    with pytest.raises(QuizCheckError) as exc:
+        check_question("MULTIPLE_CHOICE", draft, [{"text": draft["quote"]}])
+    assert exc.value.code == qc.SECOND_CORRECT_OPTION

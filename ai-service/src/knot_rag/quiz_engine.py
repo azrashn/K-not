@@ -161,7 +161,9 @@ FIELDS = {
 
 RULES = {
     "MULTIPLE_CHOICE": "Write a multiple-choice question that asks exactly ONE thing; never join two questions "
-                       "with ve/and. Give exactly four short, distinct options of the same type: the three wrong "
+                       "with ve/and. Ask for a term, a name, a number or a short property, not for a whole "
+                       "sentence: every option has at most 8 words. "
+                       "Give exactly four short, distinct options of the same type: the three wrong "
                        "options are plausible answers to the same question (a year for a year, a company for a "
                        "company) and about as long as the correct one. The correct option must not be the longest "
                        "or the only one with a number. answer is copied exactly from options. Exactly one option "
@@ -188,7 +190,10 @@ REPAIR_HINTS = {
     qc.ANSWER_NOT_IN_OPTIONS: "answer must be exactly one of the four options.",
     qc.DUPLICATE_OPTIONS: "Use four clearly different options.",
     qc.SECOND_CORRECT_OPTION: "A wrong option was itself true according to the sources. Every wrong option must "
-                              "be false: change one concept, number or relation of a true statement.",
+                              "be false: change one concept, number or relation of a true statement. Never use "
+                              "as a wrong option another item the sentence lists together with the answer.",
+    qc.OFF_TOPIC: "The chosen sentence is about another subject. Choose a sentence about the topic, one near "
+                  "where the text names the topic.",
     qc.ANSWER_LEAKED: "Do not put the correct answer in the question.",
     qc.ANSWER_NOT_IN_SOURCE: "The correct answer must come from the words of the chosen sentence, or choose "
                              "the sentence that contains it.",
@@ -202,7 +207,8 @@ REPAIR_HINTS = {
 }
 # A sharper hint where one code covers several rules of one kind.
 KIND_REPAIR_HINTS = {
-    ("MULTIPLE_CHOICE", qc.BAD_FORMAT): "Ask one thing only. Give four options of the same type and similar "
+    ("MULTIPLE_CHOICE", qc.BAD_FORMAT): "Ask one thing only. Every option has at most 8 words: ask for a "
+                                        "term or a short property, not a sentence. Give four options of the same type and similar "
                                         "length; the wrong options must be plausible answers to the same "
                                         "question. The correct option must not be the longest or the only one "
                                         "with a number or year.",
@@ -362,7 +368,8 @@ def build_request(req: QuizRequest, key: str, count: int, sources: list[dict], a
     system = (
         f"You write {count} quiz question(s) for students, in {language}, using ONLY the source texts. "
         "Every source sentence has a number in brackets, like [3]. First choose the ONE sentence the question "
-        "rests on and give its number as quote_id; do not copy the sentence. "
+        "rests on and give its number as quote_id; do not copy the sentence. The sentence must be about the "
+        "topic, not about another subject of the same text. "
         f"{RULES[key]} {SELF_CONTAINED_RULE}"
         f"explanation is ONE short sentence (at most {qc.EXPLANATION_MAX} characters) telling why the "
         "answer is right, based on the chosen sentence. "
@@ -481,6 +488,7 @@ class Run:
                                    language=self.req.language, existing_stems=self.stems(),
                                    used_quotes=self.used_quotes())
         check_single_material(result["question"], result["source_index"], self.req.evidence)
+        check_on_topic(result["quote"], self.sentences, self.req.topic)
         for correction in result.pop(qc.CORRECTIONS_KEY, []):
             log.info("quiz_item slot=%s kind=%s corrected: %s", slot, _key(item), correction)
         self.questions[slot] = finish(slot, result, attempt)
@@ -573,6 +581,28 @@ def topic_sources(sources: list[dict], topic: str) -> list[dict]:
         return sources
     matching = [s for s in sources if any(stem_in(t, stem_set(s["text"])) for t in terms)]
     return matching or sources
+
+
+# How many numbered sentences away (in the same source) a topic mention may be: a slide or a paragraph.
+TOPIC_WINDOW = 4
+
+
+def check_on_topic(quote: str, sentences: list[dict], topic: str, window: int = TOPIC_WINDOW) -> None:
+    """The chosen sentence must belong to the requested topic (E2E Y1: a material about several subjects
+    gave an AVL sentence for "karma tabloları"). It does when the sentence itself, or one of the `window`
+    sentences before or after it in the same source, names a topic term. When no sentence names the
+    topic at all the check is skipped: the topic may be phrased differently from the text."""
+    terms = {stem(tok) for _, tok in question_key_terms(topic)}
+    key = qc.canonical(quote)
+    if not terms or not key:
+        return
+    mentions = [s for s in sentences if any(stem_in(t, stem_set(s["text"])) for t in terms)]
+    chosen = next((s for s in sentences if qc.canonical(s["text"]) == key), None)
+    if not mentions or chosen is None:
+        return
+    if any(s["source"] == chosen["source"] and abs(s["id"] - chosen["id"]) <= window for s in mentions):
+        return
+    raise qc.QuizCheckError(qc.OFF_TOPIC, f"sentence {chosen['id']} is not near a mention of the topic")
 
 
 def _material(evidence: list[dict], index: int) -> str:
