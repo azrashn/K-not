@@ -242,6 +242,29 @@ describe('retry policy and manual retry', () => {
     expect(await h.activeJob(id)).toMatchObject({ kind: 'RETRY', attempt: 1, status: 'QUEUED' });
     await h.http().post(`/documents/${id}/retry`).set(await h.as('mehmet')).expect(404); // not the owner
   });
+
+  test('reindex: only a READY document, starts a REINDEX job, concurrent clicks create one job', async () => {
+    const id = await newDoc();
+    const auth = await h.as('ayse');
+    const notReady = await h.http().post(`/documents/${id}/reindex`).set(auth).expect(409);
+    expect(notReady.body.error.code).toBe('JOB_ALREADY_RUNNING');
+    const job = await dispatched(id);
+    let seq = 0;
+    for (const stage of ['EXTRACTING', 'CHUNKING', 'EMBEDDING', 'INDEXING']) {
+      await h.event(job.id, ev(job, ++seq, 'STAGE', { stage })).expect(200);
+    }
+    await h.event(job.id, ev(job, ++seq, 'SUCCEEDED', succeeded(h.world.fingerprint, id))).expect(200);
+    await h.http().post(`/documents/${id}/reindex`).set(await h.as('mehmet')).expect(404); // not the owner
+    const replies = await Promise.all([1, 2, 3].map(() => h.http().post(`/documents/${id}/reindex`).set(auth)));
+    expect(replies.map((r) => r.status).sort()).toEqual([202, 409, 409]);
+    expect(replies.find((r) => r.status === 202)!.body.status.state).toBe('UPLOADED');
+    expect(await h.activeJob(id)).toMatchObject({ kind: 'REINDEX', attempt: 1, status: 'QUEUED' });
+
+    await h.prisma.documentProcessingJob.deleteMany({ where: { documentId: id, status: 'QUEUED' } });
+    await h.prisma.document.update({ where: { id }, data: { activeJobId: null, status: 'FAILED', errorCode: 'INDEX_UNAVAILABLE', errorRetryable: true } });
+    const failed = await h.http().post(`/documents/${id}/reindex`).set(auth).expect(409);
+    expect(failed.body.error.code).toBe('NOT_REINDEXABLE');
+  });
 });
 
 describe('stale jobs and deletion', () => {

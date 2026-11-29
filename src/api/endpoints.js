@@ -86,6 +86,7 @@ export const api = {
     return request('POST', `/courses/${enc(courseId)}/documents`, { form })
   },
   retry: (documentId) => request('POST', `/documents/${enc(documentId)}/retry`),
+  reindex: (documentId) => request('POST', `/documents/${enc(documentId)}/reindex`),
   remove: (documentId) => request('DELETE', `/documents/${enc(documentId)}`),
   page: (documentId, page, indexingVersion, signal) =>
     request('GET', `/documents/${enc(documentId)}/pages/${enc(page)}${indexingVersion ? `?indexing_version=${enc(indexingVersion)}` : ''}`, { signal }),

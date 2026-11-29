@@ -103,6 +103,11 @@ export default function CourseDetail({ courseId }) {
     setBusyRow(m.id)
     try { await api.retry(m.id) } catch (e) { say('error', `${m.name}: ${errorText(e)}`) } finally { setBusyRow(null); refresh() }
   }
+  const reindex = async (m) => {
+    setBusyRow(m.id)
+    try { await api.reindex(m.id); say('info', `${m.name} yeniden okunuyor; bitince yine hazır olacak.`) }
+    catch (e) { say('error', `${m.name}: ${errorText(e)}`) } finally { setBusyRow(null); refresh() }
+  }
   const remove = async (m) => {
     setBusyRow(m.id)
     try { await api.remove(m.id) } catch (e) { say('error', `${m.name}: ${errorText(e)}`) } finally { setBusyRow(null); setConfirmDelete(null); refresh() }
@@ -246,6 +251,9 @@ export default function CourseDetail({ courseId }) {
                       <TextLink className="mr-2 inline-flex items-center gap-1 text-[13.5px]" onClick={() => navigate(`/dersler/${c.id}/calisma`, { openDoc: { id: m.id, page: 1 } })}>
                         Kaynakta aç <ArrowUpRight size={13} weight="bold" />
                       </TextLink>
+                    )}
+                    {m.status === 'ready' && m.canDelete && (
+                      <button type="button" disabled={busyRow === m.id} onClick={() => reindex(m)} aria-label={`${m.name} yeniden işle`} title="PDF’i yeniden oku (metin düzeltmelerinden sonra)" className="press grid size-8 place-items-center rounded-md text-ink-3 hover:bg-ink/[0.06] hover:text-ink disabled:opacity-50"><ArrowClockwise size={16} /></button>
                     )}
                     <button type="button" onClick={() => download(m)} aria-label={`${m.name} indir`} title="PDF’i aç" className="press grid size-8 place-items-center rounded-md text-ink-3 hover:bg-ink/[0.06] hover:text-ink"><DownloadSimple size={16} /></button>
                     {m.canDelete && (confirmDelete === m.id ? (
