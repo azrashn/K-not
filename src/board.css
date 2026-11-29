@@ -48,7 +48,8 @@
   top: 0.75rem;
   width: 3.75rem;
 }
-@media (min-width: 768px) {
+/* Genişlik tahtanın kutusuna göre: dar asistan sütununda öğretmen sütunu yazıya yer bırakır (E2E O1). */
+@container (min-width: 600px) {
   .board-scroll { padding: 1.75rem 1.75rem; }
   .board-scroll.has-aside { padding-right: 0.75rem; }
   .board-aside {
@@ -89,11 +90,22 @@
 .board-hand {
   margin: 0;
   white-space: pre-wrap;
+  /* Sözcükler bütün kalır; yalnız tek başına satıra sığmayan bir sözcük bölünür (hece hece kırılma yok). */
+  word-break: normal;
   overflow-wrap: break-word;
+  hyphens: none;
   font-size: 1.75rem;
   font-weight: 500;
   line-height: 1.25;
   color: var(--color-ink);
+}
+
+/* Dar kutu: el yazısı küçülür, süs niteliğindeki öğretmen gizlenir, yazı tüm genişliği kullanır. */
+@container (max-width: 440px) {
+  .board-hand { font-size: 1.4rem; }
+  .board-scroll,
+  .board-scroll.has-aside { padding: 1.25rem 1rem; }
+  .board-aside { display: none; }
 }
 
 /* Formüller: sola yaslı, yazı renginde, el yazısı boyutunda. */
