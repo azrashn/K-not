@@ -2695,6 +2695,11 @@ nav[aria-label='Ana gezinme'] { z-index: 2; }
 }
 .viewer-top > header .product-eyebrow { flex: none; color: var(--color-ink-2); background: var(--color-rail); }
 .viewer-top > header h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: var(--ctl-h); height: var(--ctl-h); }
+/* Uzun dosya adı tek satırda kısaltılır (tamamı title'da); yer yetmezse sekmeler alt satıra iner.
+   Önce başlık 11 px'lik bir sütunda harf harf dizilip videonun üstüne biniyordu (E2E VO1). */
+.viewer-top { flex-wrap: wrap; row-gap: 6px; }
+.viewer-top > header { flex: 1 1 10rem; }
+.viewer-top > header h2 { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* İşlemler: sekmelerin yanında dikey üç nokta menüsü. */
 .viewer-top { position: relative; }

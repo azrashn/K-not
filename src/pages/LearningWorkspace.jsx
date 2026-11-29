@@ -1427,7 +1427,7 @@ export default function LearningWorkspace({ courseId }) {
             <span className="product-eyebrow">
               {selected?.kind || "Çalışma alanı"}
             </span>
-            <h2>{selected?.title || "Kaynağın burada açılacak"}</h2>
+            <h2 title={selected?.title || undefined}>{selected?.title || "Kaynağın burada açılacak"}</h2>
           </header>
           {selected && selected.status === "READY" && (
             <div className="viewer-tabs" role="tablist" aria-label="Kaynak görünümü">
