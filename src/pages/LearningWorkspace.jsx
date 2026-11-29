@@ -22,6 +22,8 @@ import WorkspaceStart from "../components/WorkspaceStart";
 import RichText from "../components/RichText";
 import { lastMaterial, rememberMaterial } from "../lib/last-material";
 import { mb, useLimits } from "../lib/limits";
+import { isFailed, sizeHint, uploadProblem } from "../lib/upload-check";
+import MaterialProblem from "../components/MaterialProblem";
 import StepBoard from "../components/board/StepBoard";
 import { hasSteps } from "../lib/board/content";
 
@@ -575,7 +577,23 @@ export default function LearningWorkspace({ courseId }) {
   }
   // Birden çok dosya seçilirse sırayla yüklenir; her biri ayrı iş olarak kuyruğa girer.
   async function uploadMany(files) {
-    for (const file of files) await upload(file);
+    const problems = files.map((f) => uploadProblem(f, uploadMode, limits)).filter(Boolean);
+    const sendable = files.filter((f) => !uploadProblem(f, uploadMode, limits));
+    for (const file of sendable) await upload(file);
+    // Reddedilen dosyaların nedeni, gönderilenlerin hatalarından sonra da görünür kalsın.
+    if (problems.length) setError(problems.join(" "));
+  }
+  async function retrySelected() {
+    setUploading(true);
+    try {
+      if (selected.kind === "PDF") await api.retry(selected.source_id);
+      else await api.retryVideo(courseId, selected.source_id);
+      await refresh();
+    } catch (e) {
+      setError(videoErrorText(e));
+    } finally {
+      setUploading(false);
+    }
   }
   async function ask(
     event,
@@ -982,8 +1000,8 @@ export default function LearningWorkspace({ courseId }) {
                     : "Belge yükle"}
                 <small>
                   {uploadMode === "video"
-                    ? `MP4 / WebM · ${mb(limits.video_bytes)}`
-                    : `PDF / PPTX / TXT · PPTX ve TXT: ${mb(limits.study_file_bytes)}`}
+                    ? sizeHint("video", limits)
+                    : sizeHint("document", limits)}
                 </small>
               </button>
               <input
@@ -1459,19 +1477,7 @@ export default function LearningWorkspace({ courseId }) {
                 <button
                   className="product-link"
                   disabled={uploading}
-                  onClick={async () => {
-                    setUploading(true);
-                    try {
-                      if (selected.kind === "PDF")
-                        await api.retry(selected.source_id);
-                      else await api.retryVideo(courseId, selected.source_id);
-                      await refresh();
-                    } catch (e) {
-                      setError(videoErrorText(e));
-                    } finally {
-                      setUploading(false);
-                    }
-                  }}
+                  onClick={retrySelected}
                 >
                   İşlemeyi yeniden dene
                 </button>
@@ -1554,6 +1560,18 @@ export default function LearningWorkspace({ courseId }) {
                 ×
               </button>
             </p>
+          )}
+          {selected && isFailed(selected) && (
+            <MaterialProblem
+              material={selected}
+              busy={uploading}
+              onRetry={retrySelected}
+              onReupload={() => {
+                setUploadMode(selected.kind === "VIDEO" ? "video" : "document");
+                // Bağlantı sekmesi açıksa dosya alanı bir sonraki çizimde oluşur.
+                setTimeout(() => input.current?.click());
+              }}
+            />
           )}
           {!selected && (
             <WorkspaceStart
@@ -1865,7 +1883,7 @@ export default function LearningWorkspace({ courseId }) {
                   Enter gönderir · Shift+Enter yeni satır
                 </small>
                 <span>
-                  {selected
+                  {selected?.status === "READY"
                     ? "Bağlam: " +
                       selected.title +
                       (viewport?.page
