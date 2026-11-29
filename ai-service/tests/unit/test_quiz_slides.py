@@ -86,3 +86,38 @@ def test_a_slide_example_address_is_not_an_answer():
 ])
 def test_clean_option(raw, clean):
     assert qc.clean_option(raw) == clean
+
+
+def _mc(options, answer, quote, question, spares=()):
+    return {"question": question, "options": options, "answer": answer, "quote": quote,
+            "explanation": "The slide states it.", "spare_options": list(spares)}
+
+
+def test_a_quoted_answer_matches_its_cleaned_option():
+    q = "QUIC adopts the congestion control algorithms of which protocol?"
+    d = _mc(['"UDP"', '"TCP"', '"IP"', '"RTP"'], '"TCP"', "QUIC uses algorithms that parallel well-known TCP ones.", q)
+    result = qc.check_question("MULTIPLE_CHOICE", d, [{"text": d["quote"]}])
+    assert result["options"][int(result["expected"])] == "TCP"
+
+
+def test_a_wrong_option_the_question_names_is_replaced_by_a_spare():
+    q = "Which protocol's congestion control algorithms does QUIC use?"
+    d = _mc(["QUIC", "TCP", "UDP", "RTP"], "TCP", "QUIC uses algorithms that parallel well-known TCP ones.", q,
+            spares=["SCTP", "DCCP"])
+    result = qc.check_question("MULTIPLE_CHOICE", d, [{"text": d["quote"]}])
+    assert "QUIC" not in result["options"] and "SCTP" in result["options"]
+
+
+@pytest.mark.parametrize("option, fragment", [("C,E", True), ("a; b", True), ("R/2", False), ("TCP/IP", False), ("ECN", False)])
+def test_fragment(option, fragment):
+    assert bool(qc._FRAGMENT.search(option)) is fragment
+
+
+@pytest.mark.parametrize("sentence, ok", [
+    ("FSR\nUrg data pointer", False), ("Explicit congestion notification (ECN)", False),
+    ("congestion inferred from\nobserved loss, delay", True), ("BBR deployed on Google's backbone network", True),
+    ("cwnd is dynamically adjusted in response to observed network congestion", True),
+])
+def test_english_statement(sentence, ok):
+    from knot_rag.quiz_engine import english_statement
+    assert english_statement(sentence) is ok

@@ -53,6 +53,8 @@ MAX_OPTION_WORDS = 8
 CORRECTIONS_KEY = "_corrections"
 COPIED_FALSE_TO_TRUE = "copied_false_to_true"
 REPLACED_SECOND_CORRECT = "replaced_second_correct_option_with_spare"
+REPLACED_GIVEAWAY = "replaced_giveaway_option_with_spare"
+_FRAGMENT = re.compile(r"^\W*\w{1,2}(?:\s*[,;]\s*\w{1,2})+\W*$")  # "C,E", "a; b"
 TRUE_COPY_EXPLANATION = {
     "tr": "İfade, kaynaktaki cümleyle birebir aynıdır; bu yüzden doğrudur.",
     "en": "The statement is the source sentence word for word, so it is true.",
@@ -341,7 +343,7 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
                                          "ask a specific question whose answer is a term, a name or a number")
     if max(map(len, options)) > 4 * max(4, min(map(len, options))):
         raise QuizCheckError(BAD_FORMAT, "option lengths are conspicuously unbalanced")
-    answer = _text(draft, "answer", 1, 180)
+    answer = clean_option(_text(draft, "answer", 1, 180))  # cleaned like the options
     hits = [i for i, k in enumerate(keys) if k == canonical(answer)]
     if len(hits) != 1:
         raise QuizCheckError(ANSWER_NOT_IN_OPTIONS, answer[:120])
@@ -359,7 +361,20 @@ def check_multiple_choice(draft: dict, evidence: list[dict], seed: str | None = 
     corrections = []
     spares = [clean_option(s) for s in draft.get("spare_options") or [] if isinstance(s, str) and clean_option(s)]
     for i, wrong in enumerate(options):
-        if i == hits[0] or not _also_true(correct, wrong, quote, evidence):
+        if i == hits[0]:
+            continue
+        if not _also_true(correct, wrong, quote, evidence):
+            # A wrong option the question itself names ("Which protocol's algorithms does QUIC use?" — QUIC)
+            # or a fragment like "C,E" gives itself away; a spare one replaces it when there is one.
+            giveaway = _contains_word(canonical(question), canonical(wrong)) or bool(_FRAGMENT.search(wrong))
+            usable = [s for s in spares if len(s.split()) <= MAX_OPTION_WORDS and canonical(s)
+                      and canonical(s) not in {canonical(o) for o in options}
+                      and not _contains_word(canonical(question), canonical(s)) and not _FRAGMENT.search(s)
+                      and not _also_true(correct, s, quote, evidence)]
+            if giveaway and usable:
+                spares.remove(usable[0])
+                options[i] = usable[0]
+                corrections.append(REPLACED_GIVEAWAY)
             continue
         # A wrong option that is also true is replaced by a spare one rather than losing the question.
         keys = [canonical(o) for o in options]
