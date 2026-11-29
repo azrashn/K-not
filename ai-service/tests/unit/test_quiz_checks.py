@@ -537,3 +537,38 @@ def test_cloze_accepts_answer_that_differs_from_the_source_only_in_case():
         pytest.skip(f"draft shape differs: {e}")
     assert out["expected"] == "transport"
     assert "_____" in out["question"]
+
+
+# ── E2E K1: a "true" key must not contradict its source sentence ─────────────────────────────
+AVL_QUOTE = "AVL ağacında arama, ekleme ve silme O(log n) sürer; döndürmeler O(1) sürer."
+HASH_QUOTE = "Karma tablosunda en kötü durumda arama O(n) sürer."
+K1_EVIDENCE = [{"text": AVL_QUOTE + " " + HASH_QUOTE}]
+
+
+def test_true_key_with_a_complexity_the_source_does_not_give_is_rejected():
+    draft = tf(statement="Karma tablosunda en kötü durumda arama O(1) sürer.", is_true=True, quote=HASH_QUOTE,
+               explanation="Kaynağa göre en kötü durumda arama O(n) sürer.")
+    with pytest.raises(qc.QuizCheckError) as e:
+        check_question("TRUE_FALSE", draft, K1_EVIDENCE)
+    assert e.value.code == qc.ANSWER_NOT_IN_SOURCE
+
+
+def test_true_key_with_a_number_or_flipped_polarity_is_rejected():
+    with pytest.raises(qc.QuizCheckError):
+        check_question("TRUE_FALSE", tf(statement="AVL ağacında döndürmeler 3 adımda O(1) sürer.", is_true=True,
+                                        quote=AVL_QUOTE), K1_EVIDENCE)
+    with pytest.raises(qc.QuizCheckError):
+        check_question("TRUE_FALSE", tf(statement="Karma tablosunda en kötü durumda arama O(n) sürmez.", is_true=True,
+                                        quote=HASH_QUOTE), K1_EVIDENCE)
+
+
+def test_a_faithful_true_statement_is_kept():
+    q = check_question("TRUE_FALSE", tf(statement="Karma tablosunda en kötü durumda arama O( n ) zaman alır.",
+                                        is_true=True, quote=HASH_QUOTE), K1_EVIDENCE)
+    assert q["expected"] == "0"
+
+
+def test_a_false_key_may_change_the_complexity():
+    q = check_question("TRUE_FALSE", tf(statement="Karma tablosunda en kötü durumda arama O(1) sürer.",
+                                        is_true=False, quote=HASH_QUOTE), K1_EVIDENCE)
+    assert q["expected"] == "1"
