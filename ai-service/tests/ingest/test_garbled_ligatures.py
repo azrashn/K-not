@@ -57,13 +57,14 @@ from knot_ingest.extraction import repair_ligature_standins  # noqa: E402
     ("rouKng", "routing"), ("liFle", "little"), ("be{er", "better"), ("transmiRed", "transmitted"),
     ("bo@leneck", "bottleneck"), ("o@en", "often"), ("so9ware", "software"), ("geHng", "getting"),
     ("h=ps://example.org", "https://example.org"), ("h{p://example.org", "http://example.org"),
+    ("des/na/on", "destination"), ("no/fy sender", "notify sender"), ("conges/on", "congestion"),
 ])
 def test_ligature_standins_are_repaired(raw, fixed):
     assert repair_ligature_standins([raw]) == [fixed]
 
 
 @pytest.mark.parametrize("text", [
-    "seq=x ACKnum=y+1", "McKeown", "NameValue", "clientSocket", "iPhone", "YouTube", "macOS",
+    "seq=x ACKnum=y+1", "TCP/IP", "client/server", "send/receive", "input/output", "McKeown", "NameValue", "clientSocket", "iPhone", "YouTube", "macOS",
     "www.example.com/search?monkeys&banana", "alice@crepes.fr", "main.c file", "Ankara’da", "e.g. on",
     "Zincirleme yönteminde anahtarlar bağlı bir listede tutulur; güç ve öğrenci ağaçları.",
 ])

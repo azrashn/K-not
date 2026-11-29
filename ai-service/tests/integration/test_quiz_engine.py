@@ -461,7 +461,7 @@ def test_output_caps_per_kind(monkeypatch):
     monkeypatch.delenv("QUIZ_OUTPUT_TOKEN_SCALE", raising=False)
     caps = {key: qe.output_tokens(key, 1) - qe.OUTPUT_TOKENS_OVERHEAD for key in qe.OUTPUT_TOKENS}
     assert caps == {"MULTIPLE_CHOICE": 480, "TRUE_FALSE": 320, "CLOZE": 280, "SHORT_ANSWER": 280,
-                    "OPEN": 320, "CALCULATION": 400}
+                    "OPEN": 320, "MATCHING": 360, "CALCULATION": 400}
     assert qe.output_tokens("TRUE_FALSE", 3) == 3 * 320 + 20
     assert qe.output_tokens("TRUE_FALSE", 1, 2) == 2 * (320 + 20)
 

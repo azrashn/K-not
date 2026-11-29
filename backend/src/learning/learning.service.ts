@@ -338,6 +338,7 @@ export class LearningService {
       where: { id },
     });
     const data = q.data as any;
+    if (q.kind === "MATCHING") return this.answerMatching(id, u, data, response);
     if (
       data.options?.length &&
       (!/^\d$/.test(response) || Number(response) >= data.options.length)
@@ -396,6 +397,39 @@ export class LearningService {
       rubric: rubric && rubric.terms.length ? rubric : null,
       mastery_estimated: false,
     };
+    const row = await this.prisma.learningQuizAttempt.create({
+      data: { quizId: id, userId: u.id, response, outcome, feedback, score },
+    });
+    return { id: row.id, outcome, score, ...feedback };
+  }
+  /** Matching: the response names an option for every sentence ("2,0,3,1"); all four right is correct. */
+  private async answerMatching(id: string, u: AuthUser, data: any, response: string) {
+    const n = Array.isArray(data.prompts) ? data.prompts.length : 0;
+    const picked = response.split(",");
+    if (!n || picked.length !== n || picked.some((p) => !/^\d$/.test(p) || Number(p) >= data.options.length))
+      throw new ApiError("VALIDATION_ERROR", "Her cümle için bir terim seç.");
+    const key = String(data.expected).split(",");
+    const right = picked.filter((p, i) => p === key[i]).length;
+    const matched = right === n;
+    const outcome = matched ? "CORRECT" : "REVIEW_SOURCE";
+    const feedback = {
+      message: matched
+        ? "Dört eşleşmenin hepsi kaynakla uyumlu."
+        : `${n} eşleşmeden ${right} tanesi kaynakla uyumlu. Doğru eşleşmeleri kaynak cümleleriyle birlikte incele.`,
+      expected: data.prompts.map((p: string, i: number) => p.replace("_____", data.options[Number(key[i])])).join("\n"),
+      quote: data.quote,
+      source: data.source,
+      explanation: data.explanation || null,
+      objective: data.objective || null,
+      feedback_mode: data.quality?.feedback_mode || "MODEL_REVIEWED",
+      selected_option_feedback: null,
+      feedback_experimental: Boolean(data.experimental),
+      match_mode: null,
+      matching: { right, total: n, correct_pairs: picked.map((p, i) => p === key[i]) },
+      rubric: null,
+      mastery_estimated: false,
+    };
+    const score = matched ? 1 : 0;
     const row = await this.prisma.learningQuizAttempt.create({
       data: { quizId: id, userId: u.id, response, outcome, feedback, score },
     });

@@ -11,6 +11,8 @@ export function publicQuiz(row: any) {
     kind: row.kind,
     question: d.question,
     options: d.options,
+    // Matching: the blanked source sentences the student matches with the options.
+    ...(Array.isArray(d.prompts) ? { prompts: d.prompts } : {}),
     // A paraphrased objective can disclose the answer despite lexical checks.
     // Keep detailed objectives server-side until the student has answered.
     objective: null,

@@ -7,6 +7,7 @@ export const KIND_LABELS = {
   MULTIPLE_CHOICE: 'Çoktan seçmeli',
   TRUE_FALSE: 'Doğru / yanlış',
   CLOZE: 'Boşluk doldurma',
+  MATCHING: 'Eşleştirme',
   SHORT_ANSWER: 'Kısa yanıt',
   OPEN: 'Açık uçlu',
 }

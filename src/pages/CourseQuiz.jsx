@@ -16,6 +16,7 @@ const labels = {
   CLOZE: "Boşluk doldurma",
   SHORT_ANSWER: "Kısa yanıt",
   OPEN: "Açık uçlu yansıtma",
+  MATCHING: "Eşleştirme",
 };
 // Sohbetteki sorunun tamamı konu alanına yazılmasın: ilk cümle, en fazla 80 karakter, kelime sınırında.
 function shortTopic(text) {
@@ -23,6 +24,12 @@ function shortTopic(text) {
   if (first.length <= 80) return first;
   const cut = first.slice(0, 80);
   return cut.slice(0, cut.lastIndexOf(" ") > 40 ? cut.lastIndexOf(" ") : 80) + "…";
+}
+
+/** A matching answer is the chosen option per sentence, "2,0,,1" while some are still empty. */
+function matchingPicks(answer, n) {
+  const parts = String(answer || "").split(",");
+  return Array.from({ length: n }, (_, i) => parts[i] ?? "");
 }
 
 /** The form also offers "Karışık": the kinds in turn (one question is a multiple-choice one). */
@@ -580,7 +587,33 @@ export default function CourseQuiz({ courseId }) {
                   }
                 }}
               >
-                {quiz.options?.length ? (
+                {quiz.kind === "MATCHING" && quiz.prompts?.length ? (
+                  <fieldset className="quiz-matching">
+                    <legend className="sr-only">Her cümle için bir terim seç</legend>
+                    {quiz.prompts.map((prompt, i) => {
+                      const picked = matchingPicks(answer, quiz.prompts.length);
+                      return (
+                        <label key={i} className="quiz-matching-row">
+                          <span><RichInline text={joinWrappedLines(prompt)} /></span>
+                          <select
+                            value={picked[i]}
+                            aria-label={`${i + 1}. cümlenin terimi`}
+                            onChange={(e) => {
+                              const next = [...picked];
+                              next[i] = e.target.value;
+                              setAnswer(next.join(","));
+                            }}
+                          >
+                            <option value="">Terim seç</option>
+                            {quiz.options.map((option, k) => (
+                              <option key={k} value={String(k)}>{option}</option>
+                            ))}
+                          </select>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                ) : quiz.options?.length ? (
                   <fieldset>
                     <legend className="sr-only">Yanıt seçenekleri</legend>
                     {quiz.options.map((option, i) => (
@@ -610,7 +643,7 @@ export default function CourseQuiz({ courseId }) {
                     />
                   </label>
                 )}
-                <Btn type="submit" disabled={busy || !answer.trim()}>
+                <Btn type="submit" disabled={busy || !answer.trim() || (quiz.kind === "MATCHING" && matchingPicks(answer, quiz.prompts?.length || 0).includes(""))}>
                   {busy ? "Yanıt kaydediliyor…" : "Yanıtı değerlendir"}
                 </Btn>
               </form>
@@ -632,13 +665,27 @@ export default function CourseQuiz({ courseId }) {
                   {result.selected_option_feedback && (
                     <p>Seçtiğin yanıt: {result.selected_option_feedback}</p>
                   )}
-                  {result.expected && (
+                  {result.matching ? (
+                    <>
+                      <p><strong>Kaynaktaki eşleşmeler:</strong></p>
+                      <blockquote>
+                        {String(result.expected).split("\n").map((line, i) => (
+                          <p key={i}>
+                            <span aria-label={result.matching.correct_pairs[i] ? "doğru eşleştirdin" : "yanlış eşleştirdin"}>
+                              {result.matching.correct_pairs[i] ? "✓" : "✗"}
+                            </span>{" "}
+                            {line}
+                          </p>
+                        ))}
+                      </blockquote>
+                    </>
+                  ) : result.expected && (
                     <p>
                       <strong>Kaynakla eşleştirilen yanıt:</strong>{" "}
                       {result.expected}
                     </p>
                   )}
-                  <blockquote>{result.quote}</blockquote>
+                  {!result.matching && <blockquote>{result.quote}</blockquote>}
                   <div className="product-actions">
                     {quizSet && setIndex + 1 < setQuestions.length && (
                       <Btn onClick={() => openSetQuestion(setIndex + 1)}>

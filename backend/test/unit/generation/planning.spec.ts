@@ -80,6 +80,14 @@ describe('question plan', () => {
     expect(plan.spare).toEqual([]);
   });
 
+  test('a matching question takes a part with six sentences and uses all of it', () => {
+    const plan = planQuestions(quizItems('MATCHING', 3), topics);
+    expect(plan.slots.map((s) => s.part.key)).toEqual(['n4']); // the only part with room for two questions
+    expect(plan.slots[0].kind).toBe('MATCHING');
+    expect(plan.note).toBe('Kaynaklar yaklaşık 1 soruya yetiyor; 3 soru istendi.');
+    expect(plan.spare.map((s) => s.part.key)).not.toContain('n4');
+  });
+
   test('every part is used once before any part is used twice', () => {
     const plan = planQuestions(quizItems('TRUE_FALSE', 5), topics);
     expect(new Set(plan.slots.map((s) => s.part.key)).size).toBe(5);

@@ -479,6 +479,22 @@
   accent-color: var(--color-accent);
 }
 .quiz-option span { min-width: 0; }
+/* Matching: each blanked source sentence with the term chosen for it. */
+.quiz-matching-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, 14rem);
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  background: var(--color-sheet);
+}
+@media (max-width: 640px) {
+  .quiz-matching-row { grid-template-columns: 1fr; }
+}
 .quiz-option.selected {
   border-color: var(--color-accent);
   background: var(--color-accent-tint);

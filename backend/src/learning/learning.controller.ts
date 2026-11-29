@@ -22,7 +22,7 @@ import { LearningService } from "./learning.service";
 class Start {
   @IsString() @MinLength(1) @MaxLength(200) @Matches(/\S/) topic!: string;
   /** MIXED ("Karışık"): the kinds in turn (v2 only). */
-  @IsIn(["MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN", "MIXED"])
+  @IsIn(["MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN", "MATCHING", "MIXED"])
   kind!: string;
   /** 1 (default): the question is returned at once. 2-15: a quiz set, answered 202 (v2 only). */
   @IsOptional() @IsInt() @Min(1) @Max(15) count?: number;

@@ -60,6 +60,10 @@ _TI_TAIL = (r"(?:ons?|onal(?:ly)?|onless|ng|ngs|ple|plex\w*|ve|ves|vely|vity|c|c
             r"|mate|ate|ates|ated|ating|al|ality|ze|zed|zation|ll|lity|nue|ny|re|nations?|stics|lization)")
 _TI_STRICT = re.compile(rf"(?<=[{_LOW}]{{2}})([^{_NOT_STANDIN}])(?={_TI_TAIL}\b)")
 _TI_PUNCT = re.compile(rf"(?<=[{_LOW}]{{4}})[.’](?=ons?\b)")  # Applica.on, Applica’on
+# "/" is a real character (TCP/IP, client/server), so it is repaired only before a telling ending:
+# des/na/on, no/fy, conges/on, some/mes (Computer Networks Chapter 3, matching retest).
+_TI_SLASH = re.compile(rf"(?<=[{_LOW}]{{2}})(?<!ed)/(?=(?:ons?|onal|onless|nations?|cations?|fy|fied|fication|ve|ves|vely|ple|plex\w*"
+                       rf"|mes?|ng|ngs)\b)")
 _TT_STRICT = re.compile(rf"(?<=[{_LOW}][aeiou])([^{_NOT_STANDIN}])(?=(?:le|les|ler|er|ers|ered|ed|ing|lenecks?|ently)\b)")
 # "tti": ge?ng, transmiTng, cuqng (getting, transmitting, cutting); "ti" ile karışmaması için kök listesi.
 _TTI_STRICT = re.compile(rf"\b(ge|se|pu|cu|le|hi|ca|ba|be|fi|ne|wri|si|spli|qui|commi|emi|permi|submi|transmi|forge|upse)"
@@ -105,6 +109,7 @@ def repair_ligature_standins(texts: list[str]) -> list[str]:
         text = _TTI_STRICT.sub(lambda m: m.group(1) + "tti", text)
         text = _TI_STRICT.sub("ti", _TI_STRICT.sub("ti", text))  # twice: desKnaKon → desKnation → destination
         text = _TI_PUNCT.sub("ti", text)
+        text = _TI_SLASH.sub("ti", _TI_SLASH.sub("ti", text))  # twice: des/na/on → des/nation → destination
         text = _TT_STRICT.sub("tt", text)
         text = _FT_STRICT.sub(lambda m: m.group(1) + "ft", text)
         text = _HTTP.sub("http", text)

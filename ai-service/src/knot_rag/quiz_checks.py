@@ -60,7 +60,7 @@ TRUE_COPY_EXPLANATION = {
     "en": "The statement is the source sentence word for word, so it is true.",
 }
 
-KINDS = ("MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN")
+KINDS = ("MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN", "MATCHING")
 CALCULATION = "CALCULATION"
 
 CLOZE_PREFIX = {"tr": "Kaynakta kullanılan kavramla tamamla:", "en": "Complete with the term used in the source:"}
@@ -508,6 +508,110 @@ def check_cloze(draft: dict, evidence: list[dict], language: str = "tr") -> dict
     }
 
 
+MATCHING_PAIRS = 4
+MATCHING_CANDIDATES = 6
+# Slide bullets (§, •, ▪ …) in front of a sentence are layout, not part of what the student reads.
+_BULLET = re.compile(r"^[^\w(\"'“‘]+")
+MATCHING_PREFIX = {"tr": "Her cümledeki boşluğu, kaynakta kullanılan terimle eşleştir.",
+                   "en": "Match each sentence's blank with the term the source uses."}
+
+
+def _blank(term: str, quote: str) -> re.Match | None:
+    found = list(re.finditer(r"(?<!\w)" + re.escape(term) + r"(?!\w)", quote, re.IGNORECASE))
+    return found[0] if len(found) == 1 else None
+
+
+# A matching sentence must be whole: a slide bullet cut at the line end ("buffering equal to",
+# "RTT (say") cannot be read on its own.
+_CUT_OFF = re.compile(r"\b(?:to|of|the|a|an|with|for|by|from|in|on|at|as|than|that|is|are|bir|için|gibi|olan)\s*$",
+                      re.IGNORECASE)
+
+
+def whole_sentence(quote: str) -> bool:
+    text = quote.strip()
+    balanced = all(text.count(a) == text.count(b) for a, b in ("()", "[]", "“”"))
+    return balanced and not _DANGLING_END.search(text) and not _CUT_OFF.search(text)
+
+
+def _match_pair(quote: str, term: str) -> tuple[str, re.Match]:
+    """One sentence/term pair on its own: a real term, a whole sentence, the term once and not most of it."""
+    if not canonical(term) or not content_tokens(term) or len(term.split()) > 4:
+        raise QuizCheckError(BAD_FORMAT, "each term is a meaningful term of 1-4 words")
+    if not whole_sentence(quote):
+        raise QuizCheckError(BAD_FORMAT, "a sentence is cut off; choose complete sentences")
+    m = _blank(term, quote)
+    if m is None:
+        raise QuizCheckError(ANSWER_NOT_IN_SOURCE, f"the term must occur exactly once in its sentence: {term[:60]}")
+    if len(m.group(0)) > 0.6 * len(quote):
+        raise QuizCheckError(BAD_FORMAT, "a blank hides most of its sentence")
+    return quote, m
+
+
+def _gap(quote: str, m: re.Match) -> str:
+    return canonical(quote[: m.start()] + " " + quote[m.end():])
+
+
+def _occurs(term: str, text: str) -> bool:
+    return bool(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text, re.IGNORECASE))
+
+
+def check_matching(draft: dict, evidence: list[dict], language: str = "tr", seed: str | None = None) -> dict:
+    """Four source sentences, each with one term blanked by the server; the student matches the blanks
+    with the terms. Every pair is a copy of the source, so the key cannot be the model's invention:
+    a term occurs exactly once in its own sentence and never in the other three.
+
+    The model may offer up to MATCHING_CANDIDATES pairs; the first four that fit together are kept, so
+    one repeated sentence or term does not cost the whole question."""
+    pairs = draft.get("pairs")
+    if (not isinstance(pairs, list) or not MATCHING_PAIRS <= len(pairs) <= MATCHING_CANDIDATES
+            or any(not isinstance(x, dict) for x in pairs)):
+        raise QuizCheckError(SCHEMA_MISMATCH, f"pairs must be a list of {MATCHING_PAIRS}-{MATCHING_CANDIDATES} objects")
+    chosen: list[tuple[int, str, str, re.Match]] = []
+    first_error: QuizCheckError | None = None
+    for pair in pairs:
+        try:
+            index, quote = _quote(pair, evidence)
+            quote = _BULLET.sub("", quote)
+            term = clean_option(_text(pair, "term", 1, 60))
+            if chosen and index != chosen[0][0]:
+                raise QuizCheckError(BAD_FORMAT, "all four sentences must come from the same source")
+            if any(canonical(quote) == canonical(q) for _, q, _, _ in chosen):
+                raise QuizCheckError(DUPLICATE_OPTIONS, "choose four different sentences")
+            folded = canonical(term)
+            if any(canonical(t) == folded for _, _, t, _ in chosen):
+                raise QuizCheckError(DUPLICATE_OPTIONS, "the four terms must be different: " + term)
+            if any(folded and (folded in canonical(t) or canonical(t) in folded) for _, _, t, _ in chosen):
+                # "reliable" / "unreliable": both fit "_____ transport", the student cannot tell which is which.
+                raise QuizCheckError(SECOND_CORRECT_OPTION, "one term is part of another: " + term)
+            quote, m = _match_pair(quote, term)
+            if any(_occurs(term, q) or _occurs(t, quote) for _, q, t, _ in chosen):
+                raise QuizCheckError(SECOND_CORRECT_OPTION, f"the term also fits another sentence: {term[:60]}")
+            if any(_gap(quote, m) == _gap(q, n) for _, q, _, n in chosen):
+                # "reliable transport between …" / "unreliable data transfer between …": once blanked, the
+                # two prompts read the same and either term fits either blank.
+                raise QuizCheckError(SECOND_CORRECT_OPTION, "two sentences are the same once blanked")
+        except QuizCheckError as error:
+            first_error = first_error or error
+            continue
+        chosen.append((index, quote, term, m))
+        if len(chosen) == MATCHING_PAIRS:
+            break
+    if len(chosen) < MATCHING_PAIRS:
+        raise first_error or QuizCheckError(BAD_FORMAT, f"{MATCHING_PAIRS} usable pairs are needed")
+    quotes = [quote for _, quote, _, _ in chosen]
+    prompts = [re.sub(r"\s+", " ", quote[: m.start()] + "_____" + quote[m.end():]).strip() for _, quote, _, m in chosen]
+    keys = [m.group(0) for _, _, _, m in chosen]
+    order = list(range(MATCHING_PAIRS))
+    random.Random(seed if seed is not None else hashlib.sha256("|".join(quotes).encode()).hexdigest()).shuffle(order)
+    options = [keys[i] for i in order]
+    expected = ",".join(str(order.index(i)) for i in range(MATCHING_PAIRS))
+    return {
+        "kind": "MATCHING", "question": MATCHING_PREFIX[language], "prompts": prompts, "options": options,
+        "expected": expected, "quote": quotes[0], "quotes": quotes, "source_index": chosen[0][0],
+        "explanation": _explanation(draft), "objective": _objective(draft),
+    }
+
+
 def check_short_answer(draft: dict, evidence: list[dict]) -> dict:
     _no_options(draft)
     question = _text(draft, "question", 10, 600)
@@ -788,14 +892,17 @@ def check_question(kind: str, draft, evidence: list[dict], *, variant: str | Non
         result = check_true_false(draft, evidence, language)
     elif kind == "CLOZE":
         result = check_cloze(draft, evidence, language)
+    elif kind == "MATCHING":
+        result = check_matching(draft, evidence, language, seed)
     elif kind == "SHORT_ANSWER":
         result = check_short_answer(draft, evidence)
     else:
         result = check_open(draft, evidence)
-    if kind != "CLOZE":  # a cloze stem is the source sentence itself, written by the server
+    if kind not in ("CLOZE", "MATCHING"):  # these stems are source sentences, written by the server
         check_self_contained(result["question"])
-    if existing_stems and is_duplicate_stem(result["question"], existing_stems):
+    # A matching stem is the same instruction every time; its sentences are checked as quotes below.
+    if kind != "MATCHING" and existing_stems and is_duplicate_stem(result["question"], existing_stems):
         raise QuizCheckError(DUPLICATE_STEM, result["question"][:120])
-    if is_used_quote(result["quote"], used_quotes):
+    if any(is_used_quote(q, used_quotes) for q in result.get("quotes") or [result["quote"]]):
         raise QuizCheckError(DUPLICATE_QUOTE, "the chosen sentence is already used by another question")
     return result

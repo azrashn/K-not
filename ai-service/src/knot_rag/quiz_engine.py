@@ -53,7 +53,7 @@ CALL_OVERHEAD_SECONDS = 5.0
 # earlier caps (TRUE_FALSE 160) a 2B model ran out mid-JSON. QUIZ_OUTPUT_TOKEN_SCALE scales them all.
 OUTPUT_TOKENS = {
     "MULTIPLE_CHOICE": 480, "TRUE_FALSE": 320, "CLOZE": 280,
-    "SHORT_ANSWER": 280, "OPEN": 320, qc.CALCULATION: 400,
+    "SHORT_ANSWER": 280, "OPEN": 320, "MATCHING": 360, qc.CALCULATION: 400,
 }
 OUTPUT_TOKENS_OVERHEAD = 20  # the {"questions": [...]} wrapper
 OUTPUT_TOKEN_SCALE_RANGE = (0.25, 4.0)
@@ -75,7 +75,7 @@ def engine_setting() -> str:
 
 # ── wire model ──────────────────────────────────────────────────────────────────────────────
 class QuizItem(StrictModel):
-    kind: Literal["MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN"]
+    kind: Literal["MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN", "MATCHING"]
     variant: Literal["CALCULATION"] | None = None
 
 
@@ -159,6 +159,9 @@ FIELDS = {
     "SHORT_ANSWER": {"quote_id": QUOTE_ID, "question": _s(400), "answer": _s(150),
                      "explanation": _s(qc.EXPLANATION_MAX)},
     "OPEN": {"quote_id": QUOTE_ID, "question": _s(400), "explanation": _s(qc.EXPLANATION_MAX)},
+    "MATCHING": {"pairs": {"type": "array", "minItems": qc.MATCHING_PAIRS, "maxItems": qc.MATCHING_CANDIDATES,
+                           "items": _obj({"quote_id": QUOTE_ID, "term": _s(60)})},
+                 "explanation": _s(qc.EXPLANATION_MAX)},
     qc.CALCULATION: {"quote_id": QUOTE_ID, "question": _s(400), "expression": _s(160), "answer": _s(60),
                      "explanation": _s(qc.EXPLANATION_MAX)},
 }
@@ -180,6 +183,11 @@ RULES = {
              "that term copied exactly. The server writes the blank.",
     "SHORT_ANSWER": "Write a specific question whose short answer (a few words) is copied exactly from the chosen "
                     "sentence. The question must not contain the answer.",
+    "MATCHING": "Choose FOUR to SIX different sentences of the same source, all about the topic, and from each "
+                "one key term (1-4 words) copied exactly as it is written there. Never use the same sentence or "
+                "the same term twice. Each term occurs once in its own sentence and in none of the other "
+                "sentences, and the terms are different concepts. Give them as pairs of quote_id and term. The "
+                "server keeps four usable pairs and blanks each term; the student matches blanks and terms.",
     "OPEN": "Write an explanation or application prompt answerable from the chosen sentence: a question ending "
             "with ? or an instruction such as Açıklayınız / Karşılaştırınız. Never a plain statement. "
             "No answer key.",
@@ -244,7 +252,10 @@ def _key(item: QuizItem) -> str:
 
 def schema_for(key: str, count: int, sentences: int | None = None) -> dict:
     fields = dict(FIELDS[key])
-    if sentences:
+    if sentences and "pairs" in fields:
+        pair = _obj({"quote_id": {**QUOTE_ID, "maximum": sentences}, "term": _s(60)})
+        fields["pairs"] = {**fields["pairs"], "items": pair}
+    elif sentences:
         fields["quote_id"] = {**QUOTE_ID, "maximum": sentences}
     return _obj({"questions": {"type": "array", "items": _obj(fields),
                                "minItems": count, "maxItems": count}})
@@ -426,6 +437,8 @@ def numbered_sources(sentences: list[dict]) -> list[dict]:
 def resolve_quote(draft, sentences: list[dict]):
     """The draft with quote set to the numbered sentence it names. A draft that carries a quote instead
     (a server that ignores the schema) is kept as it is and checked against the source like before."""
+    if isinstance(draft, dict) and isinstance(draft.get("pairs"), list):
+        return {**draft, "pairs": [resolve_quote(pair, sentences) for pair in draft["pairs"]]}
     if not isinstance(draft, dict) or "quote_id" not in draft:
         return draft
     raw = draft.get("quote_id")
@@ -448,9 +461,11 @@ def build_request(req: QuizRequest, key: str, count: int, sources: list[dict], a
     sentences = sentences if sentences is not None else number_sentences(sources)
     system = (
         f"You write {count} quiz question(s) for students, in {language}, using ONLY the source texts. "
-        "Every source sentence has a number in brackets, like [3]. First choose the ONE sentence the question "
-        "rests on and give its number as quote_id; do not copy the sentence. The sentence must be about the "
-        "topic, not about another subject of the same text. "
+        "Every source sentence has a number in brackets, like [3]. "
+        + ("Choose the sentences by their numbers (quote_id); do not copy them. " if key == "MATCHING" else
+           "First choose the ONE sentence the question rests on and give its number as quote_id; do not copy "
+           "the sentence. ")
+        + "The sentence must be about the topic, not about another subject of the same text. "
         f"{RULES[key]} {SELF_CONTAINED_RULE}"
         f"explanation is ONE short sentence (at most {qc.EXPLANATION_MAX} characters) telling why the "
         "answer is right, based on the chosen sentence. "
@@ -573,8 +588,9 @@ class Run:
                                    language=self.req.language, existing_stems=self.stems(),
                                    used_quotes=self.used_quotes())
         check_single_material(result["question"], result["source_index"], self.req.evidence)
-        check_on_topic(result["quote"], self.sentences, self.req.topic)
-        if not statement(result["quote"]):
+        for quote in result.get("quotes") or [result["quote"]]:
+            check_on_topic(quote, self.sentences, self.req.topic)
+        if not all(statement(quote) for quote in result.get("quotes") or [result["quote"]]):
             raise qc.QuizCheckError(qc.BAD_FORMAT, "the chosen sentence is a slide label or a page footer, not a "
                                                    "statement; choose a full sentence")
         for correction in result.pop(qc.CORRECTIONS_KEY, []):
@@ -602,7 +618,7 @@ def finish(slot: int, result: dict, attempt: int) -> dict:
         "option_feedback": [],
         "experimental": True,
         "llm_used": True,
-        "question_style": "SOURCE_COMPLETION" if kind == "CLOZE" else "CONCEPTUAL",
+        "question_style": "SOURCE_COMPLETION" if kind in ("CLOZE", "MATCHING") else "CONCEPTUAL",
         "assessment": "REFLECTION_NOT_AUTOGRADED" if kind == "OPEN" else "SOURCE_CHECKED_UNVERIFIED",
         "quality": {
             "pipeline_version": PIPELINE_VERSION,
