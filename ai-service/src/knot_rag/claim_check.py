@@ -8,13 +8,13 @@ The result is shown to the student next to the answer and never marks anything a
 
 import re
 
-from knot_rag.text import content_tokens, fold, has_negation, numbers, stem, stem_in, stem_set
+from knot_rag.text import content_tokens, fold, has_negation, normalize_text, numbers, stem, stem_in, stem_set
 
 SUPPORTED_COVERAGE = 0.7
 PARTIAL_COVERAGE = 0.35
 MAX_MISSING_FOR_SUPPORTED = 1
 MIN_TERMS = 3
-METHOD = "lexical-v4"
+METHOD = "lexical-v5"
 # Linking verbs and fillers a writer adds when rephrasing a source sentence ("services include ...",
 # "such as", "using"). They carry no claim of their own, so a source lacking them is not evidence against it.
 LIGHT_WORDS = frozenset(
@@ -25,6 +25,16 @@ LIGHT_WORDS = frozenset(
     called known also can may might well various several many other some more most often
     typically generally mainly main basic basically based thing things way ways kind kinds type types
     içerir içeren sağlar sağlayan kullanarak kullanır kullanılır gibi çeşitli birçok genellikle
+    """.split()
+)
+# Turkish helper verbs, reciprocal/relational fillers and their inflections ("olmasına", "dayanır",
+# "birbirine"). Compared by stem, so every inflected form counts as light: a source that phrases the same
+# fact without them is not evidence against the claim.
+LIGHT_STEMS = frozenset(
+    stem(fold(w))
+    for w in """
+    olması olmak olduğu oldukça olabilmesi oluşur dayanır dayanarak birbirine birbiriyle yakın korur korunur
+    sağlamak sağlanır şekilde biçimde durumda halinde sayesinde nedeniyle yardımcı
     """.split()
 )
 _MIN_SUBSTRING = 6
@@ -82,10 +92,22 @@ def _best_sentence(claim_stems, cited_texts):
     return best
 
 
+def _surface_forms(text):
+    """Folded token -> the claim's own spelling, so the student sees "olmasına", not "olmasina"."""
+    out = {}
+    for m in re.finditer(r"\w+", normalize_text(text)):
+        out.setdefault(fold(m.group(0)), m.group(0))
+    return out
+
+
+def _light(token):
+    return token in LIGHT_WORDS or stem_in(stem(token), LIGHT_STEMS)
+
+
 def check_claim(claim_text, cited_texts):
     """{label, coverage, missing_terms, unmatched_numbers, negation_mismatch, method, verified}."""
     words = [t for t in dict.fromkeys(content_tokens(claim_text))
-             if not t.replace(".", "").replace(",", "").isdigit() and t not in LIGHT_WORDS]
+             if not t.replace(".", "").replace(",", "").isdigit() and not _light(t)]
     base = {"method": METHOD, "verified": False}
     if len(words) < MIN_TERMS:
         return {**base, "label": "PARTIAL", "coverage": None, "missing_terms": [], "unmatched_numbers": [],
@@ -119,6 +141,7 @@ def check_claim(claim_text, cited_texts):
     missing = [t for t in words
                if not stem_in(stem(t), source_stems) and not (len(t) >= _MIN_SUBSTRING and t in collapsed)]
     coverage = round(1 - len(missing) / len(words), 2)
+    surface = _surface_forms(claim_text)
     unmatched = sorted(n for n in numbers(claim_text) if n not in source_numbers)
     claim_stems = {stem(t) for t in words}
     sentence = _best_sentence(claim_stems, cited_texts)
@@ -133,7 +156,8 @@ def check_claim(claim_text, cited_texts):
         label, reason = "PARTIAL", "NUMBER_NOT_IN_SOURCE" if unmatched else "TERMS_NOT_IN_SOURCE"
     else:
         label, reason = "SUPPORTED", "WORDS_FOUND_IN_SOURCE"
-    return {**base, "label": label, "reason": reason, "coverage": coverage, "missing_terms": missing[:6],
+    return {**base, "label": label, "reason": reason, "coverage": coverage,
+            "missing_terms": [surface.get(t, t) for t in missing[:6]],
             "unmatched_numbers": unmatched[:4], "negation_mismatch": mismatch}
 
 

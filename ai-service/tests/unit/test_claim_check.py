@@ -60,7 +60,7 @@ def test_each_claim_is_checked_only_against_the_sources_it_cites():
     # Wrong [n]: the text exists in evidence 1, so it is a misattributed citation, not an unsupported claim.
     assert checked[1]["support"]["reason"] == "WRONG_SOURCE_CITED"
     assert checked[1]["support"]["suggested_sources"] == [1]
-    assert summary == {"SUPPORTED": 1, "PARTIAL": 1, "UNSUPPORTED": 0, "UNCHECKED": 0, "ANCHORED": 0, "total": 2, "method": "lexical-v4", "verified": False}
+    assert summary == {"SUPPORTED": 1, "PARTIAL": 1, "UNSUPPORTED": 0, "UNCHECKED": 0, "ANCHORED": 0, "total": 2, "method": "lexical-v5", "verified": False}
     assert "support" not in claims[0]  # input is not mutated
 
 
@@ -115,3 +115,22 @@ def test_a_translation_with_an_invented_acronym_is_flagged():
 def test_single_letter_variables_are_not_treated_as_terms():
     from knot_rag.claim_check import anchor_terms
     assert anchor_terms("Gönderen, veri (D) ile birlikte bir bit deseni (G) kullanarak r adet CRC biti hesaplar.") == ["CRC"]
+
+
+AVL = "AVL ağacında her düğümün sol ve sağ alt ağaç yükseklik farkı en fazla 1 olur. Ekleme ve silmeden sonra denge döndürmelerle sağlanır."
+
+
+def test_turkish_helper_verbs_and_inflections_are_not_missing_terms():
+    # E2E O5: "olmasına", "dayanır", "birbirine", "yakın", "korur" were listed as "not in source".
+    r = check_claim("AVL ağacında dengenin döndürmelerle sağlanmasına dayanır ve alt ağaç yükseklik farkı en fazla 1 olur.", [AVL])
+    assert r["label"] == "SUPPORTED", r
+    r = check_claim("AVL ağacı alt ağaçların yükseklik farkının birbirine yakın olmasına dayanır ve dengeyi döndürmelerle korur.", [AVL])
+    for w in ("olmasına", "olmasina", "dayanır", "dayanir", "birbirine", "yakın", "yakin", "korur"):
+        assert w not in r["missing_terms"]
+    assert r["label"] in ("SUPPORTED", "PARTIAL")
+
+
+def test_missing_terms_keep_the_claims_own_spelling():
+    r = check_claim("AVL ağacında dengeyi kırmızı-siyah işaretleri sağlar ve yükseklik farkı 1 olur.", [AVL])
+    assert "kırmızı" in r["missing_terms"]
+    assert "kirmizi" not in r["missing_terms"]
