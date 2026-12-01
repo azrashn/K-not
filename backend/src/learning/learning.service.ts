@@ -487,12 +487,14 @@ export class LearningService {
   async quizzes(u: AuthUser, c: string) {
     await this.access.requireMember(u, c);
     const rows = await this.prisma.learningQuiz.findMany({
-      where: { userId: u.id, courseId: c, redacted: false },
+      // Practice only: the questions of a generated exam are listed with that exam, not here.
+      where: { userId: u.id, courseId: c, redacted: false, purpose: "PRACTICE" },
       select: {
         id: true,
         kind: true,
         topic: true,
         createdAt: true,
+        data: true,
         attempts: {
           select: { outcome: true, score: true, createdAt: true },
           orderBy: { createdAt: "desc" },
@@ -504,5 +506,29 @@ export class LearningService {
       take: 100,
     });
     return rows.map((row) => quizHistoryItem(row));
+  }
+  /** Deletes one practice question of the student, with their answers to it (the learning analysis stops
+   *  counting them too). */
+  async removeQuiz(u: AuthUser, c: string, id: string) {
+    await this.access.requireMember(u, c);
+    const removed = await this.prisma.learningQuiz.deleteMany({
+      where: { id, userId: u.id, courseId: c, purpose: "PRACTICE" },
+    });
+    if (!removed.count) throw notFound("Quiz");
+    return { deleted: removed.count };
+  }
+  /** Clears the student's practice list: `answered` / `unanswered` / `all`. */
+  async removeQuizzes(u: AuthUser, c: string, status: "all" | "answered" | "unanswered") {
+    await this.access.requireMember(u, c);
+    const removed = await this.prisma.learningQuiz.deleteMany({
+      where: {
+        userId: u.id,
+        courseId: c,
+        purpose: "PRACTICE",
+        redacted: false,
+        ...(status === "answered" ? { attempts: { some: {} } } : status === "unanswered" ? { attempts: { none: {} } } : {}),
+      },
+    });
+    return { deleted: removed.count };
   }
 }

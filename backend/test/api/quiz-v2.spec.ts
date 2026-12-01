@@ -188,3 +188,36 @@ test("model timeout and an ai-service with v2 switched off are reported plainly"
   const d = await h.http().post(base()).set(await h.as("ayse")).send({ topic: "Evaporation", kind: "OPEN" }).expect(503);
   expect(d.body.error.message).toContain("QUIZ_ENGINE=legacy");
 });
+
+test("practice questions are deleted one by one or by status; only the student's own, with their answers", async () => {
+  h.ai.on("POST", "/api/v1/knowledge/quiz", (r) => ({
+    status: 200, body: { engine: "v2", questions: [v2Question(0, r.body.items[0].kind)], failures: [], timing: {} },
+  }));
+  const ayse = await h.as("ayse");
+  const make = async () => (await h.http().post(base()).set(ayse).send({ topic: "Evaporation", kind: "MULTIPLE_CHOICE" }).expect(201)).body.id as string;
+  const answered = await make();
+  const waiting = await make();
+  const third = await make();
+  await h.http().post(`${base()}/${answered}/answers`).set(ayse).send({ response: "1" }).expect(200);
+
+  const list = async () => (await h.http().get(base()).set(ayse).expect(200)).body as any[];
+  expect((await list()).map((x) => x.status).sort()).toEqual(["ANSWERED", "UNANSWERED", "UNANSWERED"]);
+  expect((await list())[0].preview).toEqual(expect.any(String)); // the question text is listed
+
+  // another student cannot delete it
+  await h.http().delete(`${base()}/${waiting}`).set(await h.as("mehmet")).expect((r) => expect([403, 404]).toContain(r.status));
+  expect(await list()).toHaveLength(3);
+
+  await h.http().delete(`${base()}/${third}`).set(ayse).expect(200).expect({ deleted: 1 });
+  await h.http().delete(`${base()}/${third}`).set(ayse).expect(404);
+
+  // by status: the unanswered one goes, the answered one (and its answer) stays
+  await h.http().delete(`${base()}?status=unanswered`).set(ayse).expect(200).expect({ deleted: 1 });
+  expect((await list()).map((x) => x.id)).toEqual([answered]);
+  expect(await h.prisma.learningQuizAttempt.count({ where: { quizId: answered } })).toBe(1);
+
+  await h.http().delete(`${base()}?status=nonsense`).set(ayse).expect(422);
+  await h.http().delete(base()).set(ayse).expect(200).expect({ deleted: 1 });
+  expect(await list()).toEqual([]);
+  expect(await h.prisma.learningQuizAttempt.count({ where: { quizId: answered } })).toBe(0); // answers go with it
+});

@@ -32,6 +32,23 @@ function matchingPicks(answer, n) {
   return Array.from({ length: n }, (_, i) => parts[i] ?? "");
 }
 
+/** What the student sees first after answering: only what the answer key (or the matching) really says. */
+function verdictOf(result, quiz) {
+  if (result.matching) {
+    const pairs = result.matching.correct_pairs || [];
+    const right = pairs.filter(Boolean).length;
+    if (result.score === 1 || (pairs.length && right === pairs.length)) return { tone: "ok", mark: "✓", text: "DOĞRU" };
+    if (right > 0) return { tone: "part", mark: "◐", text: `${right} / ${pairs.length} DOĞRU` };
+    return { tone: "no", mark: "✗", text: "YANLIŞ" };
+  }
+  if (result.score === 1) return { tone: "ok", mark: "✓", text: "DOĞRU" };
+  // A typed answer is compared word by word: "not matched" is said plainly, "wrong" only for a chosen option.
+  if (result.score === 0) return quiz?.options?.length ? { tone: "no", mark: "✗", text: "YANLIŞ" } : { tone: "no", mark: "✗", text: "EŞLEŞMEDİ" };
+  return null;
+}
+const sameText = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+const statusTone = (item) => (item.status !== "ANSWERED" ? "wait" : item.latest_outcome === "CORRECT" ? "ok" : item.latest_outcome === "REVIEW_SOURCE" ? "no" : "part");
+
 /** The form also offers "Karışık": the kinds in turn (one question is a multiple-choice one). */
 const kindChoices = { ...labels, MIXED: "Karışık (türler sırayla)" };
 /** 1 question comes back at once; 2-15 are a set written in the background (GET /quiz-sets/:id). */
@@ -65,6 +82,8 @@ export default function CourseQuiz({ courseId }) {
     [scopeNote, setScopeNote] = useState(""),
     [elapsed, setElapsed] = useState(0);
   const abortRef = useRef(null);
+  // Which list entry (or bulk clearing) is waiting for "Evet, sil".
+  const [confirming, setConfirming] = useState(null);
   const summary = summarizeHistory(history);
   const visibleHistory = filterHistory(history, historyFilter);
   const consumed = useRef(false), requestEpoch = useRef(0);
@@ -179,6 +198,26 @@ export default function CourseQuiz({ courseId }) {
       .catch(() => {});
     return () => abort.abort();
   }, [course]);
+  async function removeFromHistory(request) {
+    setError("");
+    try {
+      await request();
+      const next = await api.quizzes(course);
+      setHistory(next);
+      // The question on screen may be one of the deleted ones.
+      if (quiz && !next.some((h) => h.id === quiz.id)) {
+        requestEpoch.current += 1;
+        setQuiz(null);
+        setQuizSet(null);
+        setResult(null);
+        setAnswer("");
+      }
+    } catch (err) {
+      setError(videoErrorText(err));
+    } finally {
+      setConfirming(null);
+    }
+  }
   async function start(e) {
     e?.preventDefault?.();
     const epoch = ++requestEpoch.current;
@@ -482,30 +521,89 @@ export default function CourseQuiz({ courseId }) {
           {history.length > 0 && visibleHistory.length === 0 && (
             <p className="product-note">Bu filtrede alıştırma yok.</p>
           )}
+          {history.length > 0 && (
+            <div className="quiz-clear">
+              {confirming?.type === "bulk" ? (
+                <div role="alertdialog" aria-label="Alıştırmaları silmeyi onayla" className="quiz-confirm">
+                  <p>
+                    {confirming.count} alıştırma silinecek. Bu alıştırmalara verdiğin yanıtlar Öğrenme Analizi'nden de kalkar; geri alınamaz.
+                  </p>
+                  <button type="button" className="quiz-danger" disabled={busy} onClick={() => removeFromHistory(() => api.deleteQuizzes(course, confirming.status))}>
+                    Evet, sil
+                  </button>
+                  <button type="button" className="product-link" onClick={() => setConfirming(null)}>Vazgeç</button>
+                </div>
+              ) : (
+                <details>
+                  <summary>Listeyi temizle</summary>
+                  <div className="quiz-clear-actions">
+                    {summary.answered > 0 && (
+                      <button type="button" className="product-link" disabled={busy} onClick={() => setConfirming({ type: "bulk", status: "answered", count: summary.answered })}>
+                        Yanıtlananları sil ({summary.answered})
+                      </button>
+                    )}
+                    {summary.unanswered > 0 && (
+                      <button type="button" className="product-link" disabled={busy} onClick={() => setConfirming({ type: "bulk", status: "unanswered", count: summary.unanswered })}>
+                        Yanıt bekleyenleri sil ({summary.unanswered})
+                      </button>
+                    )}
+                    <button type="button" className="product-link" disabled={busy} onClick={() => setConfirming({ type: "bulk", status: "all", count: summary.total })}>
+                      Hepsini sil ({summary.total})
+                    </button>
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
           {visibleHistory.map((q) => (
-            <button
-              key={q.id}
-              className="resume-row"
-              disabled={busy}
-              onClick={async () => {
-                const epoch = ++requestEpoch.current;
-                try {
-                  const saved = await api.quiz(course, q.id);
-                  if (epoch !== requestEpoch.current) return;
-                  setQuizSet(null);
-                  setQuiz(saved);
-                  setResult(null);
-                  setAnswer("");
-                } catch (e) {
-                  if (epoch === requestEpoch.current) setError(videoErrorText(e));
-                }
-              }}
-            >
-              <strong>{q.topic}</strong>
-              <small>
-                {labels[q.kind]} · {historyLabel(q)}
-              </small>
-            </button>
+            <div key={q.id} className="resume-item" data-tone={statusTone(q)}>
+              <button
+                className="resume-row"
+                disabled={busy}
+                onClick={async () => {
+                  const epoch = ++requestEpoch.current;
+                  try {
+                    const saved = await api.quiz(course, q.id);
+                    if (epoch !== requestEpoch.current) return;
+                    setQuizSet(null);
+                    setQuiz(saved);
+                    setResult(null);
+                    setAnswer("");
+                  } catch (e) {
+                    if (epoch === requestEpoch.current) setError(videoErrorText(e));
+                  }
+                }}
+              >
+                <strong>{q.preview || q.topic}</strong>
+                <small>
+                  {q.topic} · {labels[q.kind]}
+                </small>
+              </button>
+              <div className="resume-item-side">
+                <span className="quiz-status" data-tone={statusTone(q)}>{historyLabel(q)}</span>
+                {confirming?.type === "one" && confirming.id === q.id ? (
+                  <span role="alertdialog" aria-label="Silmeyi onayla" className="quiz-confirm">
+                    <button type="button" className="quiz-danger" disabled={busy} onClick={() => removeFromHistory(() => api.deleteQuiz(course, q.id))}>
+                      Evet, sil
+                    </button>
+                    <button type="button" className="product-link" onClick={() => setConfirming(null)}>Vazgeç</button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="product-link quiz-delete"
+                    disabled={busy}
+                    aria-label={`${q.preview || q.topic} alıştırmasını sil`}
+                    onClick={() => setConfirming({ type: "one", id: q.id })}
+                  >
+                    Sil
+                  </button>
+                )}
+              </div>
+              {confirming?.type === "one" && confirming.id === q.id && (
+                <p className="product-note">Bu alıştırmaya verdiğin yanıtlar Öğrenme Analizi'nden de kalkar.</p>
+              )}
+            </div>
           ))}
         </aside>
         <section>
@@ -577,7 +675,7 @@ export default function CourseQuiz({ courseId }) {
                   try {
                     const result = await api.answerQuiz(course, quiz.id, answer);
                     if (epoch !== requestEpoch.current) return;
-                    setResult(result);
+                    setResult({ ...result, picked: answer });
                     const history = await api.quizzes(course);
                     if (epoch === requestEpoch.current) setHistory(history);
                   } catch (err) {
@@ -616,10 +714,16 @@ export default function CourseQuiz({ courseId }) {
                 ) : quiz.options?.length ? (
                   <fieldset>
                     <legend className="sr-only">Yanıt seçenekleri</legend>
-                    {quiz.options.map((option, i) => (
+                    {quiz.options.map((option, i) => {
+                      // After grading: the chosen option turns green or red; when it was wrong the answer key's
+                      // option is outlined green (only when its text is exactly the key).
+                      const graded = result && result.picked !== undefined && !result.matching && (result.score === 1 || result.score === 0);
+                      const chosen = graded && result.picked === String(i);
+                      const mark = chosen ? (result.score === 1 ? "correct" : "wrong") : graded && result.score === 0 && sameText(option, result.expected) ? "key" : "";
+                      return (
                       <label
                         key={i}
-                        className={`quiz-option ${answer === String(i) ? "selected" : ""}`}
+                        className={`quiz-option ${answer === String(i) && !mark ? "selected" : ""} ${mark}`}
                       >
                         <input
                           type="radio"
@@ -629,8 +733,14 @@ export default function CourseQuiz({ courseId }) {
                           onChange={() => setAnswer(String(i))}
                         />
                         <span><RichInline text={option} /></span>
+                        {mark && (
+                          <strong className="quiz-option-mark">
+                            {mark === "correct" ? "✓ Doğru" : mark === "wrong" ? "✗ Yanlış" : "✓ Doğru cevap"}
+                          </strong>
+                        )}
                       </label>
-                    ))}
+                      );
+                    })}
                   </fieldset>
                 ) : (
                   <label>
@@ -652,6 +762,14 @@ export default function CourseQuiz({ courseId }) {
                   className="quiz-feedback"
                   aria-label="Alıştırma geri bildirimi"
                 >
+                  {(() => {
+                    const verdict = verdictOf(result, quiz);
+                    return verdict ? (
+                      <p className="quiz-verdict" data-tone={verdict.tone} role="status">
+                        <span aria-hidden="true">{verdict.mark}</span> {verdict.text}
+                      </p>
+                    ) : null;
+                  })()}
                   <span className="source-badge">
                     {result.score === 1
                       ? "Cevap anahtarıyla eşleşti"

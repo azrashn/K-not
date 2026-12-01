@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Res } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import {
   IsIn,
@@ -67,6 +67,22 @@ export class LearningController {
     @Param("courseId") c: string,
   ) {
     return this.learning.quizzes(u, c);
+  }
+  @Delete("courses/:courseId/quizzes") @HttpCode(200) removeQuizzes(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+    @Query("status") status = "all",
+  ) {
+    if (!["all", "answered", "unanswered"].includes(status))
+      throw new BadRequestException("status: all, answered veya unanswered olmalı.");
+    return this.learning.removeQuizzes(u, c, status as "all" | "answered" | "unanswered");
+  }
+  @Delete("courses/:courseId/quizzes/:id") @HttpCode(200) removeQuiz(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+    @Param("id") id: string,
+  ) {
+    return this.learning.removeQuiz(u, c, id);
   }
   @Post("courses/:courseId/quizzes") async start(
     @CurrentUser() u: AuthUser,
