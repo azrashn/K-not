@@ -40,58 +40,14 @@ function conflictNote(c) {
     : "Senin cümlen olumlu, kaynaktaki cümle olumsuz.";
 }
 
-// Web'de ara: yalnızca öğrenci isterse, tek iddia için. Ders kaynağından ayrı gösterilir ve özete karışmaz.
-function WebCheck({ courseId, claim }) {
-  const [state, setState] = useState({ status: "idle" });
-  const abort = useRef(null);
-  useEffect(() => () => abort.current?.abort(), []);
-  async function run() {
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
-    setState({ status: "loading" });
-    try {
-      const r = await api.selfCheckWeb(courseId, claim, controller.signal);
-      if (!controller.signal.aborted) setState({ status: "ready", result: r });
-    } catch (e) {
-      if (e?.name !== "AbortError" && !controller.signal.aborted) setState({ status: "error", message: videoErrorText(e) });
-    }
-  }
-  const r = state.status === "ready" ? state.result : null;
-  return (
-    <div className="self-check-web">
-      {(state.status === "idle" || state.status === "error") && (
-        <button type="button" className="board-control" onClick={run}>
-          Web'de ara
-        </button>
-      )}
-      {state.status === "idle" && <small>Yalnızca bu cümle Vikipedi'ye gönderilir.</small>}
-      {state.status === "loading" && <span role="status">Vikipedi'de aranıyor…</span>}
-      {state.status === "error" && <span role="alert" className="product-error">{state.message}</span>}
-      {r?.status === "UNAVAILABLE" && <span role="status">Web araması şu anda yapılamadı.</span>}
-      {r?.status === "NOT_FOUND" && <span role="status">Web'de de bulunamadı. Yanlış demek değil.</span>}
-      {r?.status === "FOUND" && (
-        <div role="status">
-          <span className="board-badge" data-source="web">Web'de bulundu</span>{" "}
-          <small>Ders kaynağın değil; doğru olduğunu kanıtlamaz.</small>
-          {r.sources.map((s) => (
-            <blockquote key={s.url}>
-              “{s.quote}”{" "}
-              <a href={s.url} target="_blank" rel="noopener noreferrer" className="product-link">
-                {s.title} · {s.site}
-              </a>
-            </blockquote>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // "Beni kontrol et": öğrencinin kendi cümleleri iddialara bölünür ve her biri ders materyalleriyle
 // karşılaştırılır. Sonuç bir not değil, kayıtlı kaynakla sözcük/sayı karşılaştırmasıdır; doğruluk kanıtı sayılmaz.
-export default function SelfCheck({ courseId, onOpenSource }) {
+export default function SelfCheck({ courseId, onOpenSource, openSource = null }) {
   const [text, setText] = useState("");
+  // Varsayılan kapsam: ekranda açık olan kaynak ("o kaynaktan aklımda kalanlar"). Kaynak yoksa tüm ders.
+  const [scope, setScope] = useState("open");
+  const scopeId = useId();
+  const useOpen = Boolean(openSource) && scope === "open";
   const [state, setState] = useState({ status: "idle" });
   const area = useRef(null);
   const abort = useRef(null);
@@ -138,10 +94,15 @@ export default function SelfCheck({ courseId, onOpenSource }) {
     const controller = new AbortController();
     abort.current = controller;
     const sent = text;
+    const scoped = useOpen ? { id: openSource.id, title: openSource.title } : null;
     setState({ status: "loading" });
     try {
-      const result = await api.selfCheck(courseId, { text: sent }, controller.signal);
-      if (!controller.signal.aborted) setState({ status: "ready", result, sent });
+      const result = await api.selfCheck(
+        courseId,
+        { text: sent, ...(scoped ? { material_ids: [scoped.id] } : {}) },
+        controller.signal,
+      );
+      if (!controller.signal.aborted) setState({ status: "ready", result, sent, scoped });
     } catch (e) {
       if (e?.name !== "AbortError" && !controller.signal.aborted) {
         setState({ status: "error", message: videoErrorText(e) });
@@ -156,17 +117,21 @@ export default function SelfCheck({ courseId, onOpenSource }) {
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
-    const { result: prev, sent } = state;
-    setState({ status: "loading", keep: { result: prev, sent } });
+    const { result: prev, sent, scoped } = state;
+    setState({ status: "loading", keep: { result: prev, sent, scoped } });
     try {
-      const next = await api.selfCheck(courseId, { text: sent, offset: prev.next_offset }, controller.signal);
+      const next = await api.selfCheck(
+        courseId,
+        { text: sent, offset: prev.next_offset, ...(scoped ? { material_ids: [scoped.id] } : {}) },
+        controller.signal,
+      );
       if (controller.signal.aborted) return;
       const sum = { ...prev.summary };
       for (const k of Object.keys(next.summary)) sum[k] = (sum[k] || 0) + next.summary[k];
-      setState({ status: "ready", sent, result: { ...next, claims: [...prev.claims, ...next.claims], skipped: prev.skipped, summary: sum } });
+      setState({ status: "ready", sent, scoped, result: { ...next, claims: [...prev.claims, ...next.claims], skipped: prev.skipped, summary: sum } });
     } catch (e) {
       if (e?.name !== "AbortError" && !controller.signal.aborted) {
-        setState({ status: "ready", sent, result: prev, moreError: videoErrorText(e) });
+        setState({ status: "ready", sent, scoped, result: prev, moreError: videoErrorText(e) });
       }
     }
   }
@@ -177,6 +142,19 @@ export default function SelfCheck({ courseId, onOpenSource }) {
   const parts = summary ? ORDER.filter((k) => summary[k] > 0) : [];
   return (
     <div className="self-check">
+      {openSource && (
+        <fieldset className="self-check-scope">
+          <legend>Neye göre kontrol edilsin?</legend>
+          <label>
+            <input type="radio" name={scopeId} checked={scope === "open"} onChange={() => setScope("open")} />
+            Açık kaynaktan aklımda kalanlar: <b title={openSource.title}>{openSource.title}</b>
+          </label>
+          <label>
+            <input type="radio" name={scopeId} checked={scope === "course"} onChange={() => setScope("course")} />
+            Tüm ders kaynakları
+          </label>
+        </fieldset>
+      )}
       <label htmlFor={areaId} className="self-check-label">
         Konuyu kendi cümlelerinle yaz
       </label>
@@ -235,6 +213,9 @@ export default function SelfCheck({ courseId, onOpenSource }) {
               ))}
             </p>
           )}
+          <p className="product-note self-check-scope-note">
+            Kapsam: {shown.scoped ? <b>{shown.scoped.title}</b> : "tüm ders kaynakları"}
+          </p>
           {shown.sent !== text && (
             <p className="product-note">Metni değiştirdin; bu sonuç önceki metne aittir. Yeniden kontrol et.</p>
           )}
@@ -278,10 +259,11 @@ export default function SelfCheck({ courseId, onOpenSource }) {
                       </p>
                     )}
                     {c.label === "NOT_IN_SOURCE" && (
-                      <>
-                        <p className="self-check-note">Bu iddia için materyallerinde kanıt bulunamadı. Yanlış demek değil.</p>
-                        <WebCheck courseId={courseId} claim={c.text} />
-                      </>
+                      <p className="self-check-note">
+                        {c.related_only
+                          ? "Bu iddia kaynakta aynen yok. Kaynağın aynı konuya en yakın cümlesi aşağıda; seninkiyle aynı şeyi söylemeyebilir, karşılaştır. Yanlış demek değil."
+                          : "Bu iddia için materyallerinde kanıt bulunamadı. Yanlış demek değil."}
+                      </p>
                     )}
                     {c.label === "CONFLICTS" && <p className="self-check-note">{conflictNote(c.conflict)}</p>}
                     {c.label === "PARTIAL" && (c.missing_terms.length > 0 || c.unmatched_numbers.length > 0) && (
@@ -293,7 +275,6 @@ export default function SelfCheck({ courseId, onOpenSource }) {
                     {c.label === "UNCHECKED" && (
                       <>
                         <p className="self-check-note">Bu cümle materyallerinle karşılaştırılamadı (kaynak başka dilde ya da çeviri yapılamadı). Yanlış demek değil.</p>
-                        <WebCheck courseId={courseId} claim={c.text} />
                       </>
                     )}
                     {c.note === "DIRECTION_UNCONFIRMED" && (

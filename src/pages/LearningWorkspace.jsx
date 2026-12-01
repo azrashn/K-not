@@ -936,6 +936,7 @@ export default function LearningWorkspace({ courseId }) {
         </p>
         <SelfCheck
           courseId={courseId}
+          openSource={selected?.status === "READY" ? { id: selected.id, title: selected.title } : null}
           onOpenSource={(e) => {
             // Metin ve sonuç korunur; panel kapanır ki açılan kaynak görünsün.
             setSelfCheckOpen(false);

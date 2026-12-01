@@ -48,7 +48,6 @@ export const api = {
   selfCheck: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check`, { body, signal }),
   selfCheckReadiness: (courseId, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/self-check/readiness`, { signal }),
   selfCheckPrepare: (courseId) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check/prepare`, { body: {} }),
-  selfCheckWeb: (courseId, claim, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check/web`, { body: { claim }, signal }),
   knowledgeGrade: (courseId, id, answer) => request('POST', `/courses/${enc(courseId)}/knowledge/practice/${enc(id)}/answers`, { body: { answer } }),
   knowledgeRemove: (courseId, id) => request('DELETE', `/courses/${enc(courseId)}/knowledge/materials/${enc(id)}`),
   knowledgeRename: (course,id,title) => request('PATCH',`/courses/${enc(course)}/knowledge/materials/${enc(id)}`,{body:{title}}),
