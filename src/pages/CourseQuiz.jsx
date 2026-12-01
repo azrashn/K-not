@@ -315,16 +315,23 @@ export default function CourseQuiz({ courseId }) {
               </select>
             </label>
             <label>
-              Konu
+              Konu <small>(isteğe bağlı)</small>
               <input
                 aria-label="Konu"
                 disabled={busy}
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 maxLength={200}
-                placeholder="Kaynaklarında geçen bir konu yaz"
+                placeholder="Boş bırakırsan karışık sorulur"
               />
             </label>
+            {!topic.trim() && (
+              <p className="product-note">
+                {watchedOnly
+                  ? "İzlenen bölümlerden soru için bir konu yaz."
+                  : `Konu boşsa sorular ${scopeMode === "course" ? "tüm ders kaynaklarından" : scopeMode === "active" ? "seçili materyalden" : "seçtiğin materyallerden"} karışık hazırlanır.`}
+              </p>
+            )}
             {suggestions.length > 0 && (
               <div className="topic-suggestions" role="group" aria-label="Konu önerileri">
                 {suggestions.map((t) => (
@@ -377,7 +384,7 @@ export default function CourseQuiz({ courseId }) {
                   busy ||
                   setRunning ||
                   !course ||
-                  !topic.trim() ||
+                  (watchedOnly && !topic.trim()) ||
                   (scopeMode === "active" && !material) ||
                   (scopeMode === "selected" && !selectedMaterials.length)
                 }
@@ -610,7 +617,7 @@ export default function CourseQuiz({ courseId }) {
           {error && (
             <p role="alert" className="product-error">
               {error}{" "}
-              {!busy && course && topic.trim() && (
+              {!busy && course && !(watchedOnly && !topic.trim()) && (
                 <button type="button" className="product-link" onClick={() => start()}>
                   Yeniden dene
                 </button>

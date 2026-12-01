@@ -221,3 +221,26 @@ test("practice questions are deleted one by one or by status; only the student's
   expect(await list()).toEqual([]);
   expect(await h.prisma.learningQuizAttempt.count({ where: { quizId: answered } })).toBe(0); // answers go with it
 });
+
+test("a question without a topic is written from the chosen sources; a set is named after that; watched-only needs a topic", async () => {
+  h.ai.on("POST", "/api/v1/knowledge/quiz", (r) => ({
+    status: 200, body: { engine: "v2", questions: [v2Question(0, r.body.items[0].kind)], failures: [], timing: {} },
+  }));
+  const ayse = await h.as("ayse");
+  for (const topic of [undefined, "", "   "]) {
+    const q = await h.http().post(base()).set(ayse).send({ ...(topic === undefined ? {} : { topic }), kind: "MULTIPLE_CHOICE" }).expect(201);
+    expect(q.body.kind).toBe("MULTIPLE_CHOICE");
+  }
+  const sent = h.ai.calls("POST", "/api/v1/knowledge/quiz")[0].body;
+  expect(sent.topic).toEqual(expect.any(String)); // the part's own label, never empty
+  expect(sent.topic.length).toBeGreaterThan(0);
+  expect(h.ai.calls("POST", "/api/v1/knowledge/search")).toHaveLength(0); // nothing is searched for
+
+  const set = await h.http().post(base()).set(ayse).send({ kind: "MULTIPLE_CHOICE", count: 2 }).expect(202);
+  expect(set.body.topic).toBe("Seçili kaynaktan karışık");
+
+  await h.http().post(base()).set(ayse).send({ kind: "MULTIPLE_CHOICE", watched_only: true }).expect(422);
+  // a topic written is still searched for, as before
+  await h.http().post(base()).set(ayse).send({ topic: "Evaporation", kind: "MULTIPLE_CHOICE" }).expect(201);
+  expect(h.ai.calls("POST", "/api/v1/knowledge/search").length).toBeGreaterThan(0);
+});

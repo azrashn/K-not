@@ -1,6 +1,6 @@
 import { buildPool } from '../../../src/learning/generation/source-pool';
 import {
-  examTopics, heading, partLabel, quizTopic, rankParts, TOPIC_NOT_IN_DOCUMENTS, TOPIC_NOT_IN_SOURCES,
+  examTopics, heading, mixedTopics, partLabel, quizTopic, rankParts, spreadOrder, TOPIC_NOT_IN_DOCUMENTS, TOPIC_NOT_IN_SOURCES,
 } from '../../../src/learning/generation/topic-planner';
 import { capacityNote, examItems, MIXED_ORDER, planQuestions, quizItems } from '../../../src/learning/generation/question-plan';
 import { isDuplicateStem, quoteKey, RepeatGuard } from '../../../src/learning/generation/repeat-guard';
@@ -33,6 +33,31 @@ describe('quiz topic: the parts that are about it', () => {
 
   test('the label is the topic as written', () => {
     expect(quizTopic('  final anahtar sözcüğü ', pool)).toMatchObject({ label: 'final anahtar sözcüğü' });
+  });
+});
+
+describe('quiz without a topic: questions spread over the chosen sources', () => {
+  test('every part is used once, whatever the starting point', () => {
+    for (const n of [3, 5, 8, 12, 40, 154]) for (const start of [0, 1, n - 1])
+      expect([...spreadOrder(n, start)].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i));
+  });
+
+  test('the first questions come from far apart, not from the first pages', () => {
+    const order = spreadOrder(100, 0).slice(0, 5);
+    const gaps = order.slice(1).map((v, i) => Math.abs(v - order[i]));
+    expect(Math.min(...gaps)).toBeGreaterThan(10);
+  });
+
+  test('a topic list holds every part of the pool; the starting point is the random one', () => {
+    const all = examTopics([], pool).map((t) => t.label).sort();
+    expect(mixedTopics(pool, () => 0).map((t) => t.label).sort()).toEqual(all);
+    const a = mixedTopics(pool, () => 0).map((t) => t.label);
+    const b = mixedTopics(pool, () => 0.99).map((t) => t.label);
+    expect(a).not.toEqual(b);
+  });
+
+  test('a pool of two parts is returned as it is', () => {
+    expect(mixedTopics({ ...pool, parts: pool.parts.slice(0, 2) }).length).toBeLessThanOrEqual(2);
   });
 });
 

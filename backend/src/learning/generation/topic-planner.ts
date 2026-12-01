@@ -111,6 +111,31 @@ export function quizTopic(topic: string, pool: SourcePool, retrieved: string[] =
   return { label, parts };
 }
 
+/** A pair of numbers with no common factor: stepping through n positions by `stride` visits each exactly once. */
+function coprimeStride(n: number): number {
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  for (let s = Math.max(1, Math.round(n * 0.618)); s < n * 2; s++) if (gcd(s, n) === 1) return s;
+  return 1;
+}
+
+/**
+ * Topics for a quiz whose topic was left empty: every part of the pool (headings first, as for an exam), in an
+ * order that spreads the first questions over the whole material instead of taking them from its first pages.
+ * The starting point is random, so asking twice does not give the same questions.
+ */
+export function mixedTopics(pool: SourcePool, random: () => number = Math.random): PlannedTopic[] {
+  const topics = examTopics([], pool);
+  const n = topics.length;
+  if (n < 3) return topics;
+  return spreadOrder(n, Math.floor(random() * n)).map((i) => topics[i]);
+}
+
+/** Every index 0..n-1 once, starting at `start`, in steps that spread the first few over the whole range. */
+export function spreadOrder(n: number, start = 0): number[] {
+  const stride = coprimeStride(n);
+  return Array.from({ length: n }, (_, i) => (start + i * stride) % n);
+}
+
 /** Round-robin over materials, so one long document does not provide every topic first. */
 function byMaterial(parts: SourcePart[]): SourcePart[] {
   const lists = new Map<string, SourcePart[]>();

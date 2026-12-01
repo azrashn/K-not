@@ -173,7 +173,8 @@ export class LearningService {
    * written in the background, returned as `{ set }` (the controller answers 202). Legacy: one question of one
    * kind, as before.
    */
-  async start(u: AuthUser, c: string, b: any): Promise<any> {
+  async start(u: AuthUser, c: string, body: any): Promise<any> {
+    const b = { ...body, topic: String(body.topic ?? "").trim() };
     const count = b.count ?? 1;
     if (this.quizEngine === "v2") {
       const styleHint = await this.styleHintFor(u, c, b.exam_style_id);
@@ -186,6 +187,7 @@ export class LearningService {
     }
     if (count > 1 || b.kind === "MIXED")
       throw new ApiError("VALIDATION_ERROR", "Birden fazla soru ve “Karışık” tür yalnız yeni soru motoruyla kullanılabilir.");
+    if (!b.topic) throw new ApiError("VALIDATION_ERROR", "Konu yazmadan soru hazırlamak yalnız yeni soru motoruyla kullanılabilir.");
     return this.startLegacy(u, c, b);
   }
 
