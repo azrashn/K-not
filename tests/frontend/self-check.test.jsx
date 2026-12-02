@@ -303,9 +303,11 @@ test("with a source open, the check is limited to it by default; the student can
     "course", { text: "TCP üç yollu el sıkışma kullanır." }, expect.any(AbortSignal));
 });
 
-test("without an open source there is no scope choice and the whole course is checked", async () => {
+test("without an open source the open-source choice is disabled and the whole course is checked", async () => {
   render(<SelfCheck courseId="course" onOpenSource={vi.fn()} />);
-  expect(screen.queryByRole("radio")).toBeNull();
+  const [open, course] = screen.getAllByRole("radio");
+  expect(open).toBeDisabled();
+  expect(course).toBeChecked();
 });
 
 test("a claim not found shows the closest source sentence as something to compare with, not as support, and offers no web search", async () => {

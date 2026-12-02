@@ -142,19 +142,21 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
   const parts = summary ? ORDER.filter((k) => summary[k] > 0) : [];
   return (
     <div className="self-check">
-      {openSource && (
-        <fieldset className="self-check-scope">
-          <legend>Neye göre kontrol edilsin?</legend>
-          <label>
-            <input type="radio" name={scopeId} checked={scope === "open"} onChange={() => setScope("open")} />
-            Açık kaynaktan aklımda kalanlar: <b title={openSource.title}>{openSource.title}</b>
-          </label>
-          <label>
-            <input type="radio" name={scopeId} checked={scope === "course"} onChange={() => setScope("course")} />
-            Tüm ders kaynakları
-          </label>
-        </fieldset>
-      )}
+      <fieldset className="self-check-scope">
+        <legend>Neye göre kontrol edilsin?</legend>
+        <label>
+          <input type="radio" name={scopeId} checked={useOpen} disabled={!openSource} onChange={() => setScope("open")} />
+          {openSource ? (
+            <>Açık kaynaktan aklımda kalanlar: <b title={openSource.title}>{openSource.title}</b></>
+          ) : (
+            "Açık kaynaktan aklımda kalanlar (önce soldan hazır bir kaynak aç)"
+          )}
+        </label>
+        <label>
+          <input type="radio" name={scopeId} checked={!useOpen} onChange={() => setScope("course")} />
+          Tüm ders kaynakları
+        </label>
+      </fieldset>
       <label htmlFor={areaId} className="self-check-label">
         Konuyu kendi cümlelerinle yaz
       </label>
