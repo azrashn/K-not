@@ -16,6 +16,7 @@ export type ExamProfile = {
 
 const QUESTION_START = /^\s*(\d{1,2})[.)]\s+(.+)$/;
 const OPTION_LINE = /^\s*[A-Ea-e][.)]\s+\S/;
+const INLINE_OPTION = /(?:^|\s)[A-E]\)\s+\S/g;
 /** Words of the question and of the exam paper, never a subject. Includes the list from
  *  origin/feature/quiz-quality-overhaul (Fatih): header and scoring words. */
 export const TOPIC_STOP = new Set([
@@ -123,7 +124,10 @@ function parseQuestions(text: string): { stem: string; options: number; body: st
       continue;
     }
     if (!current) continue;
-    if (OPTION_LINE.test(raw)) current.options += 1;
+    // PDF text often keeps the choices on one line: "A) Hub    B) Router    C) Repeater    D) Switch".
+    const inline = raw.match(INLINE_OPTION)?.length ?? 0;
+    if (inline >= 2) current.options += inline;
+    else if (OPTION_LINE.test(raw)) current.options += 1;
     else if (raw.trim()) current.body += " " + raw.trim();
   }
   return questions.slice(0, EXAM_QUESTIONS_MAX);

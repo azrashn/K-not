@@ -19,6 +19,17 @@ test('profile counts formats from numbering, options, true/false and calculation
   expect(p.topic_terms).toEqual(expect.arrayContaining(['grafta']));
 });
 
+test('choices written on one line (as PDF text keeps them) still make a multiple-choice question', () => {
+  const p = buildExamProfile([
+    '1. Which transport-layer protocol provides a connectionless service?',
+    'A) TCP    B) UDP    C) HTTP    D) FTP',
+    '2. Which port number is commonly used by DNS?',
+    ' A) 25    B) 53    C) 80    D) 443',
+    '3. Explain why a handshake is needed.',
+  ].join('\n'));
+  expect(p.formats).toEqual({ MULTIPLE_CHOICE: 2, TRUE_FALSE: 0, CALCULATION: 0, OPEN: 1 });
+});
+
 test('an unnumbered text is refused instead of guessed', () => {
   expect(() => buildExamProfile('Bu bir sınav değil. Sadece düz bir paragraf.')).toThrow('NO_NUMBERED_QUESTIONS');
 });

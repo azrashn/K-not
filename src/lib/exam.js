@@ -66,3 +66,27 @@ export function fileProblem(file) {
 }
 
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E']
+
+// The paper groups its questions by kind, as a teacher's exam does: one section per kind, each with
+// its own instruction. Points are left blank for the teacher to fill in; nothing is scored here.
+export const SECTION_ORDER = ['MULTIPLE_CHOICE', 'TRUE_FALSE', 'CLOZE', 'MATCHING', 'SHORT_ANSWER', 'OPEN']
+export const SECTION_RULES = {
+  MULTIPLE_CHOICE: ['Çoktan seçmeli', 'Her soruda yalnız bir doğru şık vardır; doğru şıkkı işaretleyin.'],
+  TRUE_FALSE: ['Doğru / yanlış', 'İfadenin doğru mu yanlış mı olduğunu işaretleyin.'],
+  CLOZE: ['Boşluk doldurma', 'Boşluğa gelmesi gereken kavramı yazın.'],
+  MATCHING: ['Eşleştirme', 'Her terimi doğru açıklamayla eşleştirin.'],
+  SHORT_ANSWER: ['Hesaplama / kısa yanıt', 'Sonucu işlem adımlarıyla birlikte yazın.'],
+  OPEN: ['Açık uçlu', 'Cevabınızı kendi cümlelerinizle, kısa ve açık yazın.'],
+}
+
+/** Questions as sections in paper order (kinds in SECTION_ORDER, each kept in its own order). Questions
+ *  whose source is gone have no kind: they close the paper in a section of their own. */
+export function examSections(questions) {
+  const list = questions || []
+  const sections = SECTION_ORDER.map((kind) => ({ kind, items: list.filter((q) => q.available !== false && q.kind === kind) }))
+    .filter((s) => s.items.length)
+  const known = new Set(SECTION_ORDER)
+  const other = list.filter((q) => q.available === false || !known.has(q.kind))
+  if (other.length) sections.push({ kind: 'OTHER', items: other })
+  return sections
+}

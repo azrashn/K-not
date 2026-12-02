@@ -368,6 +368,18 @@ def test_a_question_or_an_instruction_is_an_open_question(question):
     assert check_question("OPEN", {**OPEN_BASE, "question": question}, EVIDENCE)["question"] == question.strip()
 
 
+@pytest.mark.parametrize("kind,question", [
+    ("OPEN", "Aşağıdakilerden hangisi BFS'nin kuyruk kullanmasının nedenidir?"),
+    ("OPEN", "Which of the following explains why BFS uses a queue?"),
+    ("SHORT_ANSWER", "Şıklardan hangisi BFS'nin veri yapısıdır?"),
+])
+def test_a_question_without_options_does_not_ask_to_choose_among_options(kind, question):
+    draft = {**OPEN_BASE, "question": question, **({"answer": "kuyruk"} if kind == "SHORT_ANSWER" else {})}
+    with pytest.raises(QuizCheckError) as exc:
+        check_question(kind, draft, EVIDENCE)
+    assert exc.value.code == qc.BAD_FORMAT and "options" in exc.value.detail
+
+
 # ── stems understandable on their own ────────────────────────────────────────────────────────
 @pytest.mark.parametrize("kind,draft", [
     ("TRUE_FALSE", tf(statement="Bu yöntem bekleyen düğümleri tutmak için kuyruk kullanır.")),

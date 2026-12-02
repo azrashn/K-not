@@ -612,9 +612,24 @@ def check_matching(draft: dict, evidence: list[dict], language: str = "tr", seed
     }
 
 
+# A stem that points at answer choices it does not have ("Aşağıdakilerden hangisi …?" on an open question
+# leaves the student with nothing to choose from).
+_POINTS_AT_OPTIONS = re.compile(
+    r"aşağıdaki(?:ler)?(?:den)?\s+(?:hangisi|hangileri|hangi)(?!\w)|şıklardan|seçeneklerden|"
+    r"which\s+of\s+the\s+following|one\s+of\s+the\s+following|(?:choose|select)\s+(?:the\s+)?(?:correct|best)"
+)
+
+
+def check_no_option_reference(question: str) -> None:
+    """BAD_FORMAT when a question without options asks the student to pick among options."""
+    if _POINTS_AT_OPTIONS.search(_lower_tr(question)):
+        raise QuizCheckError(BAD_FORMAT, "the question asks to choose among options it does not have")
+
+
 def check_short_answer(draft: dict, evidence: list[dict]) -> dict:
     _no_options(draft)
     question = _text(draft, "question", 10, 600)
+    check_no_option_reference(question)
     answer = _text(draft, "answer", 1, 180)
     source_index, quote = _quote(draft, evidence)
     if canonical(answer) not in canonical(quote):
@@ -651,6 +666,7 @@ def check_open(draft: dict, evidence: list[dict]) -> dict:
     if isinstance(draft.get("answer"), str) and draft["answer"].strip():
         raise QuizCheckError(BAD_FORMAT, "open questions have no answer key")
     question = _text(draft, "question", 10, 600)
+    check_no_option_reference(question)
     if not is_question_or_instruction(question):
         raise QuizCheckError(BAD_FORMAT, "an open question must end with ? or give an instruction "
                                          "such as Açıklayınız; this is a plain statement")

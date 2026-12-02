@@ -222,3 +222,32 @@ export async function loadPool(
   }
   return buildPool(materials.slice(0, MATERIALS_MAX), segments, eligible, transcriptsLeftOut);
 }
+
+// Function words the ai-service uses to tell the language of a text (quiz_engine.source_language).
+const EN_WORDS = new Set("the of and to is are a an in for with by on that this from as be".split(" "));
+const TR_WORDS = new Set("ve bir bu için ile olarak da de olan ise gibi daha en çok her".split(" "));
+
+/** "en" or "tr" when the text is clearly in one of them, else null (same thresholds as the ai-service). */
+export function textLanguage(text: string): "en" | "tr" | null {
+  const words = text.toLocaleLowerCase("tr").match(/[\p{L}\p{N}_]+/gu) ?? [];
+  const en = words.filter((w) => EN_WORDS.has(w)).length;
+  const tr = words.filter((w) => TR_WORDS.has(w)).length;
+  if (en >= 4 && en > 3 * tr) return "en";
+  if (tr >= 4 && tr > 3 * en) return "tr";
+  return null;
+}
+
+/**
+ * One language per exam: a course with English slides and Turkish notes gave questions in both languages on
+ * one paper. The language with more usable capacity stays; parts clearly in the other one are left out.
+ * Parts whose language is unclear stay, and nothing is dropped when the pool is in one language.
+ */
+export function onePoolLanguage(pool: SourcePool): SourcePool {
+  const lang = pool.parts.map((p) => textLanguage(p.text));
+  const weight = { en: 0, tr: 0 };
+  pool.parts.forEach((p, i) => { if (lang[i]) weight[lang[i]!] += p.capacity; });
+  if (!weight.en || !weight.tr) return pool;
+  const keep = weight.en >= weight.tr ? "en" : "tr";
+  const parts = pool.parts.filter((_, i) => !lang[i] || lang[i] === keep).map((p, order) => ({ ...p, order }));
+  return { ...pool, parts, capacity: parts.reduce((sum, p) => sum + p.capacity, 0), transcript: parts.some((p) => p.transcript) };
+}
