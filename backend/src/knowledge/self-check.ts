@@ -39,6 +39,9 @@ function cleanOne(c: any, allowed: Allowed, withParts: boolean): any {
         };
       }),
     missing_terms: terms(c.missing_terms),
+    // A claim that was not found, shown with the closest sentence of the sources: it is no support, only
+    // something to compare with.
+    related_only: c.label === "NOT_IN_SOURCE" && c.related_only === true,
     // Why a partial result is partial, when it is not about words: "DIRECTION_UNCONFIRMED".
     note: c.note === "DIRECTION_UNCONFIRMED" ? "DIRECTION_UNCONFIRMED" : null,
     // Found, but a part of the claim could not be compared at all (shown as a note).
@@ -76,9 +79,11 @@ function cleanOne(c: any, allowed: Allowed, withParts: boolean): any {
       : [],
   };
   // A claim that ended up without a source cannot be "found" or "conflicting": say only what is known.
-  return !one.sources.length && ["IN_SOURCE", "CONFLICTS", "PARTIAL", "UNCHECKED"].includes(one.label)
+  const out = !one.sources.length && ["IN_SOURCE", "CONFLICTS", "PARTIAL", "UNCHECKED"].includes(one.label)
     ? { ...one, label: "NOT_IN_SOURCE", conflict: null, missing_terms: [], unmatched_numbers: [], translated: false, matched_terms: [], translation: null, meaning_warning: null, partly_unchecked: false, note: null, parts: one.parts.length > 1 ? one.parts : [] }
     : one;
+  // "The closest sentence is below" must not be said when no source is left to show.
+  return out.related_only && !out.sources.length ? { ...out, related_only: false } : out;
 }
 
 export function cleanSelfCheck(body: any, allowed: Allowed) {

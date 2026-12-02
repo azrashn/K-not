@@ -37,7 +37,7 @@ export type GenerateResult = {
   stems: string[];
 };
 
-const OPTION_COUNT: Record<string, number> = { MULTIPLE_CHOICE: 4, TRUE_FALSE: 2 };
+const OPTION_COUNT: Record<string, number> = { MULTIPLE_CHOICE: 4, TRUE_FALSE: 2, MATCHING: 4 };
 // The HTTP wait covers the ai-service budget plus retrieval/transport slack.
 const HTTP_SLACK_MS = 20_000;
 
@@ -58,6 +58,7 @@ export function validV2Question(q: any, item: QuizItemRequest, sources: any[]): 
   if (n) {
     if (q.options.length !== n) return false;
     if (new Set(q.options.map((o: string) => o.trim().toLocaleLowerCase("tr"))).size !== n) return false;
+    if (q.kind === "MATCHING") return validMatching(q, sources[q.source_index - 1]);
     if (!/^\d$/.test(q.expected) || Number(q.expected) >= n) return false;
   } else {
     if (q.options.length) return false;
@@ -65,6 +66,23 @@ export function validV2Question(q: any, item: QuizItemRequest, sources: any[]): 
   }
   if (q.kind === "CLOZE" && q.question.split("_____").length !== 2) return false;
   return true;
+}
+
+/** A matching question: four blanked source sentences, four terms, the key a permutation ("2,0,3,1"). */
+export function validMatching(q: any, source: any): boolean {
+  const n = 4;
+  if (!Array.isArray(q.prompts) || q.prompts.length !== n || !Array.isArray(q.quotes) || q.quotes.length !== n) return false;
+  if (q.prompts.some((p: any) => typeof p !== "string" || p.split("_____").length !== 2 || p.length > 700)) return false;
+  const text = String(source?.text ?? "");
+  if (q.quotes.some((s: any) => typeof s !== "string" || !s.trim() || !text.includes(s))) return false;
+  if (q.options.length !== n || new Set(q.options.map((o: string) => o.trim().toLocaleLowerCase("tr"))).size !== n) return false;
+  const key = String(q.expected).split(",");
+  return key.length === n && key.every((k) => /^[0-3]$/.test(k)) && new Set(key).size === n;
+}
+
+/** The text a repeat is judged by: a matching stem is the same instruction every time. */
+export function stemOf(q: any): string {
+  return q.kind === "MATCHING" && Array.isArray(q.prompts) ? q.prompts.join(" ") : q.question;
 }
 
 /** Quiz engine v2 on the backend side: sources → one ai-service request → checked, stored questions.
@@ -136,8 +154,9 @@ export class QuizGenerator {
       }
       // Checked before storing, so a repeated question never reaches the student's history.
       const repeat = b.guard
-        ? b.guard.isRepeat(q.question) ? "DUPLICATE_STEM" : b.guard.isUsedQuote(q.quote) ? "DUPLICATE_QUOTE" : null
-        : isDuplicateStem(q.question, [...(b.avoidStems ?? []), ...stems]) ? "DUPLICATE_STEM" : null;
+        ? b.guard.isRepeat(stemOf(q)) ? "DUPLICATE_STEM"
+          : (q.quotes ?? [q.quote]).some((s: string) => b.guard!.isUsedQuote(s)) ? "DUPLICATE_QUOTE" : null
+        : isDuplicateStem(stemOf(q), [...(b.avoidStems ?? []), ...stems]) ? "DUPLICATE_STEM" : null;
       if (repeat) {
         failures.push(failure(slot, item.kind, repeat, q?.quality?.attempts ?? 0, item.variant));
         continue;
@@ -165,8 +184,8 @@ export class QuizGenerator {
         },
       });
       quizzes.push({ ...publicQuiz(row), slot });
-      stems.push(q.question);
-      b.guard?.accept(q.question, q.quote);
+      stems.push(stemOf(q));
+      b.guard?.accept(stemOf(q), q.quotes ?? q.quote);
     }
     b.items.forEach((it, slot) => {
       if (!answered.has(slot)) failures.push(failure(slot, it.kind, "MISSING", 0, it.variant));

@@ -93,3 +93,27 @@ test('started from the study screen, the quiz stays on that material and says so
   await user.click(screen.getByRole('button', { name: 'Alıştırma hazırla' }))
   expect(api.createQuiz.mock.calls[0][1].scope).toEqual({ mode: 'selected', material_ids: ['file_a'] })
 })
+
+test('the topic is optional: without it the question is asked from the chosen sources, and the form says so', async () => {
+  const user = userEvent.setup()
+  api.createQuiz.mockResolvedValue({ id: 'q9', kind: 'MULTIPLE_CHOICE', topic: 'Graf', question: 'Soru?', options: ['a', 'b'] })
+  render(<CourseQuiz courseId="c" />)
+  await screen.findByLabelText('Konu')
+  expect(screen.getByText(/Konu boşsa sorular tüm ders kaynaklarından karışık hazırlanır/)).toBeInTheDocument()
+  const button = screen.getByRole('button', { name: 'Alıştırma hazırla' })
+  expect(button).toBeEnabled()
+  await user.click(button)
+  expect(api.createQuiz).toHaveBeenCalledWith('c', expect.objectContaining({ topic: '', kind: 'MULTIPLE_CHOICE' }), expect.any(AbortSignal))
+})
+
+test('watched-only practice still needs a topic', async () => {
+  const user = userEvent.setup()
+  render(<CourseQuiz courseId="c" />)
+  await screen.findByLabelText('Konu')
+  await user.click(screen.getByText('Gelişmiş ayarlar'))
+  await user.click(screen.getByRole('checkbox', { name: /izlediğim/ }))
+  expect(screen.getByText('İzlenen bölümlerden soru için bir konu yaz.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Alıştırma hazırla' })).toBeDisabled()
+  await user.type(screen.getByLabelText('Konu'), 'BFS')
+  expect(screen.getByRole('button', { name: 'Alıştırma hazırla' })).toBeEnabled()
+})

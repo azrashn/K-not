@@ -9,6 +9,7 @@ const TEXT = {
   DUPLICATE_DOCUMENT: 'Bu dosyayı bu derse zaten yüklemişsin.',
   JOB_ALREADY_RUNNING: 'Bu materyal zaten hazırlanıyor.',
   NOT_RETRYABLE: 'Bu dosya yeniden denenemez. Silip düzeltilmiş bir kopya yükleyebilirsin.',
+  NOT_REINDEXABLE: 'Yalnızca hazır bir materyal yeniden işlenebilir.',
   NO_READY_DOCUMENTS: 'Bu derste soru yanıtlamaya hazır materyal yok. Önce bir PDF yükle ve hazır olmasını bekle.',
   DOCUMENT_NOT_READY: 'Bu materyal henüz hazır değil; sayfaları okunduktan sonra görüntülenebilir.',
   PAYLOAD_TOO_LARGE: 'Dosya çok büyük (en fazla 30 MB).',

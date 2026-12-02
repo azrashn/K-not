@@ -173,7 +173,8 @@ export class LearningService {
    * written in the background, returned as `{ set }` (the controller answers 202). Legacy: one question of one
    * kind, as before.
    */
-  async start(u: AuthUser, c: string, b: any): Promise<any> {
+  async start(u: AuthUser, c: string, body: any): Promise<any> {
+    const b = { ...body, topic: String(body.topic ?? "").trim() };
     const count = b.count ?? 1;
     if (this.quizEngine === "v2") {
       const styleHint = await this.styleHintFor(u, c, b.exam_style_id);
@@ -186,6 +187,7 @@ export class LearningService {
     }
     if (count > 1 || b.kind === "MIXED")
       throw new ApiError("VALIDATION_ERROR", "Birden fazla soru ve “Karışık” tür yalnız yeni soru motoruyla kullanılabilir.");
+    if (!b.topic) throw new ApiError("VALIDATION_ERROR", "Konu yazmadan soru hazırlamak yalnız yeni soru motoruyla kullanılabilir.");
     return this.startLegacy(u, c, b);
   }
 
@@ -338,6 +340,7 @@ export class LearningService {
       where: { id },
     });
     const data = q.data as any;
+    if (q.kind === "MATCHING") return this.answerMatching(id, u, data, response);
     if (
       data.options?.length &&
       (!/^\d$/.test(response) || Number(response) >= data.options.length)
@@ -401,6 +404,39 @@ export class LearningService {
     });
     return { id: row.id, outcome, score, ...feedback };
   }
+  /** Matching: the response names an option for every sentence ("2,0,3,1"); all four right is correct. */
+  private async answerMatching(id: string, u: AuthUser, data: any, response: string) {
+    const n = Array.isArray(data.prompts) ? data.prompts.length : 0;
+    const picked = response.split(",");
+    if (!n || picked.length !== n || picked.some((p) => !/^\d$/.test(p) || Number(p) >= data.options.length))
+      throw new ApiError("VALIDATION_ERROR", "Her cümle için bir terim seç.");
+    const key = String(data.expected).split(",");
+    const right = picked.filter((p, i) => p === key[i]).length;
+    const matched = right === n;
+    const outcome = matched ? "CORRECT" : "REVIEW_SOURCE";
+    const feedback = {
+      message: matched
+        ? "Dört eşleşmenin hepsi kaynakla uyumlu."
+        : `${n} eşleşmeden ${right} tanesi kaynakla uyumlu. Doğru eşleşmeleri kaynak cümleleriyle birlikte incele.`,
+      expected: data.prompts.map((p: string, i: number) => p.replace("_____", data.options[Number(key[i])])).join("\n"),
+      quote: data.quote,
+      source: data.source,
+      explanation: data.explanation || null,
+      objective: data.objective || null,
+      feedback_mode: data.quality?.feedback_mode || "MODEL_REVIEWED",
+      selected_option_feedback: null,
+      feedback_experimental: Boolean(data.experimental),
+      match_mode: null,
+      matching: { right, total: n, correct_pairs: picked.map((p, i) => p === key[i]) },
+      rubric: null,
+      mastery_estimated: false,
+    };
+    const score = matched ? 1 : 0;
+    const row = await this.prisma.learningQuizAttempt.create({
+      data: { quizId: id, userId: u.id, response, outcome, feedback, score },
+    });
+    return { id: row.id, outcome, score, ...feedback };
+  }
   private async styleHintFor(u: AuthUser, c: string, id?: string) {
     if (!id) return null;
     const row = await this.prisma.examStyle.findFirst({
@@ -453,12 +489,14 @@ export class LearningService {
   async quizzes(u: AuthUser, c: string) {
     await this.access.requireMember(u, c);
     const rows = await this.prisma.learningQuiz.findMany({
-      where: { userId: u.id, courseId: c, redacted: false },
+      // Practice only: the questions of a generated exam are listed with that exam, not here.
+      where: { userId: u.id, courseId: c, redacted: false, purpose: "PRACTICE" },
       select: {
         id: true,
         kind: true,
         topic: true,
         createdAt: true,
+        data: true,
         attempts: {
           select: { outcome: true, score: true, createdAt: true },
           orderBy: { createdAt: "desc" },
@@ -470,5 +508,29 @@ export class LearningService {
       take: 100,
     });
     return rows.map((row) => quizHistoryItem(row));
+  }
+  /** Deletes one practice question of the student, with their answers to it (the learning analysis stops
+   *  counting them too). */
+  async removeQuiz(u: AuthUser, c: string, id: string) {
+    await this.access.requireMember(u, c);
+    const removed = await this.prisma.learningQuiz.deleteMany({
+      where: { id, userId: u.id, courseId: c, purpose: "PRACTICE" },
+    });
+    if (!removed.count) throw notFound("Quiz");
+    return { deleted: removed.count };
+  }
+  /** Clears the student's practice list: `answered` / `unanswered` / `all`. */
+  async removeQuizzes(u: AuthUser, c: string, status: "all" | "answered" | "unanswered") {
+    await this.access.requireMember(u, c);
+    const removed = await this.prisma.learningQuiz.deleteMany({
+      where: {
+        userId: u.id,
+        courseId: c,
+        purpose: "PRACTICE",
+        redacted: false,
+        ...(status === "answered" ? { attempts: { some: {} } } : status === "unanswered" ? { attempts: { none: {} } } : {}),
+      },
+    });
+    return { deleted: removed.count };
   }
 }

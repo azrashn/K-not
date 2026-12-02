@@ -313,6 +313,8 @@ def _conflict(claim: str, window: str, size: int, all_numbers: set[str],
 
 
 PARTIAL_NUMBER_COVERAGE = 0.85
+# The nearest passage of a claim that was not found must still share this much of the claim's key terms.
+NEAREST_MIN_COVERAGE = 0.4
 # A claim of this many content words or fewer is one subject + one property.
 SHORT_CLAIM_WORDS = 4
 
@@ -466,7 +468,12 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
     if label_rank == rank["UNCHECKED"]:
         # Nothing was compared, so nothing is shown as evidence.
         return {"label": "UNCHECKED", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None}
-    return {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None}
+    # Not found. The passage that shares the most words with the claim is kept: it is shown as "the closest
+    # sentence about this", never as support ("on timeout cwnd halves" next to "on timeout cwnd = 1 MSS"
+    # lets the student see the difference). The words differ too much for a word match, the topic is the same.
+    nearest = _source(best[5], best[3], claim) if (best[1] or 0) >= NEAREST_MIN_COVERAGE else None
+    return {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None,
+            "nearest": nearest}
 
 
 # ── compound claims ──────────────────────────────────────────────────────────────────────────
@@ -548,6 +555,7 @@ def _combine(claim: str, subs: list[dict]) -> dict:
         "conflict": conflict["conflict"] if conflict else None,
         "partly_unchecked": partly_unchecked,
         "note": next((x.get("note") for x in subs if x.get("note")), None),
+        "nearest": next((x["nearest"] for x in subs if x.get("nearest")), None) if label == "NOT_IN_SOURCE" else None,
         "translated": any(x.get("translated") for x in subs),
         "matched_terms": [t for x in subs for t in x.get("matched_terms", [])][:6],
         "parts": [{"text": t, "label": x["label"], "sources": x["sources"][:1], "missing_terms": x["missing_terms"], "meaning_warning": None,
@@ -628,6 +636,7 @@ def _meaning_check(results: list[dict], judge_fn) -> None:
 
 
 def _strip_passages(result: dict) -> None:
+    result.pop("nearest", None)
     for t in [result, *result["parts"]]:
         t["sources"] = [{k: v for k, v in s.items() if k != "passage"} for s in t["sources"]]
 
@@ -783,6 +792,9 @@ def self_check(index: UnifiedIndex, body: SelfCheck, translate=model_translate, 
         results.append(result)
     _meaning_check([r for _, r in fresh], judge_fn)
     for key, result in fresh:
+        near = result.get("nearest")
+        if result["label"] == "NOT_IN_SOURCE" and near and not result["sources"]:
+            result["sources"], result["related_only"] = [near], True
         _strip_passages(result)
         _remember(key, result)
     counts = {label: sum(1 for r in results if r["label"] == label)

@@ -42,6 +42,12 @@ export class DocumentsController {
     return this.documents.retry(user, p.documentId);
   }
 
+  @Post('documents/:documentId/reindex')
+  @HttpCode(202)
+  reindex(@CurrentUser() user: AuthUser, @Param() p: IdParam.Document) {
+    return this.documents.reindex(user, p.documentId);
+  }
+
   @Delete('documents/:documentId')
   @HttpCode(202)
   remove(@CurrentUser() user: AuthUser, @Param() p: IdParam.Document) {

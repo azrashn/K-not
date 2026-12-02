@@ -53,9 +53,9 @@ export class RepeatGuard {
   }
 
   /** Records an accepted question. */
-  accept(stem: string, quote: string): void {
+  accept(stem: string, quote: string | string[]): void {
     this.stems.push(stem);
-    this.addQuote(quote);
+    for (const q of Array.isArray(quote) ? quote : [quote]) this.addQuote(q);
   }
 
   /** The latest stems and sentences, within one request's limits. */

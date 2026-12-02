@@ -412,6 +412,29 @@ def test_meaning_warning_never_changes_the_label():
     assert only(r2)["meaning_warning"] is not None  # served from cache: same claim, same result
 
 
+TIMEOUT = "On a timeout event, TCP sets ssthresh to cwnd/2 and sets cwnd to 1 MSS; the sender then re-enters slow start."
+
+
+def test_a_claim_not_found_shows_the_closest_source_sentence_as_related_only():
+    e = Env()
+    e.add("pdf_t", [(TIMEOUT, 12), ("Ethernet frames carry a source and a destination MAC address.", 20)])
+    asked = []
+    c = only(self_check(e.index, SelfCheck(course_id=COURSE, materials=e.materials,
+                                           text="When a timeout occurs in TCP the cwnd is halved."),
+                        judge_fn=lambda pairs: asked.extend(pairs) or [None for _ in pairs]))
+    assert c["label"] == "NOT_IN_SOURCE"  # not found stays not found
+    assert c["related_only"] is True
+    assert [s["location"] for s in c["sources"]] == [{"page": 12}]  # the timeout sentence, not the Ethernet one
+    assert "sets cwnd to 1 MSS" in c["sources"][0]["quote"]
+    assert "passage" not in str(c["sources"]) and "nearest" not in c
+    assert asked == []  # no model is asked about a claim that was not found
+
+    # A claim about something else entirely gets no source at all.
+    other = only(self_check(e.index, SelfCheck(course_id=COURSE, materials=e.materials,
+                                               text="Photosynthesis converts light into chemical energy in plants.")))
+    assert other["label"] == "NOT_IN_SOURCE" and other["sources"] == [] and not other.get("related_only")
+
+
 def test_glossary_follows_indexing_and_deletion(tmp_path, monkeypatch):
     from knot_rag import self_check_glossary as g
 

@@ -43,6 +43,46 @@ test('quizzes() returns one history row per quiz with attempt counts, not one ro
   const rows = await service.quizzes({ id: 'u', role: 'USER' } as any, 'c');
   expect(rows.map((r: any) => [r.id, r.status, r.attempt_count])).toEqual([['q1', 'ANSWERED', 2], ['q2', 'UNANSWERED', 0]]);
   const args = prisma.learningQuiz.findMany.mock.calls[0][0];
-  expect(args.where).toMatchObject({ userId: 'u', courseId: 'c', redacted: false });
+  expect(args.where).toMatchObject({ userId: 'u', courseId: 'c', redacted: false, purpose: 'PRACTICE' });
   expect(args.select.attempts.take).toBe(1);
+});
+
+test('a history row carries the question text (shortened) so rows of one topic can be told apart', () => {
+  const long = 'What is the role of the network layer? '.repeat(10);
+  const item = quizHistoryItem({ id: 'q', kind: 'OPEN', topic: 'layer', createdAt: day(1), attempts: [], data: { question: long } });
+  expect(item.preview!.length).toBeLessThanOrEqual(140);
+  expect(item.preview!.startsWith('What is the role')).toBe(true);
+  expect(quizHistoryItem({ id: 'q', kind: 'OPEN', topic: 'layer', createdAt: day(1), attempts: [], data: null }).preview).toBeNull();
+});
+
+describe('deleting practice questions', () => {
+  const user = { id: 'u', role: 'USER' } as any;
+  const make = (count: number) => {
+    const prisma = { learningQuiz: { deleteMany: jest.fn().mockResolvedValue({ count }) } };
+    return { prisma, service: new LearningService(prisma as any, { requireMember: jest.fn() } as any, {} as any, {} as any) };
+  };
+
+  test("one question: only the student's own practice question of this course", async () => {
+    const { prisma, service } = make(1);
+    expect(await service.removeQuiz(user, 'c', 'q1')).toEqual({ deleted: 1 });
+    expect(prisma.learningQuiz.deleteMany).toHaveBeenCalledWith({ where: { id: 'q1', userId: 'u', courseId: 'c', purpose: 'PRACTICE' } });
+  });
+
+  test('a question that is not theirs (or an exam question) is not found, nothing is claimed deleted', async () => {
+    const { service } = make(0);
+    await expect(service.removeQuiz(user, 'c', 'other')).rejects.toThrow();
+  });
+
+  test('the list can be cleared as answered, unanswered or all', async () => {
+    const answered = make(3);
+    expect(await answered.service.removeQuizzes(user, 'c', 'answered')).toEqual({ deleted: 3 });
+    expect(answered.prisma.learningQuiz.deleteMany.mock.calls[0][0].where).toMatchObject({ userId: 'u', purpose: 'PRACTICE', attempts: { some: {} } });
+    const unanswered = make(2);
+    await unanswered.service.removeQuizzes(user, 'c', 'unanswered');
+    expect(unanswered.prisma.learningQuiz.deleteMany.mock.calls[0][0].where).toMatchObject({ attempts: { none: {} } });
+    const all = make(5);
+    await all.service.removeQuizzes(user, 'c', 'all');
+    expect(all.prisma.learningQuiz.deleteMany.mock.calls[0][0].where).not.toHaveProperty('attempts');
+    expect(all.prisma.learningQuiz.deleteMany.mock.calls[0][0].where).toMatchObject({ userId: 'u', courseId: 'c', purpose: 'PRACTICE' });
+  });
 });

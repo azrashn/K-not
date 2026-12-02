@@ -1,8 +1,8 @@
 /** Runs a question plan through the quiz generator (ai-service quiz engine v2 + backend checks).
  *
  *  One request per source part: that part is the only evidence, so each question is written from the part the
- *  plan gave it. A question that fails is tried once more (MAX_TRIES), with a spare part of the plan when one
- *  is left, otherwise with its own part. The repeat guard spans the whole set: used sentences are never shown
+ *  plan gave it. A question that fails is tried again up to maxTries (default MAX_TRIES): the second try with
+ *  a spare part of the plan when one is left, otherwise with its own part; later tries go through the parts. The repeat guard spans the whole set: used sentences are never shown
  *  to the model again and a repeated stem is refused before it is stored. The run stops when the model cannot
  *  be reached, or after TIMEOUT_STREAK_LIMIT requests in a row that only timed out. */
 import type { AuthUser } from "../../common/request-context";
@@ -118,16 +118,31 @@ export async function runPlan(plan: QuestionPlan, o: RunOptions): Promise<RunRes
   }
 
   // Try 2: a spare part while one is left (each spare once), else the question's own part.
-  if (!state.stopped && failed.length && (o.maxTries ?? MAX_TRIES) > 1) {
-    const spare = [...plan.spare];
-    const retry = failed.map((slot) => {
-      const s = spare.shift();
-      return s ? { slot, topic: s.topic, part: s.part } : { slot, topic: slot.topic, part: slot.part };
+  // Try 3 and later (a quiz set asks for more): every part of the plan in turn, so a part whose sentences
+  // keep giving rejected drafts is not asked again and again.
+  const maxTries = o.maxTries ?? MAX_TRIES;
+  const spare = [...plan.spare];
+  const parts = [...plan.slots, ...plan.spare].reduce((all, p) => {
+    if (!all.some((x) => x.part.key === p.part.key)) all.push({ topic: p.topic, part: p.part });
+    return all;
+  }, [] as { topic: string; part: SourcePart }[]);
+  let pending = failed;
+  for (let tryNo = 2; tryNo <= maxTries && pending.length && !state.stopped; tryNo++) {
+    const retry = pending.map((slot, i) => {
+      if (tryNo === 2) {
+        const s = spare.shift();
+        return s ? { slot, topic: s.topic, part: s.part } : { slot, topic: slot.topic, part: slot.part };
+      }
+      const own = parts.findIndex((p) => p.part.key === slot.part.key);
+      const p = parts[(Math.max(own, 0) + i + tryNo - 2) % parts.length];
+      return { slot, topic: p.topic, part: p.part };
     });
+    const next: PlannedSlot[] = [];
     for (const a of byPart(retry)) {
       if (state.stopped) break;
-      await ask(a, 2);
+      next.push(...(await ask(a, tryNo)));
     }
+    pending = next;
   }
 
   state.produced.sort((a, b) => a.slot - b.slot);

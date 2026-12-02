@@ -324,8 +324,8 @@ def test_duplicate_stem_rejects_a_repeated_question():
 
 
 def test_failure_codes_are_unique_strings():
-    assert len(set(qc.FAILURE_CODES)) == len(qc.FAILURE_CODES) == 17
-    assert {qc.TRUNCATED, qc.NOT_SELF_CONTAINED, qc.DUPLICATE_QUOTE} <= set(qc.FAILURE_CODES)
+    assert len(set(qc.FAILURE_CODES)) == len(qc.FAILURE_CODES) == 19
+    assert {qc.TRUNCATED, qc.NOT_SELF_CONTAINED, qc.DUPLICATE_QUOTE, qc.SECOND_CORRECT_OPTION, qc.OFF_TOPIC} <= set(qc.FAILURE_CODES)
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -366,6 +366,18 @@ def test_a_plain_statement_is_not_an_open_question():
 ])
 def test_a_question_or_an_instruction_is_an_open_question(question):
     assert check_question("OPEN", {**OPEN_BASE, "question": question}, EVIDENCE)["question"] == question.strip()
+
+
+@pytest.mark.parametrize("kind,question", [
+    ("OPEN", "Aşağıdakilerden hangisi BFS'nin kuyruk kullanmasının nedenidir?"),
+    ("OPEN", "Which of the following explains why BFS uses a queue?"),
+    ("SHORT_ANSWER", "Şıklardan hangisi BFS'nin veri yapısıdır?"),
+])
+def test_a_question_without_options_does_not_ask_to_choose_among_options(kind, question):
+    draft = {**OPEN_BASE, "question": question, **({"answer": "kuyruk"} if kind == "SHORT_ANSWER" else {})}
+    with pytest.raises(QuizCheckError) as exc:
+        check_question(kind, draft, EVIDENCE)
+    assert exc.value.code == qc.BAD_FORMAT and "options" in exc.value.detail
 
 
 # ── stems understandable on their own ────────────────────────────────────────────────────────

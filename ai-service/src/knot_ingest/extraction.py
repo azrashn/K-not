@@ -47,6 +47,78 @@ def repair_garbled_ligatures(text: str) -> str:
     return _GARBLED_LIGATURE.sub("ti", text)
 
 
+# Kurose-Ross slaytları (Computer Networks dersi, canlı test): Mac'ten aktarılan PDF'lerde her yazı tipi
+# alt kümesi "ti" / "tt" ligatürünü başka bir karaktere eşler (rou4ng, conges=on, ac@on, des$na$on,
+# Applica.on, liFle, be{er, h=ps). Aynı belgede aynı karakter bir yerde "ti", bir yerde "tt" olabilir.
+# Onarım iki adımlıdır: (1) her geçişte, karakterden sonra gelen ek kelimeyi ele veriyorsa
+# (‑on, ‑ng, ‑ple, ‑ve, ‑fier, ‑le, ‑er, ‑ed ...) karakter yerine ligatür yazılır; (2) belge içinde
+# geçişlerinin çoğu "ti" gibi davranan karakter, küçük harfler arasındaki tüm geçişlerinde "ti" olur
+# (u>liza>on, des$na$on). Türkçe harfler küçük harf sayılır; kesme işareti yalnızca "-on" ekinde onarılır.
+_LOW = "a-zß-öø-ÿğış"
+_NOT_STANDIN = rf"\s{_LOW}\-_/'’.,:;!?\"()\[\]"
+_TI_TAIL = (r"(?:ons?|onal(?:ly)?|onless|ng|ngs|ple|plex\w*|ve|ves|vely|vity|c|cs|cal|fiers?|fy|fied|me|mes"
+            r"|mate|ate|ates|ated|ating|al|ality|ze|zed|zation|ll|lity|nue|ny|re|nations?|stics|lization)")
+_TI_STRICT = re.compile(rf"(?<=[{_LOW}]{{2}})([^{_NOT_STANDIN}])(?={_TI_TAIL}\b)")
+_TI_PUNCT = re.compile(rf"(?<=[{_LOW}]{{4}})[.’](?=ons?\b)")  # Applica.on, Applica’on
+# "/" is a real character (TCP/IP, client/server), so it is repaired only before a telling ending:
+# des/na/on, no/fy, conges/on, some/mes (Computer Networks Chapter 3, matching retest).
+_TI_SLASH = re.compile(rf"(?<=[{_LOW}]{{2}})(?<!ed)/(?=(?:ons?|onal|onless|nations?|cations?|fy|fied|fication|ve|ves|vely|ple|plex\w*"
+                       rf"|mes?|ng|ngs)\b)")
+_TT_STRICT = re.compile(rf"(?<=[{_LOW}][aeiou])([^{_NOT_STANDIN}])(?=(?:le|les|ler|er|ers|ered|ed|ing|lenecks?|ently)\b)")
+# "tti": ge?ng, transmiTng, cuqng (getting, transmitting, cutting); "ti" ile karışmaması için kök listesi.
+_TTI_STRICT = re.compile(rf"\b(ge|se|pu|cu|le|hi|ca|ba|be|fi|ne|wri|si|spli|qui|commi|emi|permi|submi|transmi|forge|upse)"
+                         rf"[^{_NOT_STANDIN}](?=ngs?\b)")
+_FT_STRICT = re.compile(rf"\b([oa]|so|le|shi|dra|cra|lo|li)[^{_NOT_STANDIN}](?=(?:en|er|ers|erward|ware)\b)")  # o@en, so9ware
+_HTTP = re.compile(rf"\bh[^{_NOT_STANDIN}]p(?=s?:/)")
+# Kod ve adreslerde gerçek işleç olan karakterler belge düzeyinde ya hiç onarılmaz (?a&b, x+y) ya da
+# yalnızca ardından "ti" ile süren bir ek gelince onarılır (u=lization evet, seq=x ve cked<cwnd hayır).
+# Büyük harf belge düzeyinde onarılmaz (McKeown, NameValue); onu yalnızca yukarıdaki ek kuralları onarır.
+_NEVER_LOOSE = set("&+#%")
+_OPERATORS = set("=<>")
+_TI_LIKE_AFTER = re.compile(r"(?:on|ng|ple|ve|me|c\b|ca|na|fi|fy|ty|mat|al|za|ll|cul|ci|li)")
+STANDIN_MIN = 3
+STANDIN_SHARE = 0.75
+
+
+def _ti_standins(text: str) -> set[str]:
+    seen: dict[str, list[int]] = {}
+    for m in re.finditer(rf"(?<=[{_LOW}])([^{_NOT_STANDIN}])(?=[{_LOW}])", text):
+        n = seen.setdefault(m.group(1), [0, 0])
+        n[0] += 1
+        n[1] += bool(_TI_LIKE_AFTER.match(text, m.end()))
+    return {c for c, (n, ti) in seen.items()
+            if n >= STANDIN_MIN and ti / n >= STANDIN_SHARE and c not in _NEVER_LOOSE and not c.isalpha()}
+
+
+def _class(chars: set[str]) -> str:
+    return "[" + "".join(map(re.escape, sorted(chars))) + "]"
+
+
+def repair_ligature_standins(texts: list[str]) -> list[str]:
+    """Bir belgenin sayfalarında "ti"/"tt" ligatürü yerine çıkmış karakterleri onarır (rou4ng → routing,
+    liFle → little, h=ps:// → https://). Ligatürle karışmayan metin değişmez."""
+    standins = _ti_standins("\n".join(texts))
+    plain, ops = standins - _OPERATORS, standins & _OPERATORS
+    loose = []
+    if plain:
+        loose.append(re.compile(rf"(?<=[{_LOW}]){_class(plain)}(?=[{_LOW}])"))
+    if ops:
+        loose.append(re.compile(rf"(?<=[{_LOW}]){_class(ops)}(?={_TI_LIKE_AFTER.pattern}[{_LOW}])"))
+    out = []
+    for text in texts:
+        text = _TTI_STRICT.sub(lambda m: m.group(1) + "tti", text)
+        text = _TI_STRICT.sub("ti", _TI_STRICT.sub("ti", text))  # twice: desKnaKon → desKnation → destination
+        text = _TI_PUNCT.sub("ti", text)
+        text = _TI_SLASH.sub("ti", _TI_SLASH.sub("ti", text))  # twice: des/na/on → des/nation → destination
+        text = _TT_STRICT.sub("tt", text)
+        text = _FT_STRICT.sub(lambda m: m.group(1) + "ft", text)
+        text = _HTTP.sub("http", text)
+        for pattern in loose:
+            text = pattern.sub("ti", text)
+        out.append(text)
+    return out
+
+
 # Ders slaytlarının her sayfasında tekrar eden son satır ("Transport Layer 3", "Network Layer 4-12")
 # yanıt kanıtına, alıntıya ve seslendirmeye karışıyor. Sayfaların en az yarısında (rakamlar
 # yok sayılarak) aynı olan kısa son satır alt bilgi sayılır ve metinden çıkarılır.
@@ -143,7 +215,7 @@ def extract_pdf(data: bytes, *, max_pages: int, max_empty_page_ratio: float, ocr
         raw = repair_garbled_ligatures(raw)
         texts.append(normalize_page_text(raw))
 
-    texts = strip_repeated_footers(texts)
+    texts = strip_repeated_footers(repair_ligature_standins(texts))
     empty = sum(1 for t in texts if not t)
     ocr_done: list[int] = []
     if ocr is not None and empty / page_count > max_empty_page_ratio and empty <= ocr.max_pages:

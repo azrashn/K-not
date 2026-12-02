@@ -89,6 +89,28 @@ describe('running a plan', () => {
       .toBe('10 sorudan 9\'u hazırlandı. Hazırlanamayan 1 sorunun 1\'inde neden: Soru, görülmeyen bir önceki cümleye bağlı başlıyordu (ör. "Bu", "Ardından"); tek başına anlaşılmıyordu. Her soru en fazla 2 kez denendi.');
   });
 
+  test('a quiz set keeps trying until the asked count is met, moving through the parts', async () => {
+    const plan = planQuestions(quizItems('MULTIPLE_CHOICE', 5), topics);
+    const firstRound = new Set(plan.slots.map((s) => s.part.key)).size;
+    // The first question fails four times in a row (as with a sentence listing two right answers), then succeeds.
+    const failing = fakeGenerator((_req, call) => (call === 0 || (call >= firstRound && call < firstRound + 3) ? 'SECOND_CORRECT_OPTION' : 'ok'));
+    const result = await runPlan(plan, options(failing, { maxTries: 6 }));
+    expect(result.produced).toHaveLength(5);
+    expect(result.unresolved).toEqual([]);
+    expect(result.tries.map((t) => t.try)).toEqual([1, 2, 3, 4]);
+    const retries = failing.generate.mock.calls.slice(firstRound).map((c: any[]) => c[2].sources[0].id);
+    expect(retries).toHaveLength(4);
+    expect(new Set(retries.slice(1)).size).toBe(3); // tries 3, 4 and 5 each use another part
+  });
+
+  test('the default still stops after two tries', async () => {
+    const plan = planQuestions(quizItems('OPEN', 3), topics);
+    const generator = fakeGenerator(() => 'BAD_FORMAT');
+    const result = await runPlan(plan, options(generator));
+    expect(Math.max(...result.tries.map((t) => t.try))).toBe(2);
+    expect(result.unresolved.every((x) => x.tries === 2)).toBe(true);
+  });
+
   test('an unreachable model stops the run at once', async () => {
     const plan = planQuestions(quizItems('OPEN', 5), topics);
     const generator = fakeGenerator(() => 'MODEL_UNREACHABLE');

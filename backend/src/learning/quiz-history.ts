@@ -8,6 +8,8 @@ export type HistoryRow = {
   topic: string;
   createdAt: Date;
   attempts: HistoryAttempt[];
+  /** The stored question (only its text is read, for the list). */
+  data?: unknown;
   _count?: { attempts: number };
 };
 export type QuizHistoryItem = {
@@ -20,6 +22,8 @@ export type QuizHistoryItem = {
   latest_outcome: string | null;
   latest_score: number | null;
   latest_answered_at: Date | null;
+  /** The question as written, so rows of one topic can be told apart. */
+  preview: string | null;
 };
 
 export function quizHistoryItem(row: HistoryRow): QuizHistoryItem {
@@ -38,6 +42,7 @@ export function quizHistoryItem(row: HistoryRow): QuizHistoryItem {
     latest_outcome: latest?.outcome ?? null,
     latest_score: latest?.score ?? null,
     latest_answered_at: latest?.createdAt ?? null,
+    preview: typeof (row.data as any)?.question === "string" ? (row.data as any).question.replace(/\s+/g, " ").trim().slice(0, 140) || null : null,
   };
 }
 

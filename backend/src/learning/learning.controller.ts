@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Res } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import {
   IsIn,
@@ -20,9 +20,10 @@ import { CurrentUser } from "../auth/auth.decorators";
 import { AuthUser } from "../common/request-context";
 import { LearningService } from "./learning.service";
 class Start {
-  @IsString() @MinLength(1) @MaxLength(200) @Matches(/\S/) topic!: string;
+  /** Empty or missing: questions from the chosen sources, spread over them (v2 only). */
+  @IsOptional() @IsString() @MaxLength(200) topic?: string;
   /** MIXED ("Karışık"): the kinds in turn (v2 only). */
-  @IsIn(["MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN", "MIXED"])
+  @IsIn(["MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN", "MATCHING", "MIXED"])
   kind!: string;
   /** 1 (default): the question is returned at once. 2-15: a quiz set, answered 202 (v2 only). */
   @IsOptional() @IsInt() @Min(1) @Max(15) count?: number;
@@ -67,6 +68,22 @@ export class LearningController {
     @Param("courseId") c: string,
   ) {
     return this.learning.quizzes(u, c);
+  }
+  @Delete("courses/:courseId/quizzes") @HttpCode(200) removeQuizzes(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+    @Query("status") status = "all",
+  ) {
+    if (!["all", "answered", "unanswered"].includes(status))
+      throw new BadRequestException("status: all, answered veya unanswered olmalı.");
+    return this.learning.removeQuizzes(u, c, status as "all" | "answered" | "unanswered");
+  }
+  @Delete("courses/:courseId/quizzes/:id") @HttpCode(200) removeQuiz(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+    @Param("id") id: string,
+  ) {
+    return this.learning.removeQuiz(u, c, id);
   }
   @Post("courses/:courseId/quizzes") async start(
     @CurrentUser() u: AuthUser,

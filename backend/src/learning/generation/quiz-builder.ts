@@ -18,13 +18,18 @@ import { planQuestions, quizItems, type QuestionPlan, type QuizKindChoice } from
 import { RepeatGuard } from "./repeat-guard";
 import { runInBackground, startNote } from "./set-runner";
 import { loadPool, type SourcePool } from "./source-pool";
-import { quizTopic } from "./topic-planner";
+import { mixedTopics, quizTopic } from "./topic-planner";
 
 export const NOTHING_TO_ASK = "Bu konuda soru hazırlamaya uygun kaynak metni bulunamadı.";
 export const NOT_WATCHED =
   "Bu konuda tamamen izlenmiş video bölümü bulunamadı. Son oynatma konumu tek başına izleme kanıtı değildir.";
-/** Quiz setinde bir sorunun en fazla deneme sayısı (sınav ve tek soru kendi değerini korur). */
-export const SET_MAX_TRIES = 3;
+/** Quiz setinde bir sorunun en fazla deneme sayısı (sınav ve tek soru kendi değerini korur). Öğrenci kaç soru
+ *  istediyse o kadar gelmeli: reddedilen soru, sıradaki kaynak parçalarıyla yeniden yazılır. Model hiç
+ *  ulaşılamaz ya da art arda zaman aşımı olursa koşu yine hemen durur. */
+export const SET_MAX_TRIES = 6;
+export const TOPIC_FOR_WATCHED = "İzlenen bölümlerden soru için bir konu yaz: hangi bölümün izlendiği konuya göre bulunur.";
+/** The name of a quiz set that has no topic. */
+export const MIXED_TITLE = "Seçili kaynaktan karışık";
 export const SET_RUNNING = "Bu ders için bir alıştırma seti zaten hazırlanıyor. Bitmesini bekleyin.";
 
 export type QuizRequest = {
@@ -52,9 +57,12 @@ export class QuizBuilder {
    */
   private async prepare(u: AuthUser, c: string, b: QuizRequest): Promise<{ pool: SourcePool; plan: QuestionPlan }> {
     const items = quizItems(b.kind, b.count ?? 1); // refuses a bad count or kind before any work
+    const blank = !String(b.topic ?? "").trim();
+    if (blank && b.watched_only) throw new ApiError("VALIDATION_ERROR", TOPIC_FOR_WATCHED);
     let retrieved: string[] = [];
     let eligible: Set<string> | undefined;
-    try {
+    // No topic: nothing to search for, the questions are spread over the chosen sources.
+    if (!blank) try {
       const found = await this.knowledge.ask(u, c, {
         question: b.topic,
         retrieve_only: true,
@@ -73,7 +81,7 @@ export class QuizBuilder {
     const pool = await loadPool(
       this.knowledge, u, c, { scope: b.scope, material_id: b.material_id, watched_only: b.watched_only }, this.policy, eligible,
     );
-    const plan = planQuestions(items, [quizTopic(b.topic, pool, retrieved)], true);
+    const plan = planQuestions(items, blank ? mixedTopics(pool) : [quizTopic(b.topic, pool, retrieved)], !blank);
     if (!plan.slots.length) throw new ApiError("VALIDATION_ERROR", NOTHING_TO_ASK);
     return { pool, plan };
   }
@@ -103,7 +111,7 @@ export class QuizBuilder {
     });
     if (running) throw new ApiError("JOB_ALREADY_RUNNING", SET_RUNNING);
     const { pool, plan } = await this.prepare(u, c, b);
-    const topic = String(b.topic).trim().slice(0, 160);
+    const topic = String(b.topic ?? "").trim().slice(0, 160) || MIXED_TITLE;
     const row = await this.prisma.generatedExam.create({
       data: {
         id: randomUUID(),
@@ -125,7 +133,8 @@ export class QuizBuilder {
         generator: this.generator, user: u, course: c, scope: b.scope, styleHint: b.styleHint ?? null,
         budgetSeconds, guard: new RepeatGuard(), purpose: "PRACTICE",
         // Kısa yanıt / boşluk doldurmada kaynakta temellenmeyen sorular reddedilir; eksik kalan soru için
-        // yedek parçalarla ikinci kez daha denenir (tek soruda bekleme süresi yüzünden 1 deneme kalır).
+        // önce yedek parçalarla, sonra sıradaki parçalarla yeniden denenir (tek soruda bekleme süresi yüzünden
+        // 1 deneme kalır).
         maxTries: SET_MAX_TRIES,
       },
     });

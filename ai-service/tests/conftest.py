@@ -60,3 +60,9 @@ def chroma_client():
 def collection_name():
     # EphemeralClient state is process-wide; isolate each test with a unique collection.
     return f"test_{uuid.uuid4().hex[:12]}"
+
+
+@pytest.fixture(autouse=True)
+def _no_masked_lm_distractors(monkeypatch):
+    """Tests never load BERTurk: the distractor engine is tested with a fake (test_distractors.py)."""
+    monkeypatch.setenv("QUIZ_DISTRACTORS", "off")
