@@ -45,7 +45,7 @@ HERE = Path(__file__).resolve().parent
 AI_SERVICE = HERE.parent
 DEFAULT_DATASET = HERE / "data" / "retrieval_labeled_v1.json"
 REPORT_DIR = HERE / "reports"
-FLAG_PREFIXES = ("RAG_", "RETRIEVAL_", "RERANK_", "EVIDENCE_", "DEDUPE_", "LINK_", "EMBEDDING_MODEL")
+FLAG_PREFIXES = ("RAG_", "RETRIEVAL_", "RERANK_", "EVIDENCE_", "DEDUPE_", "LINK_", "VIDEO_", "EMBEDDING_MODEL")
 # ADR-010 defaults (ai-service/.env.example); only applied when the variable is not set.
 DEFAULT_ENV = {
     "RAG_AUTH_DISABLED": "true",
@@ -148,8 +148,23 @@ class UnifiedRunner:
         names = {mid: alias_of.get(mid, m["title"]) for mid, m in self.courses[course_id].items()}
         return {"course_id": course_id, "materials": mats, "names": names}
 
-    def search(self, ctx, question):
-        body = self._Search(course_id=ctx["course_id"], materials=ctx["materials"], question=question, strategy="aligned")
+    def video_chunk_times(self, ctx, material_id):
+        """Sorted (start_ms, end_ms) of the indexed transcript chunks of one video material."""
+        rows = self.collection.get(
+            where={"$and": [{"course_id": ctx["course_id"]}, {"material_id": material_id}, {"marker": False}]},
+            include=["metadatas"], limit=100000)
+        spans = []
+        for m in rows["metadatas"]:
+            loc = json.loads(m["location"])
+            if "start_ms" in loc:
+                spans.append((loc["start_ms"], loc["end_ms"]))
+        return sorted(spans)
+
+    def search(self, ctx, question, watching=None):
+        extra_body = {}
+        if watching:
+            extra_body = {"active_material_id": watching["material_id"], "current_time_ms": int(watching["at_ms"])}
+        body = self._Search(course_id=ctx["course_id"], materials=ctx["materials"], question=question, strategy="aligned", **extra_body)
         out = self.index.search(body)
         items = []
         for e in out["evidence"]:
@@ -200,7 +215,7 @@ class RagRunner:
                 return {"scope": scope, "names": names}
         return None
 
-    def search(self, ctx, question):
+    def search(self, ctx, question, watching=None):
         result = self.service.retrieve(question, ctx["scope"])
         items = []
         for h in result.hits[: self.k]:
@@ -248,6 +263,32 @@ def collect_flags() -> dict[str, str]:
     return {k: v for k, v in sorted(os.environ.items()) if k.startswith(FLAG_PREFIXES) and k != "RAG_INTERNAL_API_TOKEN"}
 
 
+def resolve_watching(entry: dict, question: dict, runner, ctx) -> dict | None:
+    """{"material_id", "at_ms"} for one watching entry, or None when the video is not indexed.
+
+    `at`: an integer (ms), "end+<N>s" (N seconds after the labelled answer range ends), or "mid" (the median
+    midpoint of the video's transcript chunks: a moment that has nothing to do with the question)."""
+    by_alias = {alias: mid for mid, alias in ctx["names"].items()}
+    material_id = by_alias.get(entry["video"])
+    if material_id is None:
+        return None
+    at = entry["at"]
+    if isinstance(at, int):
+        return {"material_id": material_id, "at_ms": at}
+    if at.startswith("end+") and at.endswith("s"):
+        ends = [r["end_ms"] for r in question["relevant"] if "end_ms" in r and r["material"] == entry["video"]]
+        if not ends:
+            return None
+        return {"material_id": material_id, "at_ms": max(ends) + int(at[4:-1]) * 1000}
+    if at == "mid":
+        spans = runner.video_chunk_times(ctx, material_id)
+        if not spans:
+            return None
+        mids = sorted((a + b) // 2 for a, b in spans)
+        return {"material_id": material_id, "at_ms": mids[len(mids) // 2]}
+    raise SystemExit(f"unknown watching position {at!r}")
+
+
 def run(args) -> dict:
     data = json.loads(Path(args.dataset).read_text(encoding="utf-8"))
     problems = rm.validate_dataset(data)
@@ -279,6 +320,15 @@ def run(args) -> dict:
         runner.warm()
         contexts, results, rows, skipped = {}, [], [], []
         questions = data["questions"]
+        watching_of: dict[str, dict] = {}
+        if args.watching:
+            if args.pipeline != "unified":
+                raise SystemExit("--watching needs --pipeline unified")
+            wdata = json.loads(Path(args.watching).read_text(encoding="utf-8"))
+            by_id = {q["id"]: q for q in questions}
+            entries = [e for e in wdata["entries"] if not args.watching_set or e["set"] in args.watching_set]
+            questions = [by_id[e["id"]] for e in entries]
+            watching_of = {e["id"]: e for e in entries}
         if args.kind:
             questions = [q for q in questions if q["kind"] in args.kind]
         if args.limit:
@@ -291,8 +341,16 @@ def run(args) -> dict:
             if ctx is None or not runner.can_run(q, spec):
                 skipped.append({"id": q["id"], "reason": "course_not_indexed" if ctx is None else "not_in_pipeline"})
                 continue
+            watch = None
+            if watching_of:
+                watch = resolve_watching(watching_of[q["id"]], q, runner, ctx)
+                if watch is None:
+                    skipped.append({"id": q["id"], "reason": "video_not_indexed"})
+                    continue
             started = time.perf_counter()
-            returned, extra = runner.search(ctx, q["question"])
+            returned, extra = runner.search(ctx, q["question"], watching=watch) if watch else runner.search(ctx, q["question"])
+            if watch:
+                extra = {**extra, "watching_at_ms": watch["at_ms"]}
             latency = (time.perf_counter() - started) * 1000
             results.append({**q, "returned": returned, "latency_ms": latency})
             rank = rm.first_relevant_rank(returned, q["relevant"])
@@ -366,6 +424,9 @@ def main(argv=None) -> int:
     p.add_argument("--label", default="run", help="short name used in the report file name")
     p.add_argument("--out-dir", default=str(REPORT_DIR))
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="set a flag for this run (repeatable)")
+    p.add_argument("--watching", help="JSON of video moments (evaluation/data/retrieval_watching_v1.json): the listed questions are asked "
+                   "with active_material_id + current_time_ms, as if the student were watching that video")
+    p.add_argument("--watching-set", action="append", help="only these sets of the watching file (repeatable)")
     p.add_argument("--kind", action="append", help="only these question kinds (repeatable)")
     p.add_argument("--limit", type=int, help="only the first N questions (smoke test)")
     p.add_argument("--compare", nargs=2, metavar=("A.json", "B.json"), help="print a side-by-side table of two reports")

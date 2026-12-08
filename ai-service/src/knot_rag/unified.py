@@ -27,6 +27,7 @@ from knot_rag.retrieval.chroma_index import build_chroma_client
 from knot_rag.dedupe import is_near_duplicate, remember_duplicate, threshold_from_env
 from knot_rag.rerank import CrossEncoderReranker, RerankSettings, apply_rerank
 from knot_rag.self_check_translate import language_of
+from knot_rag import video_time as vt
 from knot_rag.text import content_tokens, fold, stem
 from knot_rag.generation.providers.base import LLMRequest, ProviderError
 from knot_rag.generation.providers.openai_compatible import OpenAICompatibleProvider
@@ -81,6 +82,8 @@ class Search(Manifest):
     reference_mode: Literal["auto", "viewport", "conversation"] = "auto"
     eligible_source_ids: list[str] | None = Field(default=None, max_length=4000)
     selected_text: str | None = Field(default=None, max_length=1500)
+    # "Explain this moment": answer only from the active video's chunks within now ± VIDEO_MOMENT_RADIUS_S.
+    moment_only: bool = False
 
 
 class Explain(StrictModel):
@@ -308,7 +311,7 @@ def suspected_conflicts(evidence: list[dict]) -> list[dict]:
 
 
 class UnifiedIndex:
-    def __init__(self, components, client=None, reranker=None, rerank_settings=None, dedupe_threshold=None):
+    def __init__(self, components, client=None, reranker=None, rerank_settings=None, dedupe_threshold=None, video_time=None):
         self.c = components
         self.client = client
         self.lock = threading.RLock()
@@ -316,6 +319,7 @@ class UnifiedIndex:
         self.rerank_settings = rerank_settings or RerankSettings.from_env()
         self._reranker = reranker
         self.dedupe_threshold = threshold_from_env() if dedupe_threshold is None else dedupe_threshold
+        self.video_time = video_time or vt.VideoTimeSettings.from_env()
 
     def reranker(self):
         if self._reranker is None and self.rerank_settings.enabled:
@@ -528,6 +532,15 @@ class UnifiedIndex:
                 body.reference_mode != "conversation"
                 and (contextual or pointed or bool(body.selected_text))
             )
+            moment_video = (
+                allowed.get(body.active_material_id or "")
+                if body.moment_only and body.current_time_ms is not None
+                else None
+            )
+            if moment_video is not None and moment_video.kind == "VIDEO":
+                contextual = True
+            else:
+                moment_video = None
             excluded = []
 
             def trusted(items):
@@ -608,6 +621,14 @@ class UnifiedIndex:
                             }
                         )
             if contextual and not contexts:
+                if moment_video is not None:
+                    return {
+                        "evidence": [],
+                        "associations": [],
+                        "conflicts": [],
+                        "clarification": vt.MOMENT_NOT_FOUND,
+                        "debug": {"context_state": "MOMENT_NOT_FOUND", "candidates": [], "excluded": []},
+                    }
                 return {
                     "evidence": [],
                     "associations": [],
@@ -738,6 +759,33 @@ class UnifiedIndex:
                         ):
                             shared.add(b["material_id"])
                     a["rank_score"] += min(len(shared), 3) * 0.03
+            # Video anı (Faz G): izlenen videonun o anki penceresinden birkaç ek aday, sonra yakın parçalara
+            # küçük ek puan (`time_boost`, rank_score'a eklenmez). Yalnızca aynı video materyali.
+            video_now = None
+            if self.video_time.enabled and body.current_time_ms is not None:
+                active = allowed.get(body.active_material_id or "")
+                if active is not None and active.kind == "VIDEO":
+                    video_now = active
+            if video_now is not None and not body.moment_only and self.video_time.enabled and self.video_time.extra_candidates > 0:
+                lo, hi = vt.window_ms(self.video_time, body.current_time_ms)
+                rows = col.get(
+                    where={"$and": [*where["$and"], {"material_id": video_now.id}]},
+                    include=["documents", "metadatas", "embeddings"],
+                    limit=5000,
+                )
+                near = []
+                for sid, text, meta, vec in zip(rows["ids"], rows["documents"], rows["metadatas"], rows["embeddings"]):
+                    if sid in pool or meta["version"] != video_now.version:
+                        continue
+                    if vt.gap_ms(json.loads(meta["location"]), lo, hi) != 0:
+                        continue
+                    near.append((1 - sum(float(a) * float(b) for a, b in zip(query_vector, vec)), sid, text, meta))
+                near.sort(key=lambda r: r[0])
+                top = near[: self.video_time.extra_candidates]
+                if top:
+                    add([r[1] for r in top], [r[2] for r in top], [r[3] for r in top], [r[0] for r in top])
+            if video_now is not None and self.video_time.enabled:
+                vt.apply_time_weight(pool, self.video_time, video_now.id, body.current_time_ms)
             # Açık olan materyal, soruda "burada" gibi bir işaret olmasa da önceliklidir:
             # öğrenci o belgeyi okurken soru sorar. Diğer materyaller elenmez, yalnızca geride kalır.
             if body.active_material_id and not contextual:
@@ -751,13 +799,15 @@ class UnifiedIndex:
                         active_page = None
                 for e in pool.values():
                     if e["material_id"] == body.active_material_id:
+                        if video_now is not None and e["material_id"] == video_now.id:
+                            continue  # zaman ağırlığı bu videonun düz payının yerini alır (iki mekanizma üst üste binmez)
                         e["rank_score"] += ACTIVE_MATERIAL_BOOST
                         page = e["location"].get("page")
                         if active_page is not None and page is not None:
                             gap = abs(page - active_page)
                             if gap <= 1:
                                 e["rank_score"] += ACTIVE_PAGE_BOOST if gap == 0 else ACTIVE_PAGE_BOOST / 2
-            ranked = sorted(pool.values(), key=lambda e: e["rank_score"], reverse=True)
+            ranked = sorted(pool.values(), key=vt.sort_key, reverse=True)
             ranked, rerank_mode = apply_rerank(
                 body.question, ranked, self.reranker(), self.rerank_settings, language_of
             )
@@ -765,6 +815,22 @@ class UnifiedIndex:
                 ranked = contexts + [
                     e for e in ranked if e["id"] not in {c["id"] for c in contexts}
                 ]
+            if moment_video is not None:
+                # "Bu anı açıkla": yalnızca izlenen anın ± VIDEO_MOMENT_RADIUS_S aralığındaki parçalar.
+                ranked = [
+                    e for e in ranked
+                    if e["material_id"] == moment_video.id
+                    and vt.in_moment(self.video_time, e["location"], body.current_time_ms)
+                ]
+                explicit = []
+                if not ranked:
+                    return {
+                        "evidence": [],
+                        "associations": [],
+                        "conflicts": [],
+                        "clarification": vt.MOMENT_NOT_FOUND,
+                        "debug": {"context_state": "MOMENT_NOT_FOUND", "candidates": [], "excluded": excluded[:80]},
+                    }
             ranked = explicit + [
                 e for e in ranked if e["id"] not in {x["id"] for x in explicit}
             ]

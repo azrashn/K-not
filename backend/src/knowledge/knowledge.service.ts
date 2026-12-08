@@ -1182,6 +1182,8 @@ export class KnowledgeService {
         question,
         active_material_id: body.active_material_id,
         current_time_ms: body.current_time_ms,
+        // "Bu anı açıkla": yalnızca izlenen anın ± VIDEO_MOMENT_RADIUS_S aralığı (ai-service).
+        moment_only: body.moment_only ? true : undefined,
         active_source_id: body.active_source_id,
         context_evidence: contextEvidence,
         explicit_evidence: references,
