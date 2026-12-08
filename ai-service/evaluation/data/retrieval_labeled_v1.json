@@ -1,0 +1,144 @@
+{
+  "version": "v1",
+  "created": "2026-12-08",
+  "about": "Elle etiketlenmiş arama ölçüm seti. Her etiket, ilgili sayfanın/zaman aralığının indekslenmiş metni okunarak konmuştur (otomatik üretim yok). 'page' etiketi PDF sayfa numarası, PPTX slayt numarası ya da TXT bölüm numarasıdır. Video etiketleri indekslenmiş (ASR) transkript parçalarının sınırlarıdır; ASR gürültülüdür, etiket 'konunun anlatıldığı' parçadır.",
+  "caveats": [
+    "Materyaller kurulumdan kurulum değişen kimliklerle değil, başlık parçasıyla (title_contains) çözülür; bir ders, tüm takma adlarını içeren indeks dersi olarak seçilir.",
+    "'ctx' dersi sentetik bir test düzeneğidir (K-NOT'un kendi ürettiği tekrarlı sayfalar): gerçek bir PPTX dersi bu yerel indekste yoktur.",
+    "'ag' dersindeki İngilizce videonun transkripti kullanılamaz kalitededir (ASR saçmalıyor); bu yüzden o videodan soru yok.",
+    "Türkçe sorular İngilizce slaytlar üzerinde: kind=cross_lingual, lang=tr, source_lang=en."
+  ],
+  "courses": {
+    "ag": {
+      "description": "Bilgisayar Ağları (Kurose-Ross bölümleri 1-6, İngilizce slayt PDF'leri)",
+      "materials": {
+        "ch1": "Chapter_1",
+        "ch2": "Chapter_2",
+        "ch3": "Chapter_3",
+        "ch4": "Chapter_4",
+        "ch5": "Chapter_5",
+        "ch6": "Chapter_6",
+        "ag_video": "What is the Internet"
+      }
+    },
+    "ds": {
+      "description": "Veri Yapıları (İngilizce slayt PDF'leri: hashing, BST, dengeli ağaçlar, graflar)",
+      "materials": {
+        "ds_hashing": "Hashing",
+        "ds_collisions": "Collisions",
+        "ds_bst": "BST Tree",
+        "ds_bal2": "Balanced Search Trees Part-2",
+        "ds_g1": "Graphs Part-1",
+        "ds_ga1": "Graphs Algorithms - 1",
+        "ds_ga2": "Graphs Algorithms - 2"
+      }
+    },
+    "graf": {
+      "description": "Graflar: İngilizce slaytlar + Türkçe anlatımlı ders videosu",
+      "materials": {
+        "graf_p1": "Graphs Part-1",
+        "graf_p2": "Graphs Part - 2",
+        "graf_bal1": "Balanced SearchTrees Part-1",
+        "graf_video": "GRAPH Veri"
+      }
+    },
+    "java": {
+      "description": "Java: Türkçe not (TXT) + Türkçe kısa ders videosu",
+      "materials": {
+        "java_txt": "java-notlari",
+        "java_video": "2 Dakikada Java"
+      }
+    },
+    "ctx": {
+      "description": "Sentetik test düzeneği: tekrarlı integral notları (PDF), PPTX ve Türkçe Prim algoritması videosu",
+      "materials": {
+        "ctx_a": "context-a",
+        "ctx_b": "context-b",
+        "ctx_pptx": "context.pptx",
+        "ctx_video": "videoplayback"
+      }
+    }
+  },
+  "questions": [
+    {"id": "x01", "course": "ag", "question": "TCP bağlantısı kurulurken üçlü el sıkışma nasıl işler?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch3", "page": 106}, {"material": "ch3", "page": 151}]},
+    {"id": "x02", "course": "ag", "question": "UDP sağlama toplamı (checksum) hataları nasıl tespit eder?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch3", "page": 36}, {"material": "ch3", "page": 37}]},
+    {"id": "x03", "course": "ag", "question": "Çoğullama ve çoğullamayı çözme taşıma katmanında ne işe yarar?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch3", "page": 11}, {"material": "ch3", "page": 22}]},
+    {"id": "x04", "course": "ag", "question": "Go-Back-N protokolünde alıcı sırası bozuk gelen paketi nasıl ele alır?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch3", "page": 73}, {"material": "ch3", "page": 149}]},
+    {"id": "x05", "course": "ag", "question": "TCP yavaş başlangıç aşamasında gönderim penceresi nasıl büyür?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch3", "page": 127}]},
+    {"id": "x06", "course": "ag", "question": "TCP akış kontrolünde alıcı gönderene ne kadar veri yollayabileceğini nasıl bildirir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch3", "page": 99}, {"material": "ch3", "page": 100}]},
+    {"id": "x07", "course": "ag", "question": "Paket anahtarlama ile devre anahtarlama arasındaki fark nedir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch1", "page": 36}, {"material": "ch1", "page": 38}, {"material": "ch1", "page": 39}]},
+    {"id": "x08", "course": "ag", "question": "Bir paketin ağda uğradığı dört gecikme kaynağı nedir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch1", "page": 51}]},
+    {"id": "x09", "course": "ag", "question": "NAT yönlendirici giden datagramlarda hangi dönüşümü yapar?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch4", "page": 67}, {"material": "ch4", "page": 68}]},
+    {"id": "x10", "course": "ag", "question": "Bir bilgisayar ağa katılınca IP adresini nasıl alır?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch4", "page": 53}, {"material": "ch4", "page": 55}]},
+    {"id": "x11", "course": "ag", "question": "Yönlendirme tablosunda en uzun önek eşleştirmesi nasıl çalışır?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch4", "page": 19}, {"material": "ch4", "page": 20}, {"material": "ch4", "page": 21}, {"material": "ch4", "page": 22}]},
+    {"id": "x12", "course": "ag", "question": "IPv6 datagram biçiminde hangi alanlar bulunur?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch4", "page": 71}]},
+    {"id": "x13", "course": "ag", "question": "IPv6 paketleri IPv4 ağı üzerinden tünelleme ile nasıl taşınır?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch4", "page": 72}, {"material": "ch4", "page": 73}, {"material": "ch4", "page": 74}, {"material": "ch4", "page": 75}]},
+    {"id": "x14", "course": "ag", "question": "Veri düzlemi ile kontrol düzlemi arasındaki fark nedir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch4", "page": 6}]},
+    {"id": "x15", "course": "ag", "question": "Internet protokol yığınında hangi katmanlar bulunur?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch1", "page": 74}]},
+    {"id": "x16", "course": "ag", "question": "Kapsülleme katmanlar arasında veriye ne ekler?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch1", "page": 75}, {"material": "ch1", "page": 76}, {"material": "ch1", "page": 77}]},
+    {"id": "x17", "course": "ag", "question": "Hizmet reddi saldırısı nasıl gerçekleştirilir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch1", "page": 67}]},
+    {"id": "x18", "course": "ag", "question": "TCP hızlı yeniden iletim hangi durumda tetiklenir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch3", "page": 93}]},
+    {"id": "x19", "course": "ag", "question": "Aynı darboğaz bağlantıyı paylaşan iki TCP oturumu bant genişliğini nasıl böler?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch3", "page": 137}, {"material": "ch3", "page": 138}]},
+    {"id": "x20", "course": "ag", "question": "QUIC protokolü neden UDP üzerinde çalışır?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ch3", "page": 142}, {"material": "ch3", "page": 143}]},
+    {"id": "x21", "course": "ds", "question": "Hash tablosunda çakışmaları çözmek için hangi açık adresleme teknikleri vardır?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ds_collisions", "page": 5}, {"material": "ds_collisions", "page": 6}]},
+    {"id": "x22", "course": "ds", "question": "Yük faktörü hash tablosunun neyini ölçer?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ds_collisions", "page": 24}]},
+    {"id": "x23", "course": "ds", "question": "2-3-4 ağacında ekleme sırasında 4-düğümler ne zaman bölünür?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ds_bal2", "page": 6}, {"material": "ds_bal2", "page": 13}]},
+    {"id": "x24", "course": "ds", "question": "İkili arama ağacından iki çocuklu bir düğüm nasıl silinir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ds_bst", "page": 25}]},
+    {"id": "x25", "course": "ds", "question": "Topolojik sıralama nedir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ds_ga1", "page": 2}, {"material": "ds_ga1", "page": 5}]},
+    {"id": "x26", "course": "ds", "question": "Komşuluk matrisi ile komşuluk listesi bellek açısından nasıl karşılaştırılır?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ds_g1", "page": 27}, {"material": "ds_g1", "page": 31}, {"material": "ds_g1", "page": 32}]},
+    {"id": "x27", "course": "ds", "question": "Kapsayan ağaç nedir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ds_ga1", "page": 16}, {"material": "ds_ga1", "page": 17}]},
+    {"id": "x28", "course": "ds", "question": "Ayrı zincirleme yönteminde tablo boyutu nasıl seçilir?", "lang": "tr", "source_lang": "en", "kind": "cross_lingual", "relevant": [{"material": "ds_collisions", "page": 21}]},
+
+    {"id": "e01", "course": "ag", "question": "rdt3.0", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch3", "page": 61}, {"material": "ch3", "page": 62}, {"material": "ch3", "page": 63}, {"material": "ch3", "page": 64}]},
+    {"id": "e02", "course": "ag", "question": "CIDR nedir?", "lang": "tr", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch4", "page": 51}]},
+    {"id": "e03", "course": "ag", "question": "What is ssthresh?", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch3", "page": 128}, {"material": "ch3", "page": 129}]},
+    {"id": "e04", "course": "ag", "question": "TCP CUBIC", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch3", "page": 130}, {"material": "ch3", "page": 131}]},
+    {"id": "e05", "course": "ag", "question": "AIMD", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch3", "page": 124}, {"material": "ch3", "page": 125}]},
+    {"id": "e06", "course": "ag", "question": "OpenFlow flow table entries", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch4", "page": 82}]},
+    {"id": "e07", "course": "ag", "question": "Wireshark nedir?", "lang": "tr", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch1", "page": 65}, {"material": "ch1", "page": 92}]},
+    {"id": "e08", "course": "ag", "question": "network neutrality", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch4", "page": 39}, {"material": "ch4", "page": 40}]},
+    {"id": "e09", "course": "ds", "question": "double hashing", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ds_collisions", "page": 13}, {"material": "ds_collisions", "page": 14}, {"material": "ds_collisions", "page": 15}, {"material": "ds_collisions", "page": 16}]},
+    {"id": "e10", "course": "ds", "question": "Dijkstra's algorithm pseudocode", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ds_ga2", "page": 29}, {"material": "ds_ga2", "page": 31}]},
+    {"id": "e11", "course": "ds", "question": "Kruskal algoritması", "lang": "tr", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ds_ga2", "page": 17}, {"material": "ds_ga2", "page": 18}]},
+    {"id": "e12", "course": "ds", "question": "Prim's algorithm", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ds_ga2", "page": 5}, {"material": "ds_ga2", "page": 6}, {"material": "ds_ga2", "page": 7}]},
+    {"id": "e13", "course": "ag", "question": "SDN", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch4", "page": 8}]},
+    {"id": "e14", "course": "ag", "question": "Round Robin scheduling", "lang": "en", "source_lang": "en", "kind": "exact_term", "relevant": [{"material": "ch4", "page": 37}]},
+
+    {"id": "p01", "course": "ag", "question": "How does a stop-and-wait sender recover when its packet is lost and no acknowledgment comes back?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ch3", "page": 62}, {"material": "ch3", "page": 63}]},
+    {"id": "p02", "course": "ag", "question": "Why are two messages not enough to open a connection reliably?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ch3", "page": 102}, {"material": "ch3", "page": 103}, {"material": "ch3", "page": 104}, {"material": "ch3", "page": 105}]},
+    {"id": "p03", "course": "ag", "question": "What happens to packets that arrive faster than the outgoing link can send them?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ch1", "page": 34}, {"material": "ch1", "page": 35}, {"material": "ch4", "page": 31}]},
+    {"id": "p04", "course": "ag", "question": "How can many devices at home share one address given by the ISP?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ch4", "page": 65}, {"material": "ch4", "page": 66}]},
+    {"id": "p05", "course": "ag", "question": "Why does the Internet checksum offer only weak protection against errors?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ch3", "page": 39}]},
+    {"id": "p06", "course": "ag", "question": "How does the sender avoid overflowing the receiver's buffer?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ch3", "page": 99}, {"material": "ch3", "page": 100}]},
+    {"id": "p07", "course": "ag", "question": "Why does a TCP sender halve its sending rate after a loss and then grow it slowly?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ch3", "page": 124}, {"material": "ch3", "page": 125}]},
+    {"id": "p08", "course": "ds", "question": "How can keys that land in the same table slot be kept in linked lists?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ds_collisions", "page": 18}, {"material": "ds_collisions", "page": 19}, {"material": "ds_collisions", "page": 20}]},
+    {"id": "p09", "course": "ds", "question": "How does looking up a value in a sorted binary tree avoid visiting every node?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ds_bst", "page": 5}, {"material": "ds_bst", "page": 13}]},
+    {"id": "p10", "course": "ds", "question": "In what order should tasks be done when some depend on others in a directed graph without cycles?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ds_ga1", "page": 2}, {"material": "ds_ga1", "page": 5}]},
+    {"id": "p11", "course": "ag", "question": "How is a datagram split when it is larger than what the link can carry?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ch4", "page": 101}, {"material": "ch4", "page": 102}]},
+    {"id": "p12", "course": "ag", "question": "How does each layer wrap the data from the layer above with its own header?", "lang": "en", "source_lang": "en", "kind": "paraphrase", "relevant": [{"material": "ch1", "page": 75}, {"material": "ch1", "page": 76}, {"material": "ch1", "page": 77}]},
+    {"id": "p13", "course": "java", "question": "Java kaynak kodu derlendikten sonra program nasıl çalıştırılır?", "lang": "tr", "source_lang": "tr", "kind": "paraphrase", "relevant": [{"material": "java_txt", "page": 1}]},
+    {"id": "p14", "course": "ctx", "question": "u = x*x seçilince integralin sonucu ne olur?", "lang": "tr", "source_lang": "tr", "kind": "paraphrase", "relevant": [{"material": "ctx_pptx", "page": 5}, {"material": "ctx_a", "page": 5}, {"material": "ctx_a", "page": 10}, {"material": "ctx_b", "page": 5}, {"material": "ctx_b", "page": 10}]},
+    {"id": "p15", "course": "ctx", "question": "du = g'(x) dx ile integral yeni değişkene nasıl aktarılır?", "lang": "tr", "source_lang": "tr", "kind": "paraphrase", "relevant": [{"material": "ctx_pptx", "page": 3}, {"material": "ctx_a", "page": 3}, {"material": "ctx_a", "page": 8}, {"material": "ctx_b", "page": 3}, {"material": "ctx_b", "page": 8}]},
+
+    {"id": "v01", "course": "graf", "question": "Yönlü ve yönsüz graf arasındaki fark nedir?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "graf_video", "start_ms": 277680, "end_ms": 343440}]},
+    {"id": "v02", "course": "graf", "question": "Sosyal medya örneği yönlü graf için nasıl kullanılıyor?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "graf_video", "start_ms": 322020, "end_ms": 405700}]},
+    {"id": "v03", "course": "graf", "question": "Ağırlıklı graf ile ağırlıksız graf arasındaki fark nedir?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "graf_video", "start_ms": 428820, "end_ms": 477380}]},
+    {"id": "v04", "course": "graf", "question": "Dijkstra algoritmasında başlangıçta uzaklıklar nasıl ayarlanır?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "graf_video", "start_ms": 565420, "end_ms": 586300}]},
+    {"id": "v05", "course": "graf", "question": "Videodaki örnekte A'dan C'ye en kısa yol kaç çıkıyor?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "graf_video", "start_ms": 765280, "end_ms": 791580}]},
+    {"id": "v06", "course": "graf", "question": "Komşuluk matrisinde bağlantılı köşeler nasıl işaretlenir?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "graf_video", "start_ms": 812280, "end_ms": 856480}]},
+    {"id": "v07", "course": "graf", "question": "Ağırlıklı grafta komşuluk listesine kenar uzunlukları nasıl eklenir?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "graf_video", "start_ms": 1097780, "end_ms": 1140920}]},
+    {"id": "v08", "course": "graf", "question": "Kodda kenar eklerken neden iki yönlü ekleme yapılıyor?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "graf_video", "start_ms": 1278330, "end_ms": 1321450}]},
+    {"id": "v09", "course": "java", "question": "Bytecode'u kim çalıştırır ve program neden farklı işletim sistemlerinde çalışır?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "java_video", "start_ms": 44880, "end_ms": 88920}]},
+    {"id": "v10", "course": "ctx", "question": "Prim algoritmasındaki MST ne anlama geliyor?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "ctx_video", "start_ms": 41360, "end_ms": 65880}]},
+    {"id": "v11", "course": "ctx", "question": "Minimum yayılan ağaçta döngü neden oluşmamalı?", "lang": "tr", "source_lang": "tr", "kind": "video", "relevant": [{"material": "ctx_video", "start_ms": 65880, "end_ms": 163290}]},
+
+    {"id": "n01", "course": "ds", "question": "Floyd-Warshall algoritması tüm çiftler arası en kısa yolları nasıl bulur?", "lang": "tr", "source_lang": "en", "kind": "no_answer", "relevant": []},
+    {"id": "n02", "course": "ds", "question": "Kırmızı-siyah ağaçlarda ekleme sonrası yeniden renklendirme kuralları nelerdir?", "lang": "tr", "source_lang": "en", "kind": "no_answer", "relevant": []},
+    {"id": "n03", "course": "ds", "question": "Quicksort algoritmasında pivot nasıl seçilir?", "lang": "tr", "source_lang": "en", "kind": "no_answer", "relevant": []},
+    {"id": "n04", "course": "ds", "question": "How does a splay tree move an accessed node to the root?", "lang": "en", "source_lang": "en", "kind": "no_answer", "relevant": []},
+    {"id": "n05", "course": "ag", "question": "Docker konteynerleri sanal makinelerden nasıl ayrılır?", "lang": "tr", "source_lang": "en", "kind": "no_answer", "relevant": []},
+    {"id": "n06", "course": "ag", "question": "HTTP/3 başlık sıkıştırması QPACK nasıl çalışır?", "lang": "tr", "source_lang": "en", "kind": "no_answer", "relevant": []},
+    {"id": "n07", "course": "ag", "question": "What is SQL injection and how is it prevented?", "lang": "en", "source_lang": "en", "kind": "no_answer", "relevant": []},
+    {"id": "n08", "course": "ag", "question": "Blockchain ağlarında uzlaşma nasıl sağlanır?", "lang": "tr", "source_lang": "en", "kind": "no_answer", "relevant": []}
+  ]
+}
