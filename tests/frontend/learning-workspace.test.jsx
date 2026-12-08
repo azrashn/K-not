@@ -381,7 +381,8 @@ test("an answer with steps opens the board in the workspace; its sources open th
   });
   const user = await askWaterExcerpts();
   const board = screen.getByRole("region", { name: "Tahtada anlatım" });
-  expect(board.querySelector(".board-step")).toBeInTheDocument();
+  // Tahta ilk kullanımda ayrı parça olarak yüklenir (React.lazy).
+  await waitFor(() => expect(board.querySelector(".board-step")).toBeInTheDocument());
   expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "[1] Water evaporates.")).toBeInTheDocument();
 
   await user.click(board.querySelector(".board-sources .board-chip"));

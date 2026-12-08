@@ -2,7 +2,7 @@ import Voice from "../components/Voice";
 import { loadLocalVoice } from "../lib/local-voice";
 import { isSubmitKey } from "../lib/composer-keys";
 import { modeLabel, statusLabel, stampFor, isExcerpt } from "../lib/answer-labels";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/endpoints";
 import { useApp } from "../app/store";
 import { PageFrame, Btn } from "../components/ui";
@@ -24,7 +24,7 @@ import { lastMaterial, rememberMaterial } from "../lib/last-material";
 import { mb, useLimits } from "../lib/limits";
 import { isFailed, sizeHint, uploadProblem } from "../lib/upload-check";
 import MaterialProblem from "../components/MaterialProblem";
-import StepBoard from "../components/board/StepBoard";
+const StepBoard = lazy(() => import("../components/board/StepBoard"));
 import { hasSteps } from "../lib/board/content";
 
 const locationLabel = (l) =>
@@ -1227,12 +1227,12 @@ export default function LearningWorkspace({ courseId }) {
                     <p>{boardTurn.question || "Önceki soru"}</p>
                   </div>
                 </div>
-                <StepBoard
+                <Suspense fallback={<p role="status" className="text-sm text-ink-2">Tahta yükleniyor…</p>}><StepBoard
                   steps={boardTurn.steps}
                   evidence={boardTurn.evidence || []}
                   onSource={openBoardSource}
                   toolbarTarget={toolbarEl}
-                />
+                /></Suspense>
               </section>
             )}
             <div

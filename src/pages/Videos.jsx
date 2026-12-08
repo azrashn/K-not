@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/endpoints'
 import { useApp } from '../app/store'
 import { Btn, PageFrame } from '../components/ui'
@@ -7,7 +7,7 @@ import { validateVideoFile, videoTime, videoErrorText as errorText } from '../li
 import { mb, useLimits } from '../lib/limits'
 import TranscriptChunk from '../components/TranscriptChunk'
 import { useVideoProgress } from '../hooks/useVideoProgress'
-import StepBoard from '../components/board/StepBoard'
+const StepBoard = lazy(() => import('../components/board/StepBoard'))
 import { hasSteps } from '../lib/board/content'
 
 const STATES = { pending: 'Sırada', queued: 'Sırada', fetching: 'Video okunuyor', sampling: 'Kareler çıkarılıyor',
@@ -265,8 +265,8 @@ export default function Videos({ courseId }) {
               {answer.question && <p className="text-sm text-ink-2">Soru: {answer.question}</p>}
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{answer.answer}</p>
               {hasSteps(answer) && <section aria-label="Tahtada anlatım" className="pt-2">
-                <StepBoard steps={answer.steps} evidence={answer.citations || []}
-                  onSource={item => { if (Number.isFinite(item.ms)) seek(item.ms / 1000) }} />
+                <Suspense fallback={<p role="status" className="text-sm text-ink-2">Tahta yükleniyor…</p>}><StepBoard steps={answer.steps} evidence={answer.citations || []}
+                  onSource={item => { if (Number.isFinite(item.ms)) seek(item.ms / 1000) }} /></Suspense>
               </section>}
               <p className="text-xs text-ink-3" aria-label="Açıklamanın üretim durumu">
                 {answer.status === 'GUIDANCE' ? 'Kaynak bulundu; açıklama henüz üretilmedi.'
