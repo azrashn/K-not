@@ -24,6 +24,9 @@ from pydantic import Field, model_validator
 
 from knot_rag.schemas.common import StrictModel, Identifier
 from knot_rag.retrieval.chroma_index import build_chroma_client
+from knot_rag.dedupe import is_near_duplicate, remember_duplicate, threshold_from_env
+from knot_rag.rerank import CrossEncoderReranker, RerankSettings, apply_rerank
+from knot_rag.self_check_translate import language_of
 from knot_rag.text import content_tokens, fold, stem
 from knot_rag.generation.providers.base import LLMRequest, ProviderError
 from knot_rag.generation.providers.openai_compatible import OpenAICompatibleProvider
@@ -305,10 +308,19 @@ def suspected_conflicts(evidence: list[dict]) -> list[dict]:
 
 
 class UnifiedIndex:
-    def __init__(self, components, client=None):
+    def __init__(self, components, client=None, reranker=None, rerank_settings=None, dedupe_threshold=None):
         self.c = components
         self.client = client
         self.lock = threading.RLock()
+        # Optional first-stage extras (all off by default, see knot_rag.rerank / knot_rag.dedupe).
+        self.rerank_settings = rerank_settings or RerankSettings.from_env()
+        self._reranker = reranker
+        self.dedupe_threshold = threshold_from_env() if dedupe_threshold is None else dedupe_threshold
+
+    def reranker(self):
+        if self._reranker is None and self.rerank_settings.enabled:
+            self._reranker = CrossEncoderReranker(self.rerank_settings)
+        return self._reranker
 
     def collection(self):
         if self.client is None:
@@ -746,6 +758,9 @@ class UnifiedIndex:
                             if gap <= 1:
                                 e["rank_score"] += ACTIVE_PAGE_BOOST if gap == 0 else ACTIVE_PAGE_BOOST / 2
             ranked = sorted(pool.values(), key=lambda e: e["rank_score"], reverse=True)
+            ranked, rerank_mode = apply_rerank(
+                body.question, ranked, self.reranker(), self.rerank_settings, language_of
+            )
             if contextual:
                 ranked = contexts + [
                     e for e in ranked if e["id"] not in {c["id"] for c in contexts}
@@ -758,6 +773,17 @@ class UnifiedIndex:
                 duplicate = next(
                     (p for p in deduplicated if duplicate_evidence(p, item)), None
                 )
+                near = None
+                if duplicate is None and self.dedupe_threshold > 0:
+                    near = next(
+                        (p for p in deduplicated if is_near_duplicate(p, item, self.dedupe_threshold)), None
+                    )
+                    if near is not None and item["id"] not in {e["id"] for e in explicit}:
+                        remember_duplicate(near, item)
+                        excluded.append(
+                            {"id": item["id"], "material_id": item["material_id"], "reason": "NEAR_DUPLICATE_TEXT"}
+                        )
+                        continue
                 if duplicate and item["id"] not in {e["id"] for e in explicit}:
                     excluded.append(
                         {
@@ -824,6 +850,7 @@ class UnifiedIndex:
                 "debug": {
                     "query": body.question,
                     "context_state": "VIEWPORT" if contexts else "COURSE",
+                    "rerank": rerank_mode,
                     "context_source_ids": [e["id"] for e in contexts],
                     "candidate_ids": [e["id"] for e in ranked],
                     "selected_ids": list(selected_ids),

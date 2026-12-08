@@ -151,8 +151,15 @@ class UnifiedRunner:
     def search(self, ctx, question):
         body = self._Search(course_id=ctx["course_id"], materials=ctx["materials"], question=question, strategy="aligned")
         out = self.index.search(body)
-        items = [item_from_location(ctx["names"][e["material_id"]], e["location"], e.get("rank_score")) for e in out["evidence"]]
-        return items, {"clarification": bool(out.get("clarification"))}
+        items = []
+        for e in out["evidence"]:
+            item = item_from_location(ctx["names"][e["material_id"]], e["location"], e.get("rank_score"))
+            if "rerank" in e:
+                item["rerank"] = e["rerank"]
+            if e.get("duplicates"):
+                item["duplicates"] = len(e["duplicates"])
+            items.append(item)
+        return items, {"clarification": bool(out.get("clarification")), "rerank_mode": out.get("debug", {}).get("rerank")}
 
     def warm(self):
         self.index.c.embedder.embed_query("warm up")
