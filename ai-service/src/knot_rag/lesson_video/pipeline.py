@@ -101,6 +101,7 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
                 for b in script.beats],
             "model": services.model_name, "closing_checked": script.closing_checked, "scenes": len(chapters),
             "elapsed_seconds": round(time.monotonic() - started, 1), "created_at": time.time(),
+            "marks": [{"material_id": c["material_id"], "page": c["page"], "start_ms": c["start_ms"]} for c in page_chapters],
             "pages": [{"material_id": r["material_id"], "page": r["page"], "label": r["label"]} for r, _, _ in pages],
         }
         final = store.artifact_dir(key)

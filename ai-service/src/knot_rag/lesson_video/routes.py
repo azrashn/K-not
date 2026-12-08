@@ -125,6 +125,14 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
             raise HTTPException(404, "Job not found.")
         return job
 
+    @router.get("")
+    def list_jobs(user_id: str, course_id: str) -> dict:
+        """Newest first, at most 20: one user's records in one course (the backend filters again)."""
+        if not cfg.enabled:
+            return {"jobs": []}
+        mine = [store().public(j) for j in store().all() if j["user_id"] == user_id and j["course_id"] == course_id]
+        return {"jobs": sorted(mine, key=lambda j: j["created_at"], reverse=True)[:20]}
+
     @router.get("/{job_id}")
     def get(job_id: str) -> dict:
         return store().public(job_or_404(job_id))

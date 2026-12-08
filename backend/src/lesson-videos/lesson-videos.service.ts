@@ -1,0 +1,173 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { AiServiceClient } from '../ai/ai-client';
+import { ApiError, notFound } from '../common/errors';
+import type { AuthUser } from '../common/request-context';
+import { RateLimiter } from '../common/rate-limit';
+import { APP_CONFIG, AppConfig } from '../config/config';
+import { AccessService } from '../courses/access.service';
+import { KnowledgeService } from '../knowledge/knowledge.service';
+import { JOB_ID, lessonFilePath, LessonFile, verifyLessonFile } from './signed';
+
+export const FAILURE_TEXT: Record<string, string> = {
+  NO_GROUNDED_NARRATION: 'Bu sayfa için kaynağa dayalı bir anlatım çıkarılamadı.',
+  NO_PAGE_TEXT: 'Bu sayfada okunabilir metin yok; anlatım çıkarılamadı.',
+  SOURCE_UNREADABLE: 'Kaynak sayfa okunamadı.',
+  TIMEOUT: 'Model zamanında yanıt vermedi. Biraz sonra yeniden dene.',
+  UNAVAILABLE: 'Anlatımı yazan yerel model şu anda yanıt vermiyor.',
+  MODEL_UNAVAILABLE: 'Anlatımı yazan yerel model kurulu değil.',
+  TTS_UNAVAILABLE: 'Ses motoru hazır değil.',
+  FFMPEG_UNAVAILABLE: 'Video aracı (ffmpeg) kurulu değil.',
+  FFMPEG_FAILED: 'Video birleştirilemedi.',
+  FFMPEG_TIMEOUT: 'Video birleştirme zaman aşımına uğradı.',
+  RENDER_FAILED: 'Sayfa görüntüsü hazırlanamadı.',
+  RESTARTED: 'Sunucu yeniden başladığı için iş yarıda kaldı. Yeniden iste.',
+};
+const GENERIC_FAILURE = 'Video hazırlanamadı.';
+const QUOTA_TEXT: Record<string, string> = {
+  ACTIVE_JOB_EXISTS: 'Hazırlanan bir videon var. O bitince yenisini isteyebilirsin.',
+  HOURLY_LIMIT: 'Bu saat için video hakkın doldu. Biraz sonra yeniden dene.',
+};
+
+export interface CreateInput {
+  pages: { material_id: string; page: number }[];
+  question?: string;
+  lang?: 'tr' | 'en';
+  answer_text?: string;
+}
+
+const clip = (v: string, n: number) => (v.length > n ? v.slice(0, n - 1) + '…' : v);
+
+@Injectable()
+export class LessonVideosService {
+  private readonly createLimiter = new RateLimiter(10);
+  private readonly readLimiter = new RateLimiter(240);
+  private readonly fileLimiter = new RateLimiter(600);
+
+  constructor(
+    private readonly ai: AiServiceClient,
+    private readonly access: AccessService,
+    private readonly knowledge: KnowledgeService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  get enabled(): boolean {
+    return this.config.lessonVideoEnabled && Boolean(this.config.ttsUrlSecret);
+  }
+
+  async status(user: AuthUser, course: string, lang: 'tr' | 'en' = 'tr') {
+    await this.access.requireMember(user, course);
+    if (!this.enabled) return { available: false, reasons: [this.config.lessonVideoEnabled ? 'URL_SECRET_MISSING' : 'DISABLED'] };
+    const r = await this.ai.call('GET', `/api/v1/lesson-videos/status?lang=${lang}`, { timeoutMs: 4000 });
+    if (r.kind !== 'response' || r.status !== 200) return { available: false, reasons: ['AI_SERVICE_UNREACHABLE'] };
+    return { available: r.body?.available === true, reasons: Array.isArray(r.body?.reasons) ? r.body.reasons : [], limits: r.body?.limits };
+  }
+
+  async create(user: AuthUser, course: string, input: CreateInput): Promise<{ jobId: string }> {
+    await this.access.requireMember(user, course);
+    if (!this.enabled) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Anlatımlı video bu kurulumda kapalı.');
+    if (!this.createLimiter.take(user.id)) throw new ApiError('RATE_LIMITED', 'Biraz bekleyip tekrar deneyin.');
+    const materials = await this.knowledge.materials(user, course);
+    const pages = input.pages.map((p) => {
+      const m = materials.find((x) => x.id === p.material_id && x.status === 'READY' && ['PDF', 'PPTX'].includes(x.kind));
+      if (!m?.row?.storageKey) throw notFound('Material');
+      return {
+        material_id: m.id, version: m.version, storage_key: m.row.storageKey, page: p.page,
+        label: clip(`${m.title.replace(/\.(pdf|pptx)$/i, '')} · s.${p.page}`, 80),
+      };
+    });
+    const r = await this.ai.call('POST', '/api/v1/lesson-videos', {
+      body: { user_id: user.id, course_id: course, pages, question: (input.question ?? '').trim(), lang: input.lang ?? 'tr', answer_text: input.answer_text ?? '' },
+      timeoutMs: 10_000,
+    });
+    if (r.kind === 'timeout') throw new ApiError('PROVIDER_TIMEOUT', 'Video servisi yanıt vermedi.');
+    if (r.kind === 'unreachable') throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video servisine ulaşılamadı.');
+    const code: string = r.body?.error?.code ?? '';
+    if (r.status === 429) throw new ApiError('RATE_LIMITED', QUOTA_TEXT[code] ?? 'Biraz bekleyip tekrar deneyin.');
+    if (r.status === 503) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video üretimi şu anda kullanılamıyor.', { reason: code.replace(/^UNAVAILABLE_/, '') });
+    if (r.status === 422) throw new ApiError('VALIDATION_ERROR', 'Video isteği geçersiz.');
+    if (r.status !== 202 || !JOB_ID.test(String(r.body?.job_id))) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video isteği alınamadı.');
+    return { jobId: r.body.job_id };
+  }
+
+  /** The job record, or a 404 for anything that is not this user's job in this course (no difference between "missing" and "someone else's"). */
+  private async ownedJob(user: AuthUser, course: string, jobId: string): Promise<any> {
+    await this.access.requireMember(user, course);
+    if (!JOB_ID.test(jobId)) throw notFound('Video');
+    const r = await this.ai.call('GET', `/api/v1/lesson-videos/${jobId}`, { timeoutMs: 5000 });
+    if (r.kind === 'timeout' || r.kind === 'unreachable') throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video servisine ulaşılamadı.');
+    const job = r.status === 200 ? r.body : null;
+    if (!job || job.user_id !== user.id || job.course_id !== course) throw notFound('Video');
+    return job;
+  }
+
+  async get(user: AuthUser, course: string, jobId: string) {
+    if (!this.readLimiter.take(user.id)) throw new ApiError('RATE_LIMITED', 'Biraz bekleyip tekrar deneyin.');
+    const job = await this.ownedJob(user, course, jobId);
+    return this.publicJob(course, job);
+  }
+
+  publicJob(course: string, job: any) {
+    const base = {
+      jobId: job.id, status: job.status as string, stage: job.stage ?? null, step: job.step ?? 0, steps: job.steps ?? 4,
+      code: job.code ?? null, message: job.status === 'FAILED' ? FAILURE_TEXT[job.code] ?? GENERIC_FAILURE : null,
+      cached: job.cached === true, createdAt: Math.round((job.created_at ?? 0) * 1000),
+    };
+    if (job.status !== 'READY') return { ...base, result: null, urls: null };
+    const now = Math.floor(Date.now() / 1000);
+    const secret = this.config.ttsUrlSecret!;
+    const url = (f: LessonFile) => lessonFilePath(this.config.ttsPublicPrefix, secret, course, job.id, f, now);
+    const r = job.result ?? {};
+    return {
+      ...base,
+      result: {
+        durationMs: r.duration_ms ?? 0, beats: r.beats ?? 0, dropped: r.dropped ?? 0, lang: r.lang ?? 'tr', voiceLang: r.voice_lang ?? r.lang ?? 'tr',
+        pages: Array.isArray(r.pages) ? r.pages : [], marks: Array.isArray(r.marks) ? r.marks : [],
+      },
+      urls: { file: url('file'), captions: url('captions.vtt'), chapterTrack: url('chapters.vtt') },
+    };
+  }
+
+  async chapters(user: AuthUser, course: string, jobId: string) {
+    const job = await this.ownedJob(user, course, jobId);
+    if (job.status !== 'READY') throw notFound('Video');
+    const r = await this.ai.call('GET', `/api/v1/lesson-videos/${jobId}/chapters`, { timeoutMs: 5000 });
+    if (r.kind !== 'response' || r.status !== 200 || !Array.isArray(r.body)) throw notFound('Video');
+    return {
+      chapters: r.body.map((c: any) => ({
+        scene: c.scene, kind: c.kind, materialId: c.material_id ?? null, page: c.page ?? null, label: c.label ?? '',
+        startMs: c.start_ms, endMs: c.end_ms, lineText: c.line_text ?? null,
+      })),
+    };
+  }
+
+  /** Newest first: this user's finished videos of the course that narrate `materialId` (and `page`). */
+  async list(user: AuthUser, course: string, materialId?: string, page?: number) {
+    await this.access.requireMember(user, course);
+    if (!this.enabled) return { videos: [] };
+    if (!this.readLimiter.take(user.id)) throw new ApiError('RATE_LIMITED', 'Biraz bekleyip tekrar deneyin.');
+    const r = await this.ai.call('GET', `/api/v1/lesson-videos?user_id=${encodeURIComponent(user.id)}&course_id=${encodeURIComponent(course)}`, { timeoutMs: 5000 });
+    if (r.kind !== 'response' || r.status !== 200 || !Array.isArray(r.body?.jobs)) return { videos: [] };
+    const videos = r.body.jobs
+      .filter((j: any) => j.status === 'READY' && j.user_id === user.id && j.course_id === course)
+      .map((j: any) => this.publicJob(course, j))
+      .filter((j: any) => !materialId || j.result?.marks?.some((m: any) => m.material_id === materialId && (page === undefined || m.page === page)));
+    return { videos };
+  }
+
+  /** The file behind a signed URL, or null (bad / expired signature, unknown job): every refusal looks the same. */
+  async file(job: string, name: string, exp: unknown, sig: unknown, range: string | undefined, client: string): Promise<globalThis.Response | null> {
+    if (!this.enabled || !this.fileLimiter.take(client)) return null;
+    if (!verifyLessonFile(this.config.ttsUrlSecret!, job, name, exp, sig, Math.floor(Date.now() / 1000))) return null;
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.config.ragInternalApiToken}` };
+    if (range && /^bytes=\d*-\d*$/.test(range)) headers.Range = range;
+    try {
+      const upstream = await fetch(`${this.config.aiServiceUrl}/api/v1/lesson-videos/${job}/${name}`, {
+        headers, redirect: 'error', signal: AbortSignal.timeout(30_000),
+      });
+      if (!(upstream.status === 200 || upstream.status === 206) || !upstream.body) return null;
+      return upstream;
+    } catch {
+      return null;
+    }
+  }
+}

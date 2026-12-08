@@ -31,6 +31,8 @@ export interface AppConfig {
   ttsUrlSecret: string | null;
   /** Path the browser reaches this API under (the audio URL is built with it). */
   ttsPublicPrefix: string;
+  /** Narrated lesson video (LESSON_VIDEO_ENABLED, default off); URLs are signed with ttsUrlSecret. */
+  lessonVideoEnabled: boolean;
   /** Quiz question engine: "v2" (one model call, code checks; default) or "legacy" (quiz_quality.py). */
   quizEngine: QuizEngine;
   /** Whether quiz/exam questions may come from a video's automatic transcript (QUIZ_TRANSCRIPT_POLICY). */
@@ -108,6 +110,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     ingestionTimeoutMs: int(env, 'INGESTION_TIMEOUT_MS', 10_000, 100),
     ttsUrlSecret: env.TTS_URL_SECRET || null,
     ttsPublicPrefix: (env.TTS_PUBLIC_PREFIX || '/api').replace(/\/+$/, ''),
+    lessonVideoEnabled: bool(env, 'LESSON_VIDEO_ENABLED', false),
     quizEngine: quizEngine(env.QUIZ_ENGINE),
     quizTranscriptPolicy: quizTranscriptPolicy(env.QUIZ_TRANSCRIPT_POLICY),
   };

@@ -15,6 +15,8 @@ import { CoursesController } from './courses/courses.controller';
 import { DocumentsModule } from './documents/documents.module';
 import { VideosModule } from './videos/videos.module';
 import { TtsModule } from './tts/tts.module';
+import { LessonVideosController } from './lesson-videos/lesson-videos.controller';
+import { LessonVideosService } from './lesson-videos/lesson-videos.service';
 import { HealthController } from './health/health.controller';
 import { InternalCallbacksController } from './jobs/internal-callbacks.controller';
 import { JobsService } from './jobs/jobs.service';
@@ -67,7 +69,7 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [CoreModule.forRoot(config), DocumentsModule, VideosModule, TtsModule],
-      controllers: [HealthController, AuthController, CoursesController, AnswersController, InternalCallbacksController, KnowledgeController,LearningController,ExamsController,LimitsController,CoverageController],
+      controllers: [HealthController, AuthController, CoursesController, AnswersController, InternalCallbacksController, KnowledgeController,LearningController,ExamsController,LimitsController,CoverageController,LessonVideosController],
       providers: [
         RagService,
         KnowledgeService,
@@ -76,6 +78,7 @@ export class AppModule implements NestModule {
         LearningService,
         ExamsService,
         CoverageService,
+        LessonVideosService,
         UploadAccessGuard,
         SchedulerService,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
