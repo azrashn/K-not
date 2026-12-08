@@ -11,7 +11,7 @@ export default function StatusTrack({ status }) {
     return (
       <span className="inline-flex items-center gap-2" data-status={status}>
         <span aria-hidden className="size-1.5 rounded-full bg-siki" />
-        <span className="text-[13px] font-medium text-ink-2">{s.label}</span>
+        <span className="text-[14px] font-medium text-ink-2">{s.label}</span>
       </span>
     )
   }
@@ -27,7 +27,7 @@ export default function StatusTrack({ status }) {
           />
         ))}
       </span>
-      <span className={`text-[13px] font-medium ${error ? 'text-kopuk' : status === 'ready' ? 'text-siki' : 'text-ink-2'}`}>{s.label}</span>
+      <span className={`text-[14px] font-medium ${error ? 'text-kopuk' : status === 'ready' ? 'text-siki' : 'text-ink-2'}`}>{s.label}</span>
     </span>
   )
 }

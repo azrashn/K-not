@@ -35,7 +35,7 @@ function ContextStrip({ active, evidence, reduce, onClose }) {
           className="flex items-start gap-3 pr-8"
         >
           {!active ? (
-            <p className="m-0 text-[13.5px] text-ink-3">Bir kaynak etiketine dokunduğunda ilgili sayfa ve kanıt burada açılır.</p>
+            <p className="m-0 text-[14px] text-ink-3">Bir kaynak etiketine dokunduğunda ilgili sayfa ve kanıt burada açılır.</p>
           ) : (
             <>
               <span className="pt-0.5">
@@ -48,9 +48,9 @@ function ContextStrip({ active, evidence, reduce, onClose }) {
                   {active.claim.tag || 'Seçili ifade'}
                   <span className="text-ink-3"> · {gap ? 'yeterli kanıt yok' : partial ? 'kısmen destekleyen kanıt' : evidence ? `kanıt ${evidence.label}` : 'kaynak'}</span>
                 </p>
-                <p className="m-0 mt-0.5 line-clamp-2 text-[14.5px] leading-snug text-ink" style={{ letterSpacing: '-0.008em' }}>{active.claim.text}</p>
+                <p className="m-0 mt-0.5 line-clamp-2 text-[16px] leading-snug text-ink" style={{ letterSpacing: '-0.008em' }}>{active.claim.text}</p>
                 {partial && (
-                  <p className="m-0 mt-2 flex gap-1.5 text-[12.5px] leading-snug text-gevesek">
+                  <p className="m-0 mt-2 flex gap-1.5 text-[14px] leading-snug text-gevesek">
                     <Warning size={14} weight="fill" className="mt-px shrink-0" aria-hidden />
                     <span>{evidence.note}</span>
                   </p>
@@ -69,13 +69,13 @@ export function PageSheet({ page, range, strength, pulse, slide }) {
   const [before, hit, after] = splitPage(page.text, range)
   return (
     <div className="mx-auto w-full max-w-[36rem] rounded-[3px] bg-sheet shadow-[0_1px_2px_rgba(22,24,30,0.08),0_12px_28px_-14px_rgba(22,24,30,0.28)]" data-page={page.page}>
-      <article className={`whitespace-pre-wrap break-words px-7 py-6 text-ink-2 ${slide ? 'text-[14.5px] leading-[1.6]' : 'font-serif text-[15.5px] leading-[1.65]'}`} data-page-text>
+      <article className={`whitespace-pre-wrap break-words px-7 py-6 text-ink-2 ${slide ? 'text-[16px] leading-[1.6]' : 'font-serif text-[16px] leading-[1.65]'}`} data-page-text>
         {before}
         {hit && <mark key={pulse} className="evidence" data-evidence-mark data-strength={strength === 'partial' ? 'partial' : 'full'}>{hit}</mark>}
         {after}
         {!page.text && <span className="italic text-ink-3">Bu sayfada okunabilir metin yok (görsel ya da boş sayfa).</span>}
       </article>
-      <footer className="flex justify-end px-7 pb-4 font-mono text-[11px] text-ink-3 num">{page.page} / {page.page_count}</footer>
+      <footer className="flex justify-end px-7 pb-4 font-mono text-[12px] text-ink-3 num">{page.page} / {page.page_count}</footer>
     </div>
   )
 }
@@ -169,7 +169,7 @@ export default function SourceViewer({ view, setView, active, evidence, pulse, s
               </div>
               <button type="button" className={arrowBtn} disabled={view.page >= total} onClick={() => go(view.page + 1)} aria-label="Sonraki sayfa"><CaretRight size={14} /></button>
             </div>
-            <p className="m-0 mt-1 text-center font-mono text-[11px] text-ink-3 num">sayfa {view.page} / {total}</p>
+            <p className="m-0 mt-1 text-center font-mono text-[12px] text-ink-3 num">sayfa {view.page} / {total}</p>
           </div>
 
           <div className="relative min-h-0 flex-1">
@@ -187,7 +187,7 @@ export default function SourceViewer({ view, setView, active, evidence, pulse, s
                   animate={{ opacity: 1, y: 0, transition: { duration: reduce ? 0.12 : 0.24, ease: EASE_OUT } }}
                   exit={{ opacity: 0, transition: { duration: reduce ? 0.08 : 0.11, ease: EASE_OUT } }}
                 >
-                  {pageRes.loading && <p className="m-0 py-10 text-center text-[13.5px] text-ink-3" role="status">Sayfa yükleniyor…</p>}
+                  {pageRes.loading && <p className="m-0 py-10 text-center text-[14px] text-ink-3" role="status">Sayfa yükleniyor…</p>}
                   {pageRes.error && (
                     <p role="alert" className="m-0 py-10 text-center text-[14px] text-ink-2">
                       {pageRes.error.code === 'NOT_FOUND' ? 'Bu sayfa ya da belge artık mevcut değil (silinmiş olabilir).' : errorText(pageRes.error)}
@@ -207,7 +207,7 @@ export default function SourceViewer({ view, setView, active, evidence, pulse, s
                   animate={{ opacity: 1, y: 0, transition: { duration: 0.2, ease: EASE_OUT } }}
                   exit={{ opacity: 0, transition: { duration: 0.1 } }}
                   onClick={() => setView({ docId: evidence.docId, page: evidence.page, indexingVersion: evidence.indexingVersion })}
-                  className="press absolute bottom-4 left-1/2 inline-flex h-9 -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(22,24,30,0.55)]"
+                  className="press absolute bottom-4 left-1/2 inline-flex h-9 -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(22,24,30,0.55)]"
                 >
                   <ArrowBendDownLeft size={14} /> Kanıta dön <span className="font-mono text-white/70">{evidence.label}</span>
                 </motion.button>
@@ -237,14 +237,14 @@ function NoEvidence({ unsupported, scan, reduce, onAddMaterial }) {
           <circle cx="140" cy="22" r="5" fill="var(--color-paper)" stroke="var(--color-line-strong)" strokeWidth="1.6" strokeDasharray="3 2.6" />
         </svg>
         <h2 className="display m-0 text-[30px] text-ink">{unsupported ? 'Bu iddia için yeterli kanıt yok.' : 'Bu soru için kaynak bulunamadı.'}</h2>
-        <p className="m-0 mt-3 text-[15px] leading-relaxed text-ink-2">
+        <p className="m-0 mt-3 text-[16px] leading-relaxed text-ink-2">
           {unsupported
             ? `Hazır ${scan.count} materyalde bu iddiayı destekleyen yeterli bir bölüm yok. Bilgi doğru olabilir; ama kaynağı olmadığı için K-not onu kanıtlanmış saymaz.`
             : `Hazır ${scan.count} materyalde arama yapıldı; soruyu yanıtlayan bir bölüm bulunamadı. Bu yüzden cevap uydurulmadı.`}
         </p>
-        {scan.groups && <p className="m-0 mt-4 font-mono text-[11.5px] leading-relaxed text-ink-3">Taranan: {scan.groups}</p>}
+        {scan.groups && <p className="m-0 mt-4 font-mono text-[12px] leading-relaxed text-ink-3">Taranan: {scan.groups}</p>}
         {onAddMaterial && (
-          <p className="m-0 mt-5 text-[13.5px] leading-relaxed text-ink-3">
+          <p className="m-0 mt-5 text-[14px] leading-relaxed text-ink-3">
             Bu konuyu kapsayan bir materyal eklersen yanıt doğrudan o sayfaya bağlanır.{' '}
             <button type="button" onClick={onAddMaterial} className="font-medium text-accent underline underline-offset-4 hover:text-accent-deep">Materyal ekle</button>
           </p>

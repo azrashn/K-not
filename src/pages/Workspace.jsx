@@ -145,7 +145,7 @@ export default function Workspace({ courseId }) {
             {turns.length === 0 && (
               <div className="pt-12" data-empty-workspace>
                 <h2 className="display m-0 text-[30px] text-ink sm:text-[36px]">Materyallerine bir soru sor</h2>
-                <p className="m-0 mt-3 max-w-[34rem] text-[15.5px] leading-relaxed text-ink-2">
+                <p className="m-0 mt-3 max-w-[34rem] text-[16px] leading-relaxed text-ink-2">
                   {activeCount > 0
                     ? `Yanıtlar yalnızca bu dersteki hazır ${activeCount} materyalden gelir; her iddia kaynağındaki sayfaya bağlanır.`
                     : 'Bu derste henüz hazır materyal yok. Önce bir PDF yükle; hazır olduğunda soru sorabilirsin.'}

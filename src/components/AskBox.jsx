@@ -25,7 +25,7 @@ export default function AskBox({ onAsk, busy, disabled }) {
             onChange={(e) => setValue(e.target.value)}
             autoComplete="off"
             placeholder={disabled ? 'Soru sormak için önce hazır bir materyal gerekli' : 'Materyallerine bir soru sor'}
-            className="h-9 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
+            className="h-9 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
           />
           <button
             type="submit"

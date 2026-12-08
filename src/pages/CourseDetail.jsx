@@ -115,16 +115,16 @@ export default function CourseDetail({ courseId }) {
     <PageFrame>
       <MobileBar />
       <div className="pt-4 lg:pt-12">
-        <button type="button" onClick={() => navigate('/dersler')} className="press -ml-2 rounded-md px-2 py-1 text-[13.5px] text-ink-3 hover:bg-ink/[0.05] hover:text-ink">← Dersler</button>
+        <button type="button" onClick={() => navigate('/dersler')} className="press -ml-2 rounded-md px-2 py-1 text-[14px] text-ink-3 hover:bg-ink/[0.05] hover:text-ink">← Dersler</button>
         <h1 className="m-0 mt-3 text-[36px] font-semibold tracking-tight text-ink">{c.name}</h1>
-        <p className="m-0 mt-2 text-[14px] text-ink-3"><span className="font-mono text-[12.5px]">{c.code}</span>{c.instructor_name ? ` · ${c.instructor_name}` : ''} · {c.term}</p>
+        <p className="m-0 mt-2 text-[14px] text-ink-3"><span className="font-mono text-[14px]">{c.code}</span>{c.instructor_name ? ` · ${c.instructor_name}` : ''} · {c.term}</p>
 
-        <p className="m-0 mt-6 flex items-center gap-2.5 text-[15.5px] text-ink" role="status" aria-live="polite">
+        <p className="m-0 mt-6 flex items-center gap-2.5 text-[16px] text-ink" role="status" aria-live="polite">
           <span aria-hidden className={`size-2 rounded-full ${r.tone === 'ready' ? 'bg-siki' : r.tone === 'error' ? 'bg-kopuk' : 'bg-accent breathe'}`} />
           <span className="font-medium">{r.text}</span>
           <span className="text-ink-3"><span className="num">{r.ready}</span> / <span className="num">{r.total}</span> PDF hazır</span>
         </p>
-        <p className="m-0 mt-2 max-w-[36rem] text-[14.5px] leading-relaxed text-ink-3">PDF yönetimi. Video, sunum ve metin dosyalarını ortak çalışma alanından ekleyip inceleyebilirsin.</p>
+        <p className="m-0 mt-2 max-w-[36rem] text-[16px] leading-relaxed text-ink-3">PDF yönetimi. Video, sunum ve metin dosyalarını ortak çalışma alanından ekleyip inceleyebilirsin.</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Btn arrow className="group" onClick={() => navigate(`/dersler/${c.id}/ogrenme`)}>Çalışma alanını aç</Btn>
@@ -132,7 +132,7 @@ export default function CourseDetail({ courseId }) {
           <Btn variant="quiet" onClick={() => setUploader((u) => !u)} aria-expanded={uploader}><UploadSimple size={16} /> Materyal ekle</Btn>
           <Btn variant="soft" onClick={() => navigate(`/dersler/${c.id}/videolar`)}>Ders videoları</Btn>
         </div>
-        {r.ready === 0 && <p className="m-0 mt-3 text-[13px] text-ink-3">Çalışma alanına girerek PDF, sunum, metin veya video ekleyebilirsin.</p>}
+        {r.ready === 0 && <p className="m-0 mt-3 text-[14px] text-ink-3">Çalışma alanına girerek PDF, sunum, metin veya video ekleyebilirsin.</p>}
       </div>
 
       <AnimatePresence initial={false}>
@@ -151,14 +151,14 @@ export default function CourseDetail({ courseId }) {
               className={`rounded-2xl px-6 py-8 text-center transition-colors duration-200 ${drag ? 'bg-accent-tint' : 'bg-ink/[0.04]'}`}
             >
               <p className="m-0 text-[16px] font-medium text-ink">PDF bırak ya da seç</p>
-              <p className="m-0 mt-1 text-[13.5px] text-ink-3">Yalnızca metin içeren PDF (en fazla 30 MB). Taranmış sayfalar okunamaz.</p>
+              <p className="m-0 mt-1 text-[14px] text-ink-3">Yalnızca metin içeren PDF (en fazla 30 MB). Taranmış sayfalar okunamaz.</p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <select aria-label="Yüklenecek dosyanın türü" value={docType} onChange={(e) => setDocType(e.target.value)} className="h-9 rounded-[10px] bg-sheet px-2.5 text-[13.5px] text-ink shadow-[0_0_0_1px_var(--color-line)]">
+                <select aria-label="Yüklenecek dosyanın türü" value={docType} onChange={(e) => setDocType(e.target.value)} className="h-9 rounded-[10px] bg-sheet px-2.5 text-[14px] text-ink shadow-[0_0_0_1px_var(--color-line)]">
                   <option value="auto">Tür: dosya adından</option>
                   {DOC_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </select>
                 {instructor && (
-                  <select aria-label="Görünürlük" value={visibility} onChange={(e) => setVisibility(e.target.value)} className="h-9 rounded-[10px] bg-sheet px-2.5 text-[13.5px] text-ink shadow-[0_0_0_1px_var(--color-line)]">
+                  <select aria-label="Görünürlük" value={visibility} onChange={(e) => setVisibility(e.target.value)} className="h-9 rounded-[10px] bg-sheet px-2.5 text-[14px] text-ink shadow-[0_0_0_1px_var(--color-line)]">
                     <option value="PRIVATE">Yalnızca ben</option>
                     <option value="COURSE">Tüm ders</option>
                   </select>
@@ -174,7 +174,7 @@ export default function CourseDetail({ courseId }) {
       {messages.length > 0 && (
         <ul className="m-0 mt-4 list-none space-y-1.5 p-0" aria-live="polite">
           {messages.map((m) => (
-            <li key={m.id} role={m.tone === 'error' ? 'alert' : 'status'} className={`rounded-lg px-3 py-2 text-[13.5px] ${m.tone === 'error' ? 'bg-kopuk-tint text-kopuk' : 'bg-accent-tint text-accent-deep'}`}>{m.text}</li>
+            <li key={m.id} role={m.tone === 'error' ? 'alert' : 'status'} className={`rounded-lg px-3 py-2 text-[14px] ${m.tone === 'error' ? 'bg-kopuk-tint text-kopuk' : 'bg-accent-tint text-accent-deep'}`}>{m.text}</li>
           ))}
         </ul>
       )}
@@ -184,9 +184,9 @@ export default function CourseDetail({ courseId }) {
           {FILTERS.filter((f) => f.id === 'all' || counts[f.id]).map((f) => (
             <button
               key={f.id} role="tab" aria-selected={filter === f.id} type="button" onClick={() => setFilter(f.id)}
-              className={`press h-8 rounded-lg px-3 text-[13.5px] font-medium ${filter === f.id ? 'bg-ink text-white' : 'text-ink-2 hover:bg-ink/[0.06]'}`}
+              className={`press h-8 rounded-lg px-3 text-[14px] font-medium ${filter === f.id ? 'bg-ink text-white' : 'text-ink-2 hover:bg-ink/[0.06]'}`}
             >
-              {f.label} <span className={`ml-1 font-mono text-[11.5px] ${filter === f.id ? 'text-white/60' : 'text-ink-3'}`}>{counts[f.id] || 0}</span>
+              {f.label} <span className={`ml-1 font-mono text-[12px] ${filter === f.id ? 'text-white/60' : 'text-ink-3'}`}>{counts[f.id] || 0}</span>
             </button>
           ))}
         </div>
@@ -194,7 +194,7 @@ export default function CourseDetail({ courseId }) {
         {docsLoading && <LoadState loading />}
         {docsError && !docs && <LoadState error={docsError} onRetry={refresh} />}
         {!docsLoading && docs && list.length === 0 && pending.length === 0 && (
-          <p className="m-0 border-t border-hair py-6 text-[14.5px] text-ink-2">Bu derste henüz materyal yok. “Materyal ekle” ile bir PDF yükle.</p>
+          <p className="m-0 border-t border-hair py-6 text-[16px] text-ink-2">Bu derste henüz materyal yok. “Materyal ekle” ile bir PDF yükle.</p>
         )}
 
         <ul className="m-0 list-none p-0">
@@ -202,8 +202,8 @@ export default function CourseDetail({ courseId }) {
             <li key={p.key} className="border-t border-hair py-3.5" data-pending>
               <span className="flex items-center gap-3">
                 <FilePdf size={20} className="shrink-0 text-ink-3" aria-hidden />
-                <span className="truncate font-mono text-[13px] font-medium text-ink">{p.name}</span>
-                <span className="text-[12.5px] text-ink-3" role="status">Yükleniyor…</span>
+                <span className="truncate font-mono text-[14px] font-medium text-ink">{p.name}</span>
+                <span className="text-[14px] text-ink-3" role="status">Yükleniyor…</span>
               </span>
             </li>
           ))}
@@ -222,20 +222,20 @@ export default function CourseDetail({ courseId }) {
                     <FilePdf size={20} className="shrink-0 text-ink-3" aria-hidden />
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5">
-                        <span className="block truncate font-mono text-[13px] font-medium text-ink" title={m.name}>{m.name}</span>
+                        <span className="block truncate font-mono text-[14px] font-medium text-ink" title={m.name}>{m.name}</span>
                         {m.visibility === 'COURSE'
                           ? <UsersThree size={13} className="shrink-0 text-ink-3" aria-label="Tüm derse açık" />
                           : <LockSimple size={13} className="shrink-0 text-ink-3" aria-label="Yalnızca sana açık" />}
                       </span>
-                      <span className="block text-[12.5px] text-ink-3 md:hidden">{TYPE_LABEL[m.type]} · {m.pages ? `${m.pages} s.` : 'sayfa sayısı okunuyor'} · {m.added}</span>
+                      <span className="block text-[14px] text-ink-3 md:hidden">{TYPE_LABEL[m.type]} · {m.pages ? `${m.pages} s.` : 'sayfa sayısı okunuyor'} · {m.added}</span>
                     </span>
                   </span>
-                  <span className="hidden text-[13px] text-ink-2 md:block">{TYPE_LABEL[m.type]}</span>
+                  <span className="hidden text-[14px] text-ink-2 md:block">{TYPE_LABEL[m.type]}</span>
                   <span className="hidden font-mono text-[12px] text-ink-3 num md:block">{m.pages ? `${m.pages} s.` : '—'}</span>
                   <span className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">
                     <StatusTrack status={m.status} />
                     {m.status !== 'ready' && (
-                      <span className="mt-1 block text-[12.5px] text-ink-3" data-issue>{m.issue || MATERIAL_STATES[m.status]?.hint}</span>
+                      <span className="mt-1 block text-[14px] text-ink-3" data-issue>{m.issue || MATERIAL_STATES[m.status]?.hint}</span>
                     )}
                   </span>
                   <span className="flex items-center justify-self-end gap-1">
@@ -243,7 +243,7 @@ export default function CourseDetail({ courseId }) {
                       <Btn variant="soft" size="sm" disabled={busyRow === m.id} onClick={() => retry(m)}><ArrowClockwise size={15} /> Yeniden dene</Btn>
                     )}
                     {m.status === 'ready' && (
-                      <TextLink className="mr-2 inline-flex items-center gap-1 text-[13.5px]" onClick={() => navigate(`/dersler/${c.id}/calisma`, { openDoc: { id: m.id, page: 1 } })}>
+                      <TextLink className="mr-2 inline-flex items-center gap-1 text-[14px]" onClick={() => navigate(`/dersler/${c.id}/calisma`, { openDoc: { id: m.id, page: 1 } })}>
                         Kaynakta aç <ArrowUpRight size={13} weight="bold" />
                       </TextLink>
                     )}

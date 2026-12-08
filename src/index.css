@@ -32,13 +32,13 @@
   --color-mark-weak: #faebb0;
   --color-mark-line: #d9b43a;
 
-  --color-siki: #1e7a78;
+  --color-siki: #1a6f6d;
   --color-siki-tint: #dcefec;
   --color-siki-line: #9fcfc9;
   --color-gevesek: #8f5400;
   --color-gevesek-tint: #fbf0d9;
   --color-gevesek-line: #e8c887;
-  --color-kopuk: #b4543a;
+  --color-kopuk: #a3472e;
   --color-kopuk-tint: #f8e4dc;
   --color-kopuk-line: #e6b5a4;
 
@@ -56,8 +56,8 @@ body {
   margin: 0;
   overflow: hidden;
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 16px;
+  line-height: 1.6;
   color: var(--color-ink-2);
   background: var(--color-paper);
   -webkit-font-smoothing: antialiased;
