@@ -1,0 +1,621 @@
+[
+ {
+  "document": "c47y3npmkvobvsxduyva21tq9",
+  "title": "Chapter_3 (1)",
+  "ocr_pages": [
+   16,
+   17,
+   18,
+   31,
+   76,
+   147
+  ],
+  "decisions": [
+   {
+    "page": 3,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 1.0,
+    "ocr_score": 1.0
+   },
+   {
+    "page": 10,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 1.0,
+    "ocr_score": 1.0
+   },
+   {
+    "page": 14,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 15,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 16,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 17,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "no_text_layer",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 18,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "no_text_layer",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 19,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 20,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 21,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 28,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 1.0,
+    "ocr_score": 1.0
+   },
+   {
+    "page": 31,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 40,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.85,
+    "ocr_score": 0.85
+   },
+   {
+    "page": 41,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 1.0,
+    "ocr_score": 1.0
+   },
+   {
+    "page": 74,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.96,
+    "ocr_score": 1.0
+   },
+   {
+    "page": 76,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 94,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 1.0,
+    "ocr_score": 1.0
+   },
+   {
+    "page": 123,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 1.0,
+    "ocr_score": 1.0
+   },
+   {
+    "page": 127,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.82,
+    "ocr_score": 0.81
+   },
+   {
+    "page": 140,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 1.0,
+    "ocr_score": 1.0
+   },
+   {
+    "page": 147,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   }
+  ]
+ },
+ {
+  "document": "c9n16kjrqwqe9lpmjt8d9ji4z",
+  "title": "Chapter_4",
+  "ocr_pages": [
+   1,
+   100
+  ],
+  "decisions": [
+   {
+    "page": 1,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 100,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   }
+  ]
+ },
+ {
+  "document": "ck6f50ydv26b15v0ssps3op0w",
+  "title": "Chapter_1",
+  "ocr_pages": [
+   31,
+   32,
+   79,
+   88,
+   90,
+   91
+  ],
+  "decisions": [
+   {
+    "page": 9,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.8,
+    "ocr_score": 0.72
+   },
+   {
+    "page": 10,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.7,
+    "ocr_score": 0.71
+   },
+   {
+    "page": 16,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.9,
+    "ocr_score": 0.85
+   },
+   {
+    "page": 26,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.62,
+    "ocr_score": 0.59
+   },
+   {
+    "page": 31,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 32,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 39,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.71,
+    "ocr_score": 0.71
+   },
+   {
+    "page": 42,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.95,
+    "ocr_score": 0.93
+   },
+   {
+    "page": 48,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.79,
+    "ocr_score": 0.79
+   },
+   {
+    "page": 51,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.49,
+    "ocr_score": 0.49
+   },
+   {
+    "page": 52,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.6,
+    "ocr_score": 0.59
+   },
+   {
+    "page": 68,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.43,
+    "ocr_score": 0.42
+   },
+   {
+    "page": 75,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.84,
+    "ocr_score": 0.83
+   },
+   {
+    "page": 76,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.84,
+    "ocr_score": 0.83
+   },
+   {
+    "page": 77,
+    "page_class": "garbled",
+    "text_source": "layer",
+    "reason": "layer_kept",
+    "layer_score": 0.85,
+    "ocr_score": 0.88
+   },
+   {
+    "page": 79,
+    "page_class": "garbled",
+    "text_source": "ocr",
+    "reason": "ocr_covers_more_terms",
+    "layer_score": 0.71,
+    "ocr_score": 0.87
+   },
+   {
+    "page": 88,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 90,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 91,
+    "page_class": "garbled",
+    "text_source": "ocr",
+    "reason": "ocr_covers_more_terms",
+    "layer_score": 0.8,
+    "ocr_score": 0.91
+   }
+  ]
+ },
+ {
+  "document": "cm80ng3tnyifd896ht0ou9jt0",
+  "title": "Chapter_5",
+  "ocr_pages": [
+   7
+  ],
+  "decisions": [
+   {
+    "page": 7,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 118,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   }
+  ]
+ },
+ {
+  "document": "clebvfe34vsa2i2fjdtpkkr7z",
+  "title": "BST Tree For Midterm",
+  "ocr_pages": [
+   17,
+   20,
+   21,
+   26
+  ],
+  "decisions": [
+   {
+    "page": 1,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 17,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 20,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 21,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 26,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   }
+  ]
+ },
+ {
+  "document": "cua2g0lj385hbghnd9xuzbkvc",
+  "title": "Graphs Part-1 (1)",
+  "ocr_pages": [
+   5,
+   12
+  ],
+  "decisions": [
+   {
+    "page": 1,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 5,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 12,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 30,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   }
+  ]
+ },
+ {
+  "document": "czhxy4btk97e9f79qar5rbcen",
+  "title": "Graphs Part-1 (1)",
+  "ocr_pages": [
+   5,
+   12
+  ],
+  "decisions": [
+   {
+    "page": 1,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 5,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 12,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 30,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   }
+  ]
+ },
+ {
+  "document": "cup5c6mgxlm85zvczy5gj8kqp",
+  "title": "Graphs Part-1 (1)",
+  "ocr_pages": [
+   5,
+   12
+  ],
+  "decisions": [
+   {
+    "page": 1,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 5,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 12,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 30,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   }
+  ]
+ },
+ {
+  "document": "cwh8v3jge93nlh725lw2e0xzm",
+  "title": "Balanced SearchTrees Part-1",
+  "ocr_pages": [
+   15,
+   16
+  ],
+  "decisions": [
+   {
+    "page": 1,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 8,
+    "page_class": "sparse",
+    "text_source": "layer",
+    "reason": "ocr_adds_nothing",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 15,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   },
+   {
+    "page": 16,
+    "page_class": "sparse",
+    "text_source": "ocr",
+    "reason": "ocr_adds_content",
+    "layer_score": null,
+    "ocr_score": null
+   }
+  ]
+ }
+]
