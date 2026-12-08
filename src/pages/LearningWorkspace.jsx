@@ -16,6 +16,8 @@ import MaterialSummary from "../components/MaterialSummary";
 import ClaimSupport from "../components/ClaimSupport";
 import MaterialFind from "../components/MaterialFind";
 import MaterialLinks from "../components/MaterialLinks";
+import LessonVideoControls from "../components/LessonVideo";
+import { chapterLocation, pagesFromEvidence } from "../lib/lesson-video";
 import SelfCheck from "../components/SelfCheck";
 import { ClipboardText } from "@phosphor-icons/react";
 import WorkspaceStart from "../components/WorkspaceStart";
@@ -561,6 +563,11 @@ export default function LearningWorkspace({ courseId }) {
           }
         : null,
     });
+  }
+  // A chapter of a lesson video opens its source page in the viewer.
+  function openChapterPage(c) {
+    const material = materials.find((m) => m.id === c.materialId);
+    openLink({ material_id: c.materialId, location: chapterLocation(c, material) });
   }
   const readyOf = (kinds) => materials.some((m) => m.status === "READY" && kinds.includes(m.kind));
   const hasReadyVideo = readyOf(["VIDEO"]);
@@ -1209,6 +1216,13 @@ export default function LearningWorkspace({ courseId }) {
                     onAutoPlay={() => autoSpoken.current.add(shownTurn)}
                   />
                   <CopyButton text={shownTurn.answer || ""} onError={() => setError("Yanıt kopyalanamadı.")} />
+                  <LessonVideoControls
+                    courseId={courseId}
+                    pages={pagesFromEvidence(shownTurn.evidence, materials)}
+                    question={shownTurn.question || ""}
+                    answerText={shownTurn.answer || ""}
+                    onOpenPage={openChapterPage}
+                  />
                 </div>
               )}
               {/* Yazılı görünümde soru zaten sohbet balonunda: başlıkta ikinci kez çizilmez. */}
@@ -1621,15 +1635,24 @@ export default function LearningWorkspace({ courseId }) {
                 onSource={chooseSegment}
                 onViewportChange={viewportChanged}
                 tools={
-                  hasReadyVideo && shownPage ? (
-                    <MaterialLinks
-                      mode="video"
-                      courseId={courseId}
-                      materialId={selected.id}
-                      page={shownPage}
-                      onOpen={openLink}
-                    />
-                  ) : null
+                  <>
+                    {shownPage && (
+                      <LessonVideoControls
+                        courseId={courseId}
+                        pages={[{ material_id: selected.id, page: shownPage }]}
+                        onOpenPage={openChapterPage}
+                      />
+                    )}
+                    {hasReadyVideo && shownPage ? (
+                      <MaterialLinks
+                        mode="video"
+                        courseId={courseId}
+                        materialId={selected.id}
+                        page={shownPage}
+                        onOpen={openLink}
+                      />
+                    ) : null}
+                  </>
                 }
                 marks={tab === "sayfa" && selected && (() => {
                             const seen = new Set();

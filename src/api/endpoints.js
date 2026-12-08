@@ -8,6 +8,11 @@ export const api = {
   limits: (signal) => request('GET', '/limits', { signal }),
   ttsStatus: (signal) => request('GET', '/tts/status', { signal }),
   tts: (text, lang, signal) => request('POST', '/tts', { body: { text, lang }, signal }),
+  lessonVideoStatus: (courseId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/status`, { signal }),
+  createLessonVideo: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/lesson-videos`, { body, signal }),
+  lessonVideo: (courseId, jobId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/${enc(jobId)}`, { signal }),
+  lessonVideoChapters: (courseId, jobId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/${enc(jobId)}/chapters`, { signal }),
+  lessonVideos: (courseId, materialId, page, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos?material_id=${enc(materialId)}&page=${Number(page) || 1}`, { signal }),
   me: (signal) => request('GET', '/auth/me', { signal }),
 
   courses: (signal, archived = false) => request('GET', '/courses' + (archived ? '?archived=1' : ''), { signal }),
