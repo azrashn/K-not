@@ -1,0 +1,77 @@
+{
+  "_generated": "scripts/export-design-tokens.mjs — elle düzenleme",
+  "light": {
+    "white": "#fffdf8",
+    "paper": "#f6f0e3",
+    "rail": "#efe7d4",
+    "surface": "#fffcf5",
+    "desk": "#eadfc8",
+    "sheet": "#fffcf5",
+    "line": "#dccfb4",
+    "hair": "#e6dcc6",
+    "line-strong": "#b9ae98",
+    "ink": "#2f2b26",
+    "ink-2": "#4a433a",
+    "ink-3": "#6e6556",
+    "accent": "#6d4aa8",
+    "accent-deep": "#553787",
+    "accent-tint": "#ece6f7",
+    "accent-line": "#cdbfe8",
+    "mark": "#f7de7a",
+    "mark-weak": "#faebb0",
+    "mark-line": "#d9b43a",
+    "siki": "#1e7a78",
+    "siki-tint": "#dcefec",
+    "siki-line": "#9fcfc9",
+    "gevesek": "#8f5400",
+    "gevesek-tint": "#fbf0d9",
+    "gevesek-line": "#e8c887",
+    "kopuk": "#b4543a",
+    "kopuk-tint": "#f8e4dc",
+    "kopuk-line": "#e6b5a4"
+  },
+  "dark": {
+    "white": "#26221e",
+    "paper": "#1e1b18",
+    "rail": "#191714",
+    "surface": "#2a2622",
+    "desk": "#161411",
+    "sheet": "#2a2622",
+    "line": "#3a342d",
+    "hair": "#36312b",
+    "line-strong": "#6b6256",
+    "ink": "#f1eadb",
+    "ink-2": "#e4dccb",
+    "ink-3": "#c2b8a4",
+    "accent": "#8b70cc",
+    "accent-deep": "#c4b5ee",
+    "accent-tint": "#2c2640",
+    "accent-line": "#4f4478",
+    "mark": "#6b5e24",
+    "mark-weak": "#4a4220",
+    "mark-line": "#b8a34a",
+    "siki": "#5fc0ba",
+    "siki-tint": "#1f3532",
+    "siki-line": "#2f5b57",
+    "gevesek": "#e0a94f",
+    "gevesek-tint": "#3a2e18",
+    "gevesek-line": "#6b5326",
+    "kopuk": "#e28a72",
+    "kopuk-tint": "#3e241e",
+    "kopuk-line": "#7a4034"
+  },
+  "fonts": {
+    "sans": [
+      "Geist",
+      "Inter"
+    ],
+    "mono": [
+      "JetBrains Mono",
+      "SFMono-Regular"
+    ],
+    "serif": [
+      "Newsreader",
+      "Source Serif 4"
+    ]
+  }
+}
