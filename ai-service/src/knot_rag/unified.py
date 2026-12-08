@@ -134,6 +134,23 @@ class QuizDraft(Explain):
     style_hint: str | None = Field(default=None, max_length=1200)
 
 
+def _slide_ocr() -> dict:
+    """Image-only slide OCR (INGEST_OCR_PAGES=on, RapidOCR from requirements-ocr.txt). Off by default; when
+    the package is missing the slides simply stay empty, as before."""
+    if os.environ.get("INGEST_OCR_PAGES", "").strip().lower() not in {"1", "true", "yes", "on"}:
+        return {}
+    from knot_rag import frame_text
+
+    if not frame_text.available():
+        return {}
+    try:
+        budget = int(os.environ.get("INGEST_OCR_MAX_PAGES", "40"))
+        min_chars = int(os.environ.get("INGEST_OCR_MIN_CHARS", "30"))
+    except ValueError:
+        budget, min_chars = 40, 30
+    return {"ocr": frame_text.read_text, "ocr_budget": max(budget, 0), "ocr_min_chars": max(min_chars, 1)}
+
+
 def chunk_text(text: str, location: dict) -> list[dict]:
     return [
         {
@@ -149,8 +166,36 @@ def chunk_text(text: str, location: dict) -> list[dict]:
     ]
 
 
-def extract_file(kind: str, content: bytes) -> list[dict]:
-    """No archive extraction, macros, embedded links, images or XML entities executed."""
+SLIDE_IMAGE = re.compile(r"\.\./media/[A-Za-z0-9_-]+\.(?:png|jpe?g|bmp|gif|tiff?)", re.I)
+OCR_IMAGES_PER_SLIDE = 6
+
+
+def _slide_images_text(archive, names, target: str, ocr, xml) -> str:
+    rel = "ppt/slides/_rels/" + target.split("/")[-1] + ".rels"
+    if rel not in names:
+        return ""
+    parts: list[str] = []
+    for link in xml(rel):
+        image = link.attrib.get("Target", "")
+        if (link.attrib.get("Type", "").endswith("/image") and link.attrib.get("TargetMode") != "External"
+                and SLIDE_IMAGE.fullmatch(image) and len(parts) < OCR_IMAGES_PER_SLIDE):
+            name = "ppt/" + image[3:]
+            if name in names:
+                try:
+                    value = ocr(archive.read(name))
+                except Exception:  # an unreadable picture is skipped, the slide stays without text
+                    value = ""
+                if value:
+                    parts.append(value)
+    return "\n".join(parts).strip()
+
+
+def extract_file(kind: str, content: bytes, ocr=None, ocr_budget: int = 40, ocr_min_chars: int = 30) -> list[dict]:
+    """No archive extraction, macros, embedded links, images or XML entities executed.
+
+    `ocr` (bytes -> text, Phase H, off unless given) reads the pictures of a slide that has no text of its
+    own. Pictures are only decoded as images, never rendered or executed; at most `ocr_budget` slides per
+    file and OCR_IMAGES_PER_SLIDE pictures per slide are read. Slides with text keep it untouched."""
     if len(content) > EXTRACT_MAX_BYTES:
         raise ValueError(f"File exceeds {EXTRACT_MAX_BYTES // (1024 * 1024)} MiB")
     if kind == "TXT":
@@ -220,6 +265,12 @@ def extract_file(kind: str, content: bytes) -> list[dict]:
                             n.text or ""
                             for n in xml("ppt/" + note[3:]).findall(".//a:t", ns)
                         ).strip()
+            from_image = False
+            if not text and ocr is not None and ocr_budget > 0 and root.findall(".//p:pic", ns):
+                found = _slide_images_text(archive, names, target, ocr, xml)
+                ocr_budget -= 1
+                if len(found) >= ocr_min_chars:
+                    text, from_image = found, True
             if not text and not notes:
                 out.append(
                     {
@@ -228,11 +279,10 @@ def extract_file(kind: str, content: bytes) -> list[dict]:
                     }
                 )
             for section, value in [("slide_text", text), ("speaker_notes", notes)]:
-                out.extend(
-                    chunk_text(
-                        value, {"kind": "slide", "slide": number, "section": section}
-                    )
-                )
+                where = {"kind": "slide", "slide": number, "section": section}
+                if from_image and section == "slide_text":
+                    where["text_source"] = "ocr"  # read from a picture: small errors are possible
+                out.extend(chunk_text(value, where))
         if len(out) > 1000 or sum(len(s["text"]) for s in out) > 600000:
             raise ValueError("Extracted text limit exceeded")
         return out
@@ -890,7 +940,7 @@ def install(app, components, auth):
         try:
             return {
                 "segments": extract_file(
-                    body.kind, base64.b64decode(body.content, validate=True)
+                    body.kind, base64.b64decode(body.content, validate=True), **_slide_ocr()
                 ),
                 "visual_extraction": False,
                 "version": "typed-text-v1",
