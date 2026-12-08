@@ -277,6 +277,8 @@ export class KnowledgeService {
         const pieces = this.pieces(page.text, {
           kind: "page",
           page: page.page,
+          // Set by the ingestion service only for pages read from an image (OCR); absent = text layer.
+          ...(page.text_source === "ocr" ? { text_source: "ocr" } : {}),
         });
         segments.push(
           ...(pieces.length

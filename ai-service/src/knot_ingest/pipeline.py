@@ -161,7 +161,7 @@ class JobRunner:
 
     def _write_artifact(self, handle: JobHandle, artifact) -> str:
         key = pages_artifact_key(handle.document_id, handle.request.document.indexing_version)
-        data = json.dumps(artifact.model_dump(mode="json"), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        data = json.dumps(artifact.model_dump(mode="json", exclude_none=True), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         try:
             self._storage.write_atomic(key, data)
         except Exception as exc:
@@ -202,7 +202,7 @@ class JobRunner:
             chunks = build_chunks(document, req.job_id, layout, chunk_spans(layout, document.document_type),
                                   page_sources=extracted.page_sources)
             check_invariants(layout, chunks)
-            artifact = build_page_artifact(document.document_id, document.indexing_version, layout)
+            artifact = build_page_artifact(document.document_id, document.indexing_version, layout, extracted.page_sources)
 
             stage = Stage.EMBEDDING
             self._enter(handle, stage, 0.4)

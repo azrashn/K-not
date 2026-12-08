@@ -9,6 +9,7 @@ import { PageFrame, Btn } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
 import { useVideoProgress } from "../hooks/useVideoProgress";
 import { videoTime, videoErrorText } from "../lib/video";
+import { OCR_NOTE, fromImage, locationLabel } from "../lib/source-label";
 import DocumentCanvas from "../components/DocumentCanvas";
 import VideoProgressPanel from "../components/VideoProgressPanel";
 import { EmptyState, MaterialRename } from "../components/ProductUI";
@@ -27,14 +28,6 @@ import MaterialProblem from "../components/MaterialProblem";
 import StepBoard from "../components/board/StepBoard";
 import { hasSteps } from "../lib/board/content";
 
-const locationLabel = (l) =>
-  l.kind === "video"
-    ? `${videoTime(l.start_ms / 1000)}–${videoTime(l.end_ms / 1000)}`
-    : l.kind === "page"
-      ? `Sayfa ${l.page}`
-      : l.kind === "slide"
-        ? `Slayt ${l.slide}${l.section === "speaker_notes" ? " · konuşmacı notu" : ""}`
-        : "Metin";
 const watchLabel = {
   WATCHED: "İlgili aralık izlendi",
   PARTIALLY_WATCHED: "İlgili aralık kısmen izlendi",
@@ -75,12 +68,12 @@ function CopyButton({ text, onError }) {
   );
 }
 
-function QuoteBlock({ text, label }) {
+function QuoteBlock({ text, label, note }) {
   const [open, setOpen] = useState(false);
   const clean = String(text ?? "").replace(/(\p{L})-\n(\p{L})/gu, "$1$2");
   const long = clean.length > 420;
   return (
-    <blockquote className="quote-block" data-collapsed={long && !open ? "true" : undefined}>
+    <blockquote className="quote-block" data-collapsed={long && !open ? "true" : undefined} title={note}>
       <span className="quote-label">{label}</span>
       <RichText className="answer-text" text={clean} />
       {long && (
@@ -803,7 +796,7 @@ export default function LearningWorkspace({ courseId }) {
     return (
       <div key={e.id} className="answer-source-group">
         <button onClick={() => openEvidence(e)} className="answer-source" data-kind={e.kind}>
-          <span className="source-badge">
+          <span className="source-badge" title={fromImage(e.location) ? OCR_NOTE : undefined}>
             [{e.n}] {e.kind} · {locationLabel(e.location)}
           </span>
           <strong>{e.title}</strong>
@@ -1309,6 +1302,7 @@ export default function LearningWorkspace({ courseId }) {
                         <QuoteBlock
                           text={t.answer}
                           label={"KAYNAKTAN ALINTI" + ((primary[0] || evidence[0]) ? " · " + locationLabel((primary[0] || evidence[0]).location) : "")}
+                          note={fromImage((primary[0] || evidence[0])?.location) ? OCR_NOTE : undefined}
                         />
                       ) : (
                         <RichText
@@ -1717,7 +1711,7 @@ export default function LearningWorkspace({ courseId }) {
               className="source-transcript"
               open
             >
-              <summary>
+              <summary title={fromImage(source.location) ? OCR_NOTE : undefined}>
                 {videoId ? "Transkript" : "Çıkarılan kaynak metni"} ·{" "}
                 {locationLabel(source.location)}
               </summary>

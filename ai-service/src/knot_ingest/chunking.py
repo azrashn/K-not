@@ -77,12 +77,14 @@ def layout_pages(page_texts: list[str]) -> DocumentLayout:
     return DocumentLayout(PAGE_SEPARATOR.join(page_texts), pages)
 
 
-def build_page_artifact(document_id: str, indexing_version: str, layout: DocumentLayout) -> PageArtifact:
+def build_page_artifact(document_id: str, indexing_version: str, layout: DocumentLayout,
+                        page_sources: tuple[str, ...] = ()) -> PageArtifact:
     return PageArtifact(
         document_id=document_id,
         indexing_version=indexing_version,
         page_count=len(layout.pages),
-        pages=[PageText(page=p.page, char_start=p.start, char_end=p.end, text=layout.text[p.start:p.end])
+        pages=[PageText(page=p.page, char_start=p.start, char_end=p.end, text=layout.text[p.start:p.end],
+                        text_source="ocr" if page_sources[p.page - 1:p.page] == ("ocr",) else None)
                for p in layout.pages],
     )
 

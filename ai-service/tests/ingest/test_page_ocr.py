@@ -257,3 +257,14 @@ def test_an_unknown_engine_is_rejected_before_any_program_runs():
         runner_for("cloud")
     with pytest.raises(ValueError):
         ocr_pages(b"%PDF-1.4", [1], "tur+eng", 200, engine="cloud")
+
+
+def test_the_page_artifact_marks_only_ocr_pages_and_is_unchanged_without_them():
+    from knot_ingest.chunking import build_page_artifact
+
+    layout = layout_pages(["one", "two", "three"])
+    plain = build_page_artifact("d", "c1", layout).model_dump(mode="json", exclude_none=True)
+    assert all("text_source" not in p for p in plain["pages"])
+    assert plain == build_page_artifact("d", "c1", layout, (LAYER, LAYER, LAYER)).model_dump(mode="json", exclude_none=True)
+    marked = build_page_artifact("d", "c1", layout, (LAYER, OCR, LAYER)).model_dump(mode="json", exclude_none=True)
+    assert [p.get("text_source") for p in marked["pages"]] == [None, "ocr", None]
