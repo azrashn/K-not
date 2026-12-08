@@ -16,6 +16,7 @@ export const FAILURE_TEXT: Record<string, string> = {
   UNAVAILABLE: 'Anlatımı yazan yerel model şu anda yanıt vermiyor.',
   MODEL_UNAVAILABLE: 'Anlatımı yazan yerel model kurulu değil.',
   TTS_UNAVAILABLE: 'Ses motoru hazır değil.',
+  TTS_PROVIDER_FAILED: 'Ses servisi yanıt vermedi; video hazırlanamadı.',
   FFMPEG_UNAVAILABLE: 'Video aracı (ffmpeg) kurulu değil.',
   FFMPEG_FAILED: 'Video birleştirilemedi.',
   FFMPEG_TIMEOUT: 'Video birleştirme zaman aşımına uğradı.',

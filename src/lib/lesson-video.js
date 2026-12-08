@@ -20,6 +20,9 @@ export const REASON_TEXT = {
   PIPER_MISSING: 'Ses motoru (Piper) kurulu değil.',
   TTS_NOT_CONFIGURED: 'Ses motoru ayarlanmamış.',
   VOICE_MISSING: 'Ses dosyası bulunamadı.',
+  EXTERNAL_NOT_APPROVED: 'Dış ses servisi için harcama onayı verilmemiş.',
+  GEMINI_KEY_MISSING: 'Dış ses servisi anahtarı ayarlı değil.',
+  TTS_PROVIDER_UNKNOWN: 'Ses sağlayıcısı tanınmıyor.',
   MODEL_MISSING: 'Anlatımı yazan yerel model ayarlı değil.',
 }
 

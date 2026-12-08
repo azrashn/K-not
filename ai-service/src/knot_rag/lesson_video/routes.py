@@ -17,7 +17,8 @@ from pydantic import ConfigDict, Field
 
 from knot_rag.lesson_video.config import LessonVideoSettings
 from knot_rag.lesson_video.store import JOB_ID, JobStore, QuotaError, cache_key
-from knot_rag.lesson_video.worker import PiperNarrator, Worker, llm_settings, production_services
+from knot_rag.lesson_video.voice import VoiceSettings, external_blockers, gemini_voice_id, make_narrator
+from knot_rag.lesson_video.worker import Worker, llm_settings, production_services
 from knot_rag.schemas.common import Identifier, StrictModel
 from knot_rag.tts.piper_voice import piper_installed, voice_files_present
 from knot_rag.tts.settings import TtsSettings
@@ -41,7 +42,15 @@ class LessonVideoRequest(StrictModel):
     answer_text: str = Field(default="", max_length=3000)
 
 
-def unavailable_reasons(settings: LessonVideoSettings, tts: TtsSettings, lang: str = "tr") -> list[str]:
+def voice_identity(voice: VoiceSettings, tts: TtsSettings, lang: str, provider: str | None = None) -> str:
+    """The voice that goes into a video's cache key (provider + model + voice for an external voice)."""
+    if (provider or voice.provider) == "gemini":
+        return gemini_voice_id(voice, lang)
+    return tts.voice_for(lang)
+
+
+def unavailable_reasons(settings: LessonVideoSettings, tts: TtsSettings, lang: str = "tr", voice: VoiceSettings | None = None) -> list[str]:
+    voice = voice or VoiceSettings()
     reasons = []
     if not settings.enabled:
         reasons.append("DISABLED")
@@ -49,10 +58,17 @@ def unavailable_reasons(settings: LessonVideoSettings, tts: TtsSettings, lang: s
         reasons.append("FFMPEG_MISSING")
     if not settings.pdftotext or not settings.pdftoppm:
         reasons.append("POPPLER_MISSING")
-    if not piper_installed():
-        reasons.append("PIPER_MISSING")
+    if voice.provider not in ("piper", "gemini"):
+        reasons.append("TTS_PROVIDER_UNKNOWN")
     elif not tts.configured:
         reasons.append("TTS_NOT_CONFIGURED")
+    elif voice.is_external:
+        reasons.extend(external_blockers(voice))
+        # With a declared Piper fallback the local voice must be ready too; without it Piper is not needed.
+        if voice.fallback == "piper" and (not piper_installed() or (not voice_files_present(tts, tts.voice_for(lang)) and not tts.auto_download)):
+            reasons.append("PIPER_MISSING")
+    elif not piper_installed():
+        reasons.append("PIPER_MISSING")
     elif not voice_files_present(tts, tts.voice_for(lang)) and not tts.auto_download:
         reasons.append("VOICE_MISSING")
     if llm_settings() is None:
@@ -65,9 +81,11 @@ def _error(status: int, code: str) -> JSONResponse:
 
 
 def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSettings | None = None,
-            services_factory=None) -> None:
+            services_factory=None, voice: VoiceSettings | None = None) -> None:
     cfg = settings or LessonVideoSettings()
     tts_cfg = tts or TtsSettings()
+    voice_cfg = voice or VoiceSettings()
+    narrators: dict[str, object] = {}  # one narrator per provider: the spend guard keeps its total
     holder: dict[str, object] = {}
 
     def store() -> JobStore:
@@ -75,7 +93,7 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
             holder["store"] = JobStore(cfg)
         return holder["store"]  # type: ignore[return-value]
 
-    def factory():
+    def factory(provider: str | None = None):
         from knot_rag.visuals import Visual, source_pdf
 
         def resolve(ref: dict):
@@ -85,11 +103,14 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
 
         if services_factory is not None:
             return services_factory(resolve)
-        return production_services(resolve, PiperNarrator(tts_cfg))
+        chosen = provider or voice_cfg.provider
+        if chosen not in narrators:
+            narrators[chosen] = make_narrator(voice_cfg, tts_cfg, chosen)
+        return production_services(resolve, narrators[chosen])
 
     def worker() -> Worker:
         if "worker" not in holder:
-            holder["worker"] = Worker(cfg, store(), factory)
+            holder["worker"] = Worker(cfg, store(), factory, voice_cfg, tts_cfg)
             holder["worker"].start()  # type: ignore[attr-defined]
         return holder["worker"]  # type: ignore[return-value]
 
@@ -97,21 +118,21 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
 
     @router.get("/status")
     def status(lang: Literal["tr", "en"] = "tr") -> dict:
-        reasons = unavailable_reasons(cfg, tts_cfg, lang)
+        reasons = unavailable_reasons(cfg, tts_cfg, lang, voice_cfg)
         return {"available": not reasons, "reasons": reasons, "limits": {
             "max_pages": cfg.max_pages, "max_beats": cfg.max_beats, "per_user_active": cfg.per_user_active,
             "per_user_hourly": cfg.per_user_hourly, "retention_days": cfg.retention_days}}
 
     @router.post("", status_code=202)
     def create(body: LessonVideoRequest):
-        reasons = unavailable_reasons(cfg, tts_cfg, body.lang)
+        reasons = unavailable_reasons(cfg, tts_cfg, body.lang, voice_cfg)
         if reasons:
             return _error(503, "UNAVAILABLE_" + reasons[0])
         pages = [p.model_dump() for p in body.pages[: cfg.max_pages]]
         model = (llm_settings() or ("", ""))[1]
-        key = cache_key(body.course_id, pages, body.question, body.lang, model, tts_cfg.voice_for(body.lang), cfg)
+        key = cache_key(body.course_id, pages, body.question, body.lang, model, voice_identity(voice_cfg, tts_cfg, body.lang), cfg)
         request = {"pages": pages, "question": body.question, "lang": body.lang, "answer_text": body.answer_text,
-                   "course_id": body.course_id}
+                   "course_id": body.course_id, "model": model}
         try:
             job = store().create(body.user_id, body.course_id, request, key)
         except QuotaError as exc:

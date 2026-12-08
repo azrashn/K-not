@@ -99,6 +99,8 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
                 {"say": b.say, "page": pages[b.page_index][0]["page"], "support": b.support,
                  "line_text": pages[b.page_index][2].lines[b.line_index].text if b.line_index is not None else None}
                 for b in script.beats],
+            "voice": (services.narrator.identity(script.voice_lang) if hasattr(services.narrator, "identity")
+                      else {"provider": "piper", "voice": ""}),
             "model": services.model_name, "closing_checked": script.closing_checked, "scenes": len(chapters),
             "elapsed_seconds": round(time.monotonic() - started, 1), "created_at": time.time(),
             "marks": [{"material_id": c["material_id"], "page": c["page"], "start_ms": c["start_ms"]} for c in page_chapters],
