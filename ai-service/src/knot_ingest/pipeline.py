@@ -20,7 +20,8 @@ from knot_ingest.callbacks import EventEmitter, Heartbeat
 from knot_ingest.chunking import build_chunks, build_page_artifact, check_invariants, chunk_spans, layout_pages
 from knot_ingest.errors import IngestFailure, JobAborted
 from knot_ingest.extraction import extract_pdf
-from knot_ingest.ocr import OcrOptions
+from knot_ingest.ocr import OcrOptions, runner_for
+from knot_ingest.pages import PageThresholds
 from knot_ingest.schemas import EventType, IngestErrorCode as E, IngestionJobRequest, JobError, JobResult, Stage
 from knot_ingest.storage import LocalStorage, UnsafeStorageKey, pages_artifact_key
 from knot_rag.errors import ConfigurationError
@@ -63,6 +64,10 @@ class RunnerSettings:
     ocr_languages: str = "tur+eng"
     ocr_dpi: int = 200
     ocr_max_pages: int = 40
+    ocr_pages: bool = False
+    ocr_engine: str = "tesseract"
+    ocr_min_chars: int = 30
+    ocr_margin: float = 0.05
 
 
 class JobRunner:
@@ -180,9 +185,13 @@ class JobRunner:
 
             self._enter(handle, Stage.EXTRACTING, 0.05)
             data = self._read_source(req)
-            ocr = (OcrOptions(languages=self._s.ocr_languages, dpi=self._s.ocr_dpi, max_pages=self._s.ocr_max_pages)
-                   if self._s.ocr_enabled else None)
+            ocr = (OcrOptions(languages=self._s.ocr_languages, dpi=self._s.ocr_dpi, max_pages=self._s.ocr_max_pages,
+                              run=runner_for(self._s.ocr_engine), pages=self._s.ocr_pages,
+                              thresholds=PageThresholds(min_chars=self._s.ocr_min_chars, margin=self._s.ocr_margin))
+                   if (self._s.ocr_enabled or self._s.ocr_pages) else None)
             extracted = extract_pdf(data, max_pages=self._s.max_pages, max_empty_page_ratio=self._s.max_empty_page_ratio, ocr=ocr)
+            for decision in extracted.decisions:  # why each sparse/garbled page kept its layer or took OCR; no text
+                log.info("ingest.page.decided", extra={**ctx, **decision.log_fields()})
             page_count = extracted.page_count
             self._enter(handle, Stage.EXTRACTING, 0.2, JobResult(page_count=page_count))
 
@@ -190,7 +199,8 @@ class JobRunner:
             self._enter(handle, stage, 0.3)
             document = req.document.model_copy(update={"page_count": page_count})
             layout = layout_pages(extracted.page_texts)
-            chunks = build_chunks(document, req.job_id, layout, chunk_spans(layout, document.document_type))
+            chunks = build_chunks(document, req.job_id, layout, chunk_spans(layout, document.document_type),
+                                  page_sources=extracted.page_sources)
             check_invariants(layout, chunks)
             artifact = build_page_artifact(document.document_id, document.indexing_version, layout)
 
