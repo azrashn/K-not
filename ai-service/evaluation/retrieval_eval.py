@@ -301,6 +301,7 @@ def run(args) -> dict:
                          "top": returned[:3], **extra})
         return {
             "meta": {
+                **_device_info(),
                 "date": date.today().isoformat(), "label": args.label, "pipeline": runner.name,
                 "git_commit": git_commit(), "dataset": Path(args.dataset).name,
                 "dataset_sha256_12": hashlib.sha256(Path(args.dataset).read_bytes()).hexdigest()[:12],
@@ -317,6 +318,21 @@ def run(args) -> dict:
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _device_info() -> dict:
+    """Torch build and, on a CUDA machine, the GPU and its peak memory use during this run (None = no torch/CUDA)."""
+    try:
+        import torch  # noqa: PLC0415
+
+        cuda = torch.cuda.is_available()
+        return {
+            "torch": torch.__version__,
+            "gpu": torch.cuda.get_device_name(0) if cuda else None,
+            "gpu_peak_mb": round(torch.cuda.max_memory_allocated() / 2**20) if cuda else None,
+        }
+    except Exception:  # noqa: BLE001 - informational only
+        return {"torch": None, "gpu": None, "gpu_peak_mb": None}
+
+
 def write_report(report: dict, out_dir: Path) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = report["meta"]
@@ -329,7 +345,8 @@ def write_report(report: dict, out_dir: Path) -> tuple[Path, Path]:
         f"# Arama ölçümü: {meta['label']} ({meta['date']})", "",
         f"- Hat: `{meta['pipeline']}` · k = {meta['k_context']} · gömme modeli: `{meta['embedding_model']}`",
         f"- Veri: `{meta['dataset']}` (sha256 {meta['dataset_sha256_12']}) · çalışan soru: {meta['n_run']}/{meta['n_questions_in_dataset']} · {skipped}",
-        f"- Kod: `{meta['git_commit']}` · bayraklar: {flags}", "",
+        f"- Kod: `{meta['git_commit']}` · bayraklar: {flags}",
+        f"- Cihaz: torch {meta.get('torch')} · GPU: {meta.get('gpu') or 'yok (CPU)'} · GPU tepe bellek: {meta.get('gpu_peak_mb') if meta.get('gpu_peak_mb') is not None else '—'} MB", "",
         rm.render_table(report), "",
     ]
     mpath.write_text("\n".join(md), encoding="utf-8")

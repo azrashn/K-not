@@ -50,3 +50,17 @@ makine yük altındayken değişir.
 - E: arayüzde kaynak rozetinde tür gösterimi yapılmadı; unified indeksine `document_type` taşınmadı (backend değişikliği gerekir).
 - F, `RetrievalService` hattına eklenmedi (yalnızca unified).
 - `rag` hattına yeniden sıralama eklenmedi.
+
+## GPU'da yeniden ölçüm (RTX 5060 Laptop, 8 GB; torch 2.11.0+cu128; ayrı sanal ortam, uygulamanın `.venv`'ine dokunulmadı)
+Raporlar: `retrieval-2026-12-09-gpu-*`. Sıralama kalitesi CPU'dakiyle aynı; fark gecikme ve bellekte.
+
+| Konfig (GPU) | cross_lingual h@1/h@3 | exact_term h@1/h@3 | paraphrase h@1/h@3 | video h@1/h@3 | no_answer yanlış poz. | hit@1 | hit@3 | MRR | p50 ms | p95 ms | GPU tepe MB |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| taban (e5 GPU'da) | 0.39/0.46 | 0.79/0.93 | 0.53/0.60 | 0.73/0.82 | 0.625 | 0.559 | 0.647 | 0.613 | 189 | 1711 | 458 |
+| **+D çekimser, 20 aday** | 0.46/0.50 | 0.86/0.93 | 0.60/0.60 | 0.73/0.82 | 0.625 | **0.618** | **0.662** | **0.657** | 451 | 2353 | 2887 |
+| +D çekimser, 10 aday | 0.46/0.50 | 0.79/0.93 | 0.60/0.60 | 0.73/0.82 | 0.625 | 0.603 | 0.662 | 0.645 | 346 | 1989 | 2787 |
+
+- GPU'da yeniden sıralamanın bedeli p50 +0.26 s, p95 +0.64 s; tepe GPU belleği ~2.9 GB (e5 ile birlikte, 8 GB'a rahat sığar; Ollama ve Piper ile birlikte ölçülmedi).
+- 10 aday exact_term'i geri düşürüyor (0.86 → 0.79), kazancı küçültüyor: 20 kalsın.
+- Güncel öneri: GPU'lu makinede `RERANK_ENABLED=true` (çekimser, 20 aday) açılabilir. Kod varsayılanı yine KAPALI, çünkü CPU'lu bir makinede
+  p50 ~3.7 s olur. Açmadan önce Ollama ile birlikte VRAM kontrolü yapılmalı. Kazanç yine küçük (hit@1 +0.06); paraphrase hit@3 artmadı.
