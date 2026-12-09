@@ -41,6 +41,8 @@ export const api = {
   knowledgeFile: (courseId, id) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(id)}/file`, { as: 'blob' }),
   knowledgeSource: (courseId, id, segment, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(id)}/sources/${enc(segment)}`, { signal }),
   knowledgeAnswer: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/answers`, { body, signal }),
+  // Tahta adımları cevaptan sonra ayrı istenir (steps_status 'PENDING').
+  knowledgeAnswerSteps: (courseId, answerId) => request('POST', `/courses/${enc(courseId)}/knowledge/answers/${enc(answerId)}/steps`),
   knowledgePractice: (courseId, conversation) => request('POST', `/courses/${enc(courseId)}/knowledge/practice`, { body: { conversation_id: conversation } }),
   materialFind: (courseId, materialId, q, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/find?q=${enc(q)}`, { signal }),
   materialLinks: (courseId, materialId, { page, timeMs } = {}, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/links?${page != null ? 'page=' + enc(page) : 'time_ms=' + enc(Math.round(timeMs))}`, { signal }),

@@ -276,6 +276,15 @@ export class KnowledgeController {
   ) {
     return this.knowledge.ask(u, p.courseId, body);
   }
+  @Post("answers/:id/steps")
+  @HttpCode(200)
+  answerSteps(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") course: string,
+    @Param("id") id: string,
+  ) {
+    return this.knowledge.answerSteps(u, course, id);
+  }
   @Post("search")
   @HttpCode(200)
   search(

@@ -94,6 +94,14 @@ class Explain(StrictModel):
     selected_text: str | None = Field(default=None, max_length=1500)
     # Where the backend searched; decides how "nothing found" is worded.
     scope: Literal["course", "active", "selected"] | None = None
+    # True: answer now, board steps are asked for later with /explain/steps.
+    defer_steps: bool = False
+
+
+class BoardStepsRequest(StrictModel):
+    question: str = Field(min_length=1, max_length=2000)
+    evidence: list[dict] = Field(min_length=1, max_length=8)
+    answer: str = Field(min_length=1, max_length=8000)
 
 
 def _extract_limit() -> int:
@@ -915,6 +923,12 @@ def install(app, components, auth):
         from knot_rag.explanations import explain as generate_explanation
 
         return generate_explanation(body)
+
+    @router.post("/explain/steps")
+    def explain_steps(body: BoardStepsRequest):
+        from knot_rag.explanations import deferred_board_steps
+
+        return deferred_board_steps(body.question, body.evidence, body.answer)
 
     @router.post("/exam-text")
     def exam_text(body: ExamFile):

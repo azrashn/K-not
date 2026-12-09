@@ -403,6 +403,29 @@ test("an answer without steps (or with an empty list) stays a text answer", asyn
   expect(show).toBeDisabled();
   expect(show).toHaveAttribute("title", "Tahtada anlatılabilir bir cevap yok");
 });
+
+test("deferred board steps: the answer is shown at once, the button opens when the steps arrive", async () => {
+  api.knowledgeAnswer.mockResolvedValue({ ...answer, conversation_id: "r1", steps: [], steps_status: "PENDING" });
+  let deliver;
+  api.knowledgeAnswerSteps.mockReturnValue(new Promise((resolve) => { deliver = resolve; }));
+  const user = await askWaterExcerpts();
+  expect(api.knowledgeAnswerSteps).toHaveBeenCalledWith("course", "r1");
+  expect(screen.getByRole("button", { name: "Tahta hazırlanıyor…" })).toBeDisabled();
+  deliver({ steps_status: "MODEL", steps: [{ board: "Su buharlaşır", speech: "Su buharlaşır.", formula: null, mark: null, sources: [evidence.id] }] });
+  const show = await screen.findByRole("button", { name: "Tahtada göster" });
+  expect(show).toBeEnabled();
+  // The text the student is reading is not replaced by the board on its own.
+  expect(screen.queryByRole("region", { name: "Tahtada anlatım" })).not.toBeInTheDocument();
+  await user.click(show);
+  expect(screen.getByRole("region", { name: "Tahtada anlatım" })).toBeInTheDocument();
+});
+
+test("deferred board steps that fail leave the written answer and a disabled button", async () => {
+  api.knowledgeAnswer.mockResolvedValue({ ...answer, conversation_id: "r1", steps: [], steps_status: "PENDING" });
+  api.knowledgeAnswerSteps.mockRejectedValue(new Error("down"));
+  await askWaterExcerpts();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Tahtada göster" })).toBeDisabled());
+});
 const video = { id: "video_v", kind: "VIDEO", source_id: "v", title: "Hafta 3 dersi", status: "READY" };
 const videoSegment = { id: "b".repeat(64), text: "TCP SYN gönderir.", location: { kind: "video", start_ms: 312000, end_ms: 340000 } };
 async function openSlide(user) {

@@ -269,6 +269,7 @@ export default function LearningWorkspace({ courseId }) {
 
   // En son tahtada anlatılabilen cevap ("Tahtada göster" düğmesi bunu açar).
   const lastBoardable = [...turns].reverse().find((t) => hasSteps(t)) || null;
+  const boardPending = turns[turns.length - 1]?.steps_status === "PENDING";
   const shownTurn = boardVisible ? boardTurn : turns[Math.min(activeTurn, turns.length - 1)] || null;
   function showOnBoard() {
     const target = shownTurn && hasSteps(shownTurn) ? shownTurn : boardTurn || lastBoardable;
@@ -705,6 +706,7 @@ export default function LearningWorkspace({ courseId }) {
         if (answer.chat_id)
           sessionStorage.setItem(`knot.chat.${courseId}`, answer.chat_id);
         if (!explainTurn) setQuestion("");
+        if (answer.steps_status === "PENDING") void loadBoardSteps(answer);
       }
     } catch (e) {
       if (e.name !== "AbortError") {
@@ -714,6 +716,20 @@ export default function LearningWorkspace({ courseId }) {
     } finally {
       if (activeRequest.current === abort) setBusy(false);
     }
+  }
+  // Cevap ekranda; tahta adımları arkada hazırlanır. Görünüm öğrencinin elinden alınmaz:
+  // adımlar gelince yalnızca "Tahtada göster" açılır.
+  async function loadBoardSteps(answer) {
+    let board;
+    try {
+      board = await api.knowledgeAnswerSteps(courseId, answer.conversation_id);
+    } catch {
+      board = { steps: [], steps_status: "NONE" };
+    }
+    const ready = { ...answer, ...board };
+    if (autoSpoken.current.has(answer)) autoSpoken.current.add(ready);
+    setTurns((old) => old.map((t) => (t === answer ? ready : t)));
+    setFreshAnswer((t) => (t === answer ? ready : t));
   }
   async function remove() {
     if (!selected) return;
@@ -1190,11 +1206,11 @@ export default function LearningWorkspace({ courseId }) {
                   ) : (
                     <button
                       className="board-show"
-                      disabled={!(boardTurn || lastBoardable)}
-                      title={boardTurn || lastBoardable ? "Cevabı tahtada anlat" : "Tahtada anlatılabilir bir cevap yok"}
+                      disabled={boardPending || !(boardTurn || lastBoardable)}
+                      title={boardPending ? "Tahta adımları hazırlanıyor" : boardTurn || lastBoardable ? "Cevabı tahtada anlat" : "Tahtada anlatılabilir bir cevap yok"}
                       onClick={showOnBoard}
                     >
-                      Tahtada göster
+                      {boardPending ? "Tahta hazırlanıyor…" : "Tahtada göster"}
                     </button>
                   )}
                 </div>
