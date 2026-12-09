@@ -1,0 +1,2381 @@
+{
+  "meta": {
+    "torch": "2.11.0+cu128",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU",
+    "gpu_peak_mb": 2887,
+    "date": "2026-12-09",
+    "label": "gpu-d-cekimser",
+    "pipeline": "unified",
+    "git_commit": "dbe098c",
+    "dataset": "retrieval_labeled_v1.json",
+    "dataset_sha256_12": "d1ffaba7ad87",
+    "n_questions_in_dataset": 76,
+    "n_run": 76,
+    "skipped": [],
+    "k_context": 6,
+    "embedding_model": "intfloat/multilingual-e5-small",
+    "flags": {
+      "EMBEDDING_MODEL": "intfloat/multilingual-e5-small",
+      "RAG_AUTH_DISABLED": "true",
+      "RERANK_ENABLED": "true"
+    },
+    "index_copied": true,
+    "python": "3.14.2"
+  },
+  "breakdown": {
+    "overall": {
+      "n": 76,
+      "n_answerable": 68,
+      "n_no_answer": 8,
+      "hit@1": 0.6176,
+      "hit@3": 0.6618,
+      "hit@k": 0.75,
+      "k": 6,
+      "mrr": 0.6566,
+      "no_answer_abstained": 0.375,
+      "no_answer_false_positive": 0.625,
+      "latency_p50_ms": 450.8,
+      "latency_p95_ms": 2353.1
+    },
+    "by_kind": {
+      "cross_lingual": {
+        "n": 28,
+        "n_answerable": 28,
+        "n_no_answer": 0,
+        "hit@1": 0.4643,
+        "hit@3": 0.5,
+        "hit@k": 0.5714,
+        "k": 6,
+        "mrr": 0.497,
+        "no_answer_abstained": null,
+        "no_answer_false_positive": null,
+        "latency_p50_ms": 347.9,
+        "latency_p95_ms": 1170.3
+      },
+      "exact_term": {
+        "n": 14,
+        "n_answerable": 14,
+        "n_no_answer": 0,
+        "hit@1": 0.8571,
+        "hit@3": 0.9286,
+        "hit@k": 1.0,
+        "k": 6,
+        "mrr": 0.9107,
+        "no_answer_abstained": null,
+        "no_answer_false_positive": null,
+        "latency_p50_ms": 469.3,
+        "latency_p95_ms": 1644.3
+      },
+      "no_answer": {
+        "n": 8,
+        "n_answerable": 0,
+        "n_no_answer": 8,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@k": null,
+        "k": 6,
+        "mrr": null,
+        "no_answer_abstained": 0.375,
+        "no_answer_false_positive": 0.625,
+        "latency_p50_ms": 64.0,
+        "latency_p95_ms": 1484.0
+      },
+      "paraphrase": {
+        "n": 15,
+        "n_answerable": 15,
+        "n_no_answer": 0,
+        "hit@1": 0.6,
+        "hit@3": 0.6,
+        "hit@k": 0.7333,
+        "k": 6,
+        "mrr": 0.63,
+        "no_answer_abstained": null,
+        "no_answer_false_positive": null,
+        "latency_p50_ms": 1330.8,
+        "latency_p95_ms": 2528.6
+      },
+      "video": {
+        "n": 11,
+        "n_answerable": 11,
+        "n_no_answer": 0,
+        "hit@1": 0.7273,
+        "hit@3": 0.8182,
+        "hit@k": 0.9091,
+        "k": 6,
+        "mrr": 0.7758,
+        "no_answer_abstained": null,
+        "no_answer_false_positive": null,
+        "latency_p50_ms": 376.2,
+        "latency_p95_ms": 506.4
+      }
+    },
+    "by_lang": {
+      "en->en": {
+        "n": 25,
+        "n_answerable": 23,
+        "n_no_answer": 2,
+        "hit@1": 0.6957,
+        "hit@3": 0.7391,
+        "hit@k": 0.8696,
+        "k": 6,
+        "mrr": 0.7478,
+        "no_answer_abstained": 0.5,
+        "no_answer_false_positive": 0.5,
+        "latency_p50_ms": 1075.0,
+        "latency_p95_ms": 2442.9
+      },
+      "tr->en": {
+        "n": 37,
+        "n_answerable": 31,
+        "n_no_answer": 6,
+        "hit@1": 0.5161,
+        "hit@3": 0.5484,
+        "hit@k": 0.6129,
+        "k": 6,
+        "mrr": 0.5457,
+        "no_answer_abstained": 0.3333,
+        "no_answer_false_positive": 0.6667,
+        "latency_p50_ms": 338.4,
+        "latency_p95_ms": 1170.3
+      },
+      "tr->tr": {
+        "n": 14,
+        "n_answerable": 14,
+        "n_no_answer": 0,
+        "hit@1": 0.7143,
+        "hit@3": 0.7857,
+        "hit@k": 0.8571,
+        "k": 6,
+        "mrr": 0.7524,
+        "no_answer_abstained": null,
+        "no_answer_false_positive": null,
+        "latency_p50_ms": 297.8,
+        "latency_p95_ms": 506.4
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "x01",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 5891.6,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 151,
+          "page_end": 151,
+          "score": 0.4392,
+          "rerank": 0.012816
+        },
+        {
+          "material": "ch4",
+          "page_start": 82,
+          "page_end": 82,
+          "score": 0.4318,
+          "rerank": 9.5e-05
+        },
+        {
+          "material": "ch5",
+          "page_start": 90,
+          "page_end": 90,
+          "score": 0.4317,
+          "rerank": 0.000293
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "x02",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 644.3,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 36,
+          "page_end": 36,
+          "score": 0.545,
+          "rerank": 0.810036
+        },
+        {
+          "material": "ch6",
+          "page_start": 14,
+          "page_end": 14,
+          "score": 0.5466,
+          "rerank": 0.586228
+        },
+        {
+          "material": "ch4",
+          "page_start": 44,
+          "page_end": 44,
+          "score": 0.5346,
+          "rerank": 0.0276
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x03",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 53.9,
+      "top": [],
+      "clarification": false,
+      "rerank_mode": "off"
+    },
+    {
+      "id": "x04",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 632.3,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 73,
+          "page_end": 73,
+          "score": 0.4044,
+          "rerank": 0.335373
+        },
+        {
+          "material": "ch6",
+          "page_start": 57,
+          "page_end": 57,
+          "score": 0.3971,
+          "rerank": 0.002344
+        },
+        {
+          "material": "ag_video",
+          "start_ms": 772880,
+          "end_ms": 793580,
+          "score": 0.3674,
+          "rerank": 0.000494
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x05",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 840.7,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 127,
+          "page_end": 127,
+          "score": 0.3313,
+          "rerank": 0.419717
+        },
+        {
+          "material": "ch3",
+          "page_start": 131,
+          "page_end": 131,
+          "score": 0.3274,
+          "rerank": 0.22339
+        },
+        {
+          "material": "ch3",
+          "page_start": 153,
+          "page_end": 153,
+          "score": 0.3259,
+          "rerank": 0.163959
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x06",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 1132.4,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 100,
+          "page_end": 100,
+          "score": 0.406,
+          "rerank": 0.194839
+        },
+        {
+          "material": "ch4",
+          "page_start": 82,
+          "page_end": 82,
+          "score": 0.4063,
+          "rerank": 0.002196
+        },
+        {
+          "material": "ch6",
+          "page_start": 102,
+          "page_end": 102,
+          "score": 0.4052
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x07",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 4,
+      "latency_ms": 95.4,
+      "top": [
+        {
+          "material": "ag_video",
+          "start_ms": 399080,
+          "end_ms": 419340,
+          "score": 0.4045,
+          "rerank": 6.4e-05
+        },
+        {
+          "material": "ag_video",
+          "start_ms": 237330,
+          "end_ms": 257910,
+          "score": 0.3994,
+          "rerank": 1.9e-05
+        },
+        {
+          "material": "ag_video",
+          "start_ms": 504500,
+          "end_ms": 527340,
+          "score": 0.399,
+          "rerank": 1.6e-05
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "x08",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 55.2,
+      "top": [],
+      "clarification": false,
+      "rerank_mode": "off"
+    },
+    {
+      "id": "x09",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 5,
+      "latency_ms": 350.1,
+      "top": [
+        {
+          "material": "ch4",
+          "page_start": 67,
+          "page_end": 67,
+          "score": 0.6656,
+          "rerank": 0.539299
+        },
+        {
+          "material": "ch4",
+          "page_start": 68,
+          "page_end": 68,
+          "score": 0.6659,
+          "rerank": 0.355141
+        },
+        {
+          "material": "ch4",
+          "page_start": 65,
+          "page_end": 65,
+          "score": 0.6582,
+          "rerank": 0.100703
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x10",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 6,
+      "latency_ms": 876.8,
+      "top": [
+        {
+          "material": "ch1",
+          "page_start": 66,
+          "page_end": 66,
+          "score": 0.4343,
+          "rerank": 0.00023
+        },
+        {
+          "material": "ch4",
+          "page_start": 59,
+          "page_end": 59,
+          "score": 0.4343,
+          "rerank": 0.037813
+        },
+        {
+          "material": "ch6",
+          "page_start": 49,
+          "page_end": 49,
+          "score": 0.4336,
+          "rerank": 0.003004
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "x11",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 50.3,
+      "top": [],
+      "clarification": false,
+      "rerank_mode": "off"
+    },
+    {
+      "id": "x12",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 6,
+      "returned_n": 6,
+      "latency_ms": 993.0,
+      "top": [
+        {
+          "material": "ch4",
+          "page_start": 73,
+          "page_end": 73,
+          "score": 0.6957,
+          "rerank": 0.200813
+        },
+        {
+          "material": "ch3",
+          "page_start": 22,
+          "page_end": 22,
+          "score": 0.4952,
+          "rerank": 0.012971
+        },
+        {
+          "material": "ch6",
+          "page_start": 49,
+          "page_end": 49,
+          "score": 0.4916,
+          "rerank": 0.011438
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x13",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 240.5,
+      "top": [
+        {
+          "material": "ch4",
+          "page_start": 74,
+          "page_end": 74,
+          "score": 0.4541,
+          "rerank": 0.529122
+        },
+        {
+          "material": "ch4",
+          "page_start": 72,
+          "page_end": 72,
+          "score": 0.4571,
+          "rerank": 0.313179
+        },
+        {
+          "material": "ch4",
+          "page_start": 73,
+          "page_end": 73,
+          "score": 0.4511,
+          "rerank": 0.262115
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x14",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 3,
+      "latency_ms": 85.4,
+      "top": [
+        {
+          "material": "ag_video",
+          "start_ms": 399080,
+          "end_ms": 419340,
+          "score": 0.3992,
+          "rerank": 1.7e-05
+        },
+        {
+          "material": "ag_video",
+          "start_ms": 504500,
+          "end_ms": 527340,
+          "score": 0.3992,
+          "rerank": 2e-05
+        },
+        {
+          "material": "ag_video",
+          "start_ms": 571000,
+          "end_ms": 593820,
+          "score": 0.3974,
+          "rerank": 1.6e-05
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "x15",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 959.4,
+      "top": [
+        {
+          "material": "ch1",
+          "page_start": 74,
+          "page_end": 74,
+          "score": 0.6894,
+          "rerank": 0.131488
+        },
+        {
+          "material": "ch4",
+          "page_start": 93,
+          "page_end": 93,
+          "score": 0.6884,
+          "rerank": 0.081842
+        },
+        {
+          "material": "ch2",
+          "page_start": 15,
+          "page_end": 15,
+          "score": 0.6891,
+          "rerank": 0.042488
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x16",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 3,
+      "latency_ms": 94.5,
+      "top": [
+        {
+          "material": "ag_video",
+          "start_ms": 571000,
+          "end_ms": 593820,
+          "score": 0.4031,
+          "rerank": 2.6e-05
+        },
+        {
+          "material": "ag_video",
+          "start_ms": 399080,
+          "end_ms": 419340,
+          "score": 0.4022,
+          "rerank": 1.6e-05
+        },
+        {
+          "material": "ag_video",
+          "start_ms": 504500,
+          "end_ms": 527340,
+          "score": 0.3987,
+          "rerank": 3e-05
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "x17",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 1,
+      "latency_ms": 72.2,
+      "top": [
+        {
+          "material": "ag_video",
+          "start_ms": 549900,
+          "end_ms": 571000,
+          "score": 0.3975,
+          "rerank": 5.6e-05
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "x18",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 4,
+      "returned_n": 6,
+      "latency_ms": 1170.3,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 91,
+          "page_end": 91,
+          "score": 0.4284,
+          "rerank": 0.075869
+        },
+        {
+          "material": "ch2",
+          "page_start": 53,
+          "page_end": 53,
+          "score": 0.4272
+        },
+        {
+          "material": "ch6",
+          "page_start": 102,
+          "page_end": 102,
+          "score": 0.4263
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x19",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 729.1,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 137,
+          "page_end": 137,
+          "score": 0.3324,
+          "rerank": 0.312233
+        },
+        {
+          "material": "ch4",
+          "page_start": 82,
+          "page_end": 82,
+          "score": 0.3345,
+          "rerank": 0.000132
+        },
+        {
+          "material": "ch3",
+          "page_start": 82,
+          "page_end": 82,
+          "score": 0.3328,
+          "rerank": 0.005354
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x20",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 716.5,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 142,
+          "page_end": 142,
+          "score": 0.8947,
+          "rerank": 0.781529
+        },
+        {
+          "material": "ch4",
+          "page_start": 93,
+          "page_end": 93,
+          "score": 0.49,
+          "rerank": 0.047314
+        },
+        {
+          "material": "ch2",
+          "page_start": 14,
+          "page_end": 14,
+          "score": 0.6851,
+          "rerank": 0.003058
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x21",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 563.2,
+      "top": [
+        {
+          "material": "ds_collisions",
+          "page_start": 6,
+          "page_end": 6,
+          "score": 0.3695,
+          "rerank": 0.993918
+        },
+        {
+          "material": "ds_hashing",
+          "page_start": 7,
+          "page_end": 7,
+          "score": 0.3634,
+          "rerank": 0.02656
+        },
+        {
+          "material": "ds_collisions",
+          "page_start": 7,
+          "page_end": 7,
+          "score": 0.3652,
+          "rerank": 0.971184
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x22",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 546.2,
+      "top": [
+        {
+          "material": "ds_collisions",
+          "page_start": 24,
+          "page_end": 24,
+          "score": 0.4006,
+          "rerank": 0.826612
+        },
+        {
+          "material": "ds_hashing",
+          "page_start": 15,
+          "page_end": 15,
+          "score": 0.3916,
+          "rerank": 0.007317
+        },
+        {
+          "material": "ds_hashing",
+          "page_start": 9,
+          "page_end": 9,
+          "score": 0.3932,
+          "rerank": 0.006676
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x23",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 31.6,
+      "top": [],
+      "clarification": false,
+      "rerank_mode": "off"
+    },
+    {
+      "id": "x24",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 50.1,
+      "top": [],
+      "clarification": false,
+      "rerank_mode": "off"
+    },
+    {
+      "id": "x25",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 2,
+      "returned_n": 6,
+      "latency_ms": 347.9,
+      "top": [
+        {
+          "material": "ds_ga1",
+          "page_start": 14,
+          "page_end": 14,
+          "score": 0.7032,
+          "rerank": 0.621514
+        },
+        {
+          "material": "ds_ga1",
+          "page_start": 2,
+          "page_end": 2,
+          "score": 0.7077,
+          "rerank": 0.474038
+        },
+        {
+          "material": "ds_ga1",
+          "page_start": 3,
+          "page_end": 3,
+          "score": 0.6985,
+          "rerank": 0.298772
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "x26",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 338.4,
+      "top": [
+        {
+          "material": "ds_g1",
+          "page_start": 27,
+          "page_end": 27,
+          "score": 0.3927,
+          "rerank": 0.01485
+        },
+        {
+          "material": "ds_ga2",
+          "page_start": 30,
+          "page_end": 30,
+          "score": 0.3925,
+          "rerank": 0.000536
+        },
+        {
+          "material": "ds_g1",
+          "page_start": 24,
+          "page_end": 24,
+          "score": 0.3907,
+          "rerank": 0.000252
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "x27",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 33.6,
+      "top": [],
+      "clarification": false,
+      "rerank_mode": "off"
+    },
+    {
+      "id": "x28",
+      "kind": "cross_lingual",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 0.6,
+      "top": [],
+      "clarification": true,
+      "rerank_mode": null
+    },
+    {
+      "id": "e01",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 4,
+      "returned_n": 6,
+      "latency_ms": 320.4,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 69,
+          "page_end": 69,
+          "score": 1.2169,
+          "rerank": 0.944627
+        },
+        {
+          "material": "ch3",
+          "page_start": 68,
+          "page_end": 68,
+          "score": 1.2158,
+          "rerank": 0.92487
+        },
+        {
+          "material": "ch3",
+          "page_start": 70,
+          "page_end": 70,
+          "score": 1.214,
+          "rerank": 0.921327
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e02",
+      "kind": "exact_term",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 1,
+      "latency_ms": 64.3,
+      "top": [
+        {
+          "material": "ch4",
+          "page_start": 51,
+          "page_end": 51,
+          "score": 1.2027,
+          "rerank": 0.913709
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e03",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 2,
+      "latency_ms": 118.5,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 129,
+          "page_end": 129,
+          "score": 1.2006,
+          "rerank": 0.661973
+        },
+        {
+          "material": "ch3",
+          "page_start": 128,
+          "page_end": 128,
+          "score": 1.2064,
+          "rerank": 0.625158
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e04",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 1510.8,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 131,
+          "page_end": 131,
+          "score": 1.3134,
+          "rerank": 0.94955
+        },
+        {
+          "material": "ch2",
+          "page_start": 53,
+          "page_end": 53,
+          "score": 0.7977,
+          "rerank": 0.00151
+        },
+        {
+          "material": "ch4",
+          "page_start": 93,
+          "page_end": 93,
+          "score": 0.7971
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e05",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 3,
+      "latency_ms": 87.4,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 125,
+          "page_end": 125,
+          "score": 1.2117,
+          "rerank": 0.962139
+        },
+        {
+          "material": "ch3",
+          "page_start": 124,
+          "page_end": 124,
+          "score": 1.203,
+          "rerank": 0.828428
+        },
+        {
+          "material": "ch3",
+          "page_start": 130,
+          "page_end": 130,
+          "score": 1.1955,
+          "rerank": 0.169686
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e06",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 2,
+      "returned_n": 6,
+      "latency_ms": 1535.0,
+      "top": [
+        {
+          "material": "ch5",
+          "page_start": 92,
+          "page_end": 92,
+          "score": 1.0546,
+          "rerank": 0.904459
+        },
+        {
+          "material": "ch4",
+          "page_start": 82,
+          "page_end": 82,
+          "score": 1.3087,
+          "rerank": 0.811195
+        },
+        {
+          "material": "ch6",
+          "page_start": 63,
+          "page_end": 63,
+          "score": 0.7963,
+          "rerank": 0.001508
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e07",
+      "kind": "exact_term",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 2,
+      "latency_ms": 62.4,
+      "top": [
+        {
+          "material": "ch1",
+          "page_start": 65,
+          "page_end": 65,
+          "score": 1.2019,
+          "rerank": 0.0516
+        },
+        {
+          "material": "ch1",
+          "page_start": 92,
+          "page_end": 92,
+          "score": 1.2117,
+          "rerank": 0.027624
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e08",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 1644.3,
+      "top": [
+        {
+          "material": "ch4",
+          "page_start": 39,
+          "page_end": 39,
+          "score": 1.3116,
+          "rerank": 0.989919
+        },
+        {
+          "material": "ch1",
+          "page_start": 63,
+          "page_end": 63,
+          "score": 0.7998,
+          "rerank": 0.007086
+        },
+        {
+          "material": "ch2",
+          "page_start": 81,
+          "page_end": 81,
+          "score": 0.7975,
+          "rerank": 0.005714
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e09",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 450.8,
+      "top": [
+        {
+          "material": "ds_collisions",
+          "page_start": 13,
+          "page_end": 13,
+          "score": 1.2467,
+          "rerank": 0.976007
+        },
+        {
+          "material": "ds_hashing",
+          "page_start": 12,
+          "page_end": 12,
+          "score": 0.7357,
+          "rerank": 0.075368
+        },
+        {
+          "material": "ds_collisions",
+          "page_start": 26,
+          "page_end": 26,
+          "score": 1.241,
+          "rerank": 0.835539
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e10",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 1040.0,
+      "top": [
+        {
+          "material": "ds_ga2",
+          "page_start": 29,
+          "page_end": 29,
+          "score": 0.9465,
+          "rerank": 0.926192
+        },
+        {
+          "material": "ds_ga1",
+          "page_start": 19,
+          "page_end": 19,
+          "score": 0.9631,
+          "rerank": 0.026751
+        },
+        {
+          "material": "ds_bal2",
+          "page_start": 5,
+          "page_end": 5,
+          "score": 0.6335,
+          "rerank": 0.000212
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e11",
+      "kind": "exact_term",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 744.5,
+      "top": [
+        {
+          "material": "ds_ga2",
+          "page_start": 18,
+          "page_end": 18,
+          "score": 1.3023,
+          "rerank": 0.97947
+        },
+        {
+          "material": "ds_ga1",
+          "page_start": 11,
+          "page_end": 11,
+          "score": 0.792,
+          "rerank": 0.002065
+        },
+        {
+          "material": "ds_bal2",
+          "page_start": 5,
+          "page_end": 5,
+          "score": 0.7943,
+          "rerank": 0.000236
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e12",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 789.4,
+      "top": [
+        {
+          "material": "ds_ga2",
+          "page_start": 5,
+          "page_end": 5,
+          "score": 1.3112,
+          "rerank": 0.990357
+        },
+        {
+          "material": "ds_ga1",
+          "page_start": 11,
+          "page_end": 11,
+          "score": 0.7998,
+          "rerank": 0.007082
+        },
+        {
+          "material": "ds_bal2",
+          "page_start": 5,
+          "page_end": 5,
+          "score": 0.7989,
+          "rerank": 0.000917
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e13",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 689.9,
+      "top": [
+        {
+          "material": "ch4",
+          "page_start": 8,
+          "page_end": 8,
+          "score": 1.301,
+          "rerank": 0.928284
+        },
+        {
+          "material": "ch5",
+          "page_start": 87,
+          "page_end": 87,
+          "score": 1.3087,
+          "rerank": 0.927754
+        },
+        {
+          "material": "ch6",
+          "page_start": 94,
+          "page_end": 94,
+          "score": 1.2994,
+          "rerank": 0.802034
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "e14",
+      "kind": "exact_term",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 3,
+      "latency_ms": 469.3,
+      "top": [
+        {
+          "material": "ch4",
+          "page_start": 37,
+          "page_end": 37,
+          "score": 1.3162,
+          "rerank": 0.985208
+        },
+        {
+          "material": "ch4",
+          "page_start": 38,
+          "page_end": 38,
+          "score": 1.3016,
+          "rerank": 0.966438
+        },
+        {
+          "material": "ch4",
+          "page_start": 35,
+          "page_end": 35,
+          "score": 1.3019,
+          "rerank": 0.548346
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p01",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 6,
+      "latency_ms": 2528.6,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 50,
+          "page_end": 50,
+          "score": 0.8537,
+          "rerank": 0.574783
+        },
+        {
+          "material": "ch6",
+          "page_start": 57,
+          "page_end": 57,
+          "score": 0.5779,
+          "rerank": 0.009201
+        },
+        {
+          "material": "ch1",
+          "page_start": 58,
+          "page_end": 58,
+          "score": 0.4851
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p02",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 6,
+      "latency_ms": 1871.5,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 82,
+          "page_end": 82,
+          "score": 0.8707,
+          "rerank": 0.005375
+        },
+        {
+          "material": "ch5",
+          "page_start": 65,
+          "page_end": 65,
+          "score": 0.7292,
+          "rerank": 0.000595
+        },
+        {
+          "material": "ch2",
+          "page_start": 26,
+          "page_end": 26,
+          "score": 0.729,
+          "rerank": 0.004705
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "p03",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 2293.8,
+      "top": [
+        {
+          "material": "ch1",
+          "page_start": 34,
+          "page_end": 34,
+          "score": 0.9697,
+          "rerank": 0.964238
+        },
+        {
+          "material": "ch4",
+          "page_start": 31,
+          "page_end": 31,
+          "score": 0.9674,
+          "rerank": 0.457316
+        },
+        {
+          "material": "ch3",
+          "page_start": 98,
+          "page_end": 98,
+          "score": 0.6336,
+          "rerank": 0.102067
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p04",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 757.4,
+      "top": [
+        {
+          "material": "ch4",
+          "page_start": 66,
+          "page_end": 66,
+          "score": 0.8609,
+          "rerank": 0.044094
+        },
+        {
+          "material": "ch2",
+          "page_start": 81,
+          "page_end": 81,
+          "score": 0.6336,
+          "rerank": 0.004127
+        },
+        {
+          "material": "ch1",
+          "page_start": 40,
+          "page_end": 40,
+          "score": 0.6329,
+          "rerank": 0.002209
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "p05",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 2442.9,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 39,
+          "page_end": 39,
+          "score": 0.7577,
+          "rerank": 0.301226
+        },
+        {
+          "material": "ch6",
+          "page_start": 14,
+          "page_end": 14,
+          "score": 0.6415,
+          "rerank": 0.131481
+        },
+        {
+          "material": "ch1",
+          "page_start": 68,
+          "page_end": 68,
+          "score": 0.6362,
+          "rerank": 0.000762
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p06",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 5,
+      "returned_n": 6,
+      "latency_ms": 2116.9,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 98,
+          "page_end": 98,
+          "score": 0.9739,
+          "rerank": 0.864068
+        },
+        {
+          "material": "ch2",
+          "page_start": 14,
+          "page_end": 14,
+          "score": 0.7978,
+          "rerank": 0.371289
+        },
+        {
+          "material": "ch4",
+          "page_start": 32,
+          "page_end": 32,
+          "score": 0.6343
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p07",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 1075.0,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 124,
+          "page_end": 124,
+          "score": 0.826,
+          "rerank": 0.669345
+        },
+        {
+          "material": "ch2",
+          "page_start": 49,
+          "page_end": 49,
+          "score": 0.4537,
+          "rerank": 0.010299
+        },
+        {
+          "material": "ch6",
+          "page_start": 57,
+          "page_end": 57,
+          "score": 0.5457,
+          "rerank": 0.005451
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p08",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 4,
+      "returned_n": 6,
+      "latency_ms": 764.3,
+      "top": [
+        {
+          "material": "ds_collisions",
+          "page_start": 9,
+          "page_end": 9,
+          "score": 0.9762,
+          "rerank": 0.367472
+        },
+        {
+          "material": "ds_hashing",
+          "page_start": 12,
+          "page_end": 12,
+          "score": 0.7405,
+          "rerank": 0.024639
+        },
+        {
+          "material": "ds_collisions",
+          "page_start": 21,
+          "page_end": 21,
+          "score": 0.7448,
+          "rerank": 0.010487
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p09",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 1330.8,
+      "top": [
+        {
+          "material": "ds_bst",
+          "page_start": 5,
+          "page_end": 5,
+          "score": 1.0107,
+          "rerank": 0.457901
+        },
+        {
+          "material": "ds_ga1",
+          "page_start": 11,
+          "page_end": 11,
+          "score": 0.6058,
+          "rerank": 0.029411
+        },
+        {
+          "material": "ds_ga2",
+          "page_start": 7,
+          "page_end": 7,
+          "score": 0.6057,
+          "rerank": 0.003047
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p10",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 1561.9,
+      "top": [
+        {
+          "material": "ds_ga1",
+          "page_start": 5,
+          "page_end": 5,
+          "score": 0.7255,
+          "rerank": 0.616968
+        },
+        {
+          "material": "ds_g1",
+          "page_start": 17,
+          "page_end": 17,
+          "score": 0.5478,
+          "rerank": 0.059633
+        },
+        {
+          "material": "ds_ga2",
+          "page_start": 18,
+          "page_end": 18,
+          "score": 0.7112,
+          "rerank": 0.039418
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p11",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 2353.1,
+      "top": [
+        {
+          "material": "ch4",
+          "page_start": 101,
+          "page_end": 101,
+          "score": 0.6773,
+          "rerank": 0.390799
+        },
+        {
+          "material": "ch6",
+          "page_start": 31,
+          "page_end": 31,
+          "score": 0.5466,
+          "rerank": 0.010084
+        },
+        {
+          "material": "ch1",
+          "page_start": 77,
+          "page_end": 77,
+          "score": 0.5482,
+          "rerank": 0.007034
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p12",
+      "kind": "paraphrase",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 1.1,
+      "top": [],
+      "clarification": true,
+      "rerank_mode": null
+    },
+    {
+      "id": "p13",
+      "kind": "paraphrase",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 3,
+      "latency_ms": 160.6,
+      "top": [
+        {
+          "material": "java_txt",
+          "page_start": 1,
+          "page_end": 1,
+          "score": 1.1027,
+          "rerank": 0.990012
+        },
+        {
+          "material": "java_video",
+          "start_ms": 65220,
+          "end_ms": 88920,
+          "score": 0.8165,
+          "rerank": 0.448058
+        },
+        {
+          "material": "java_video",
+          "start_ms": 44880,
+          "end_ms": 65220,
+          "score": 1.1082,
+          "rerank": 0.36749
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "p14",
+      "kind": "paraphrase",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 0.9,
+      "top": [],
+      "clarification": true,
+      "rerank_mode": null
+    },
+    {
+      "id": "p15",
+      "kind": "paraphrase",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 382.7,
+      "top": [
+        {
+          "material": "ctx_pptx",
+          "page_start": 3,
+          "page_end": 3,
+          "score": 1.1159,
+          "rerank": 0.998894
+        },
+        {
+          "material": "ctx_a",
+          "page_start": 8,
+          "page_end": 8,
+          "score": 1.1142,
+          "rerank": 0.982442
+        },
+        {
+          "material": "ctx_b",
+          "page_start": 8,
+          "page_end": 8,
+          "score": 1.1142,
+          "rerank": 0.982442
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "v01",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 461.9,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 277680,
+          "end_ms": 300840,
+          "score": 0.8171,
+          "rerank": 0.891564
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 161880,
+          "end_ms": 185520,
+          "score": 0.4132,
+          "rerank": 0.299755
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 300840,
+          "end_ms": 322020,
+          "score": 0.6188,
+          "rerank": 0.126615
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "v02",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 478.8,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 322020,
+          "end_ms": 343440,
+          "score": 0.8858,
+          "rerank": 0.823872
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 405700,
+          "end_ms": 428820,
+          "score": 0.5509,
+          "rerank": 0.217545
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 47120,
+          "end_ms": 71500,
+          "score": 0.8786,
+          "rerank": 0.17374
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "v03",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 444.4,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 450820,
+          "end_ms": 477380,
+          "score": 0.7178,
+          "rerank": 0.56073
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 428820,
+          "end_ms": 450820,
+          "score": 0.4618,
+          "rerank": 0.297472
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 987280,
+          "end_ms": 1007520,
+          "score": 0.7159,
+          "rerank": 0.165693
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "v04",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 3,
+      "returned_n": 6,
+      "latency_ms": 506.4,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 542860,
+          "end_ms": 565420,
+          "score": 0.7152,
+          "rerank": 0.66681
+        },
+        {
+          "material": "graf_p2",
+          "page_start": 9,
+          "page_end": 9,
+          "score": 0.4002,
+          "rerank": 0.000889
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 565420,
+          "end_ms": 586300,
+          "score": 0.5489,
+          "rerank": 0.193218
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "v05",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 297.8,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 765280,
+          "end_ms": 791580,
+          "score": 1.0234,
+          "rerank": 0.993256
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 740120,
+          "end_ms": 765280,
+          "score": 0.6156,
+          "rerank": 0.476952
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 609660,
+          "end_ms": 630740,
+          "score": 0.6171,
+          "rerank": 0.283887
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "v06",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 1.0,
+      "top": [],
+      "clarification": true,
+      "rerank_mode": null
+    },
+    {
+      "id": "v07",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 5,
+      "returned_n": 6,
+      "latency_ms": 444.9,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 1366210,
+          "end_ms": 1389210,
+          "score": 0.4681,
+          "rerank": 0.717496
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 1028280,
+          "end_ms": 1049360,
+          "score": 0.5902,
+          "rerank": 0.542234
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 428820,
+          "end_ms": 450820,
+          "score": 0.4691,
+          "rerank": 0.411124
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "v08",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 376.2,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 1298330,
+          "end_ms": 1321450,
+          "score": 0.5538,
+          "rerank": 0.016072
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 987280,
+          "end_ms": 1007520,
+          "score": 0.5471,
+          "rerank": 0.003014
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 477380,
+          "end_ms": 499580,
+          "score": 0.5409,
+          "rerank": 0.00247
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "v09",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 4,
+      "latency_ms": 136.9,
+      "top": [
+        {
+          "material": "java_video",
+          "start_ms": 65220,
+          "end_ms": 88920,
+          "score": 1.1038,
+          "rerank": 0.998983
+        },
+        {
+          "material": "java_txt",
+          "page_start": 1,
+          "page_end": 1,
+          "score": 1.0941,
+          "rerank": 0.995669
+        },
+        {
+          "material": "java_video",
+          "start_ms": 23820,
+          "end_ms": 44880,
+          "score": 0.6603,
+          "rerank": 0.007126
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "v10",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 1,
+      "latency_ms": 75.4,
+      "top": [
+        {
+          "material": "ctx_video",
+          "start_ms": 41360,
+          "end_ms": 65880,
+          "score": 0.422,
+          "rerank": 0.933344
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "v11",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 112.5,
+      "top": [
+        {
+          "material": "ctx_video",
+          "start_ms": 137340,
+          "end_ms": 163290,
+          "score": 0.4133,
+          "rerank": 0.000481
+        },
+        {
+          "material": "ctx_video",
+          "start_ms": 164590,
+          "end_ms": 188910,
+          "score": 0.4102,
+          "rerank": 9.7e-05
+        },
+        {
+          "material": "ctx_video",
+          "start_ms": 41360,
+          "end_ms": 65880,
+          "score": 0.4097,
+          "rerank": 0.001306
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "n01",
+      "kind": "no_answer",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 6,
+      "latency_ms": 806.3,
+      "top": [
+        {
+          "material": "ds_ga1",
+          "page_start": 21,
+          "page_end": 21,
+          "score": 0.4065,
+          "rerank": 4.8e-05
+        },
+        {
+          "material": "ds_ga2",
+          "page_start": 7,
+          "page_end": 7,
+          "score": 0.4055,
+          "rerank": 0.000838
+        },
+        {
+          "material": "ds_bal2",
+          "page_start": 5,
+          "page_end": 5,
+          "score": 0.404,
+          "rerank": 0.000116
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "n02",
+      "kind": "no_answer",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 40.1,
+      "top": [],
+      "clarification": false,
+      "rerank_mode": "off"
+    },
+    {
+      "id": "n03",
+      "kind": "no_answer",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 0.6,
+      "top": [],
+      "clarification": true,
+      "rerank_mode": null
+    },
+    {
+      "id": "n04",
+      "kind": "no_answer",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 6,
+      "latency_ms": 1484.0,
+      "top": [
+        {
+          "material": "ds_bal2",
+          "page_start": 6,
+          "page_end": 6,
+          "score": 0.7295,
+          "rerank": 0.125615
+        },
+        {
+          "material": "ds_bst",
+          "page_start": 8,
+          "page_end": 8,
+          "score": 0.7273,
+          "rerank": 0.0305
+        },
+        {
+          "material": "ds_ga1",
+          "page_start": 34,
+          "page_end": 34,
+          "score": 0.7258,
+          "rerank": 0.014612
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "reranked"
+    },
+    {
+      "id": "n05",
+      "kind": "no_answer",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 1,
+      "latency_ms": 64.0,
+      "top": [
+        {
+          "material": "ag_video",
+          "start_ms": 145780,
+          "end_ms": 166100,
+          "score": 0.3656,
+          "rerank": 1.8e-05
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "n06",
+      "kind": "no_answer",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 6,
+      "latency_ms": 978.6,
+      "top": [
+        {
+          "material": "ch3",
+          "page_start": 145,
+          "page_end": 145,
+          "score": 0.4573,
+          "rerank": 0.000344
+        },
+        {
+          "material": "ch2",
+          "page_start": 49,
+          "page_end": 49,
+          "score": 0.4549,
+          "rerank": 0.000212
+        },
+        {
+          "material": "ch6",
+          "page_start": 102,
+          "page_end": 102,
+          "score": 0.4547,
+          "rerank": 0.001422
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    },
+    {
+      "id": "n07",
+      "kind": "no_answer",
+      "lang": "en",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 0,
+      "latency_ms": 52.0,
+      "top": [],
+      "clarification": false,
+      "rerank_mode": "off"
+    },
+    {
+      "id": "n08",
+      "kind": "no_answer",
+      "lang": "tr",
+      "source_lang": "en",
+      "rank": null,
+      "returned_n": 3,
+      "latency_ms": 101.8,
+      "top": [
+        {
+          "material": "ch2",
+          "page_start": 52,
+          "page_end": 52,
+          "score": 0.4259,
+          "rerank": 3e-05
+        },
+        {
+          "material": "ch3",
+          "page_start": 145,
+          "page_end": 145,
+          "score": 0.4254,
+          "rerank": 2.6e-05
+        },
+        {
+          "material": "ch2",
+          "page_start": 51,
+          "page_end": 51,
+          "score": 0.4251,
+          "rerank": 2.5e-05
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "rerank-abstained"
+    }
+  ]
+}

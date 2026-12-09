@@ -1,6 +1,7 @@
 """Source-bounded explanation modes and actual, optional local vision input."""
 
 import json, os, re, time
+from types import SimpleNamespace
 import httpx
 from fastapi import HTTPException
 from knot_rag.generation.providers.base import (
@@ -49,6 +50,20 @@ def board_steps(client, url, model, body, rendered):
     if result["summary"]:
         out["steps_summary"] = result["summary"]
     return out
+
+
+def deferred_board_steps(question, evidence, rendered):
+    """The board steps call on its own, for an answer that was already returned."""
+    url, model = os.environ.get("UNIFIED_LLM_BASE_URL", ""), os.environ.get("UNIFIED_LLM_MODEL", "")
+    if not url or not model:
+        return {"steps": [], "steps_status": "SKIPPED"}
+    if not is_local_endpoint(url):
+        raise HTTPException(503, "Unified generation requires a local model endpoint")
+    body = SimpleNamespace(question=question, evidence=evidence, image_base64=None)
+    with httpx.Client() as client:
+        return board_steps(client, url, model, body, rendered)
+
+
 from knot_rag.text import fold, question_key_terms, stem
 
 _TR_CHARS = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
@@ -331,6 +346,8 @@ def explain(body):
     started = time.monotonic()
     lang = question_language(body.question, body.conversation_context)
     def steps_for(rendered):
+        if getattr(body, "defer_steps", False) and steps_enabled() and not body.image_base64:
+            return {"steps": [], "steps_status": "PENDING"}
         with httpx.Client() as steps_client:
             return board_steps(steps_client, url, model, body, rendered)
 

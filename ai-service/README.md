@@ -81,6 +81,26 @@ pytest -m integration        # real in-memory ChromaDB + FastAPI TestClient
 pytest -m evaluation         # labelled evaluation set end-to-end
 ```
 
+### Retrieval measurement (labelled set)
+
+`evaluation/data/retrieval_labeled_v1.json` holds hand-labelled questions over real course material (page or video
+time range as the expected source). `evaluation/retrieval_eval.py` runs the real search over a copy of a live Chroma
+folder and writes `evaluation/reports/retrieval-<date>-<label>.json` plus a `.md` table (hit@1/3/k, MRR, no_answer
+false positives, p50/p95 latency; by question kind and by language pair).
+
+```bash
+npm run eval:retrieval -- --chroma-path <folder with chroma.sqlite3> --label before          # from the repo root
+npm run eval:retrieval -- --chroma-path <folder> --pipeline rag --label before-rag            # the older WBS pipeline
+npm run eval:retrieval -- --chroma-path <folder> --label after --env RERANK_ENABLED=true      # a flag for one run
+npm run eval:retrieval -- --compare evaluation/reports/retrieval-A.json evaluation/reports/retrieval-B.json
+```
+
+**Anyone who changes how search ranks, filters or merges results attaches a before and an after report** (same
+dataset, same index, same pipeline) to the change. The set needs a model, so it does not run in CI. Labels and
+caveats are described in the dataset's `about` / `caveats` fields; unit tests for the metrics are in
+`tests/evaluation/test_retrieval_metrics.py`. Do not edit the labels to make a change look better: add a new
+dataset version instead.
+
 Evaluation report (see `docs/rag-evaluation.md`):
 
 ```bash

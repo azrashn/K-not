@@ -174,6 +174,18 @@ export class LearningHistoryService {
       return assistant.id;
     });
   }
+  /** Adds board steps made after the answer was saved. A redacted message is never touched. */
+  async addSteps(userId: string, courseId: string, messageId: string, steps: object) {
+    const row = await this.prisma.learningMessage.findFirst({
+      where: { id: messageId, redacted: false, conversation: { userId, courseId } },
+    });
+    if (!row) return;
+    const payload = JSON.parse(JSON.stringify({ ...(row.payload as object), ...steps }));
+    await this.prisma.learningMessage.updateMany({
+      where: { id: messageId, redacted: false },
+      data: { payload },
+    });
+  }
   async redact(materialId: string) {
     await this.prisma.learningMessage.updateMany({
       where: { sources: { some: { materialId } } },

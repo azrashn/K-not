@@ -115,14 +115,14 @@ export default function KnotStrength({ claims, verified, onActivate, state: stat
         <KnotGlyph key={key} state={k.state} levels={k.levels} verified={verified} reduce={reduce} />
         <div className="min-w-0">
           <p className="m-0 flex items-baseline gap-2.5">
-            <span className="text-[12.5px] font-medium text-ink-3">Düğüm Gücü</span>
+            <span className="text-[14px] font-medium text-ink-3">Düğüm Gücü</span>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
                 key={key}
                 initial={{ opacity: 0, filter: reduce ? 'blur(0px)' : 'blur(3px)' }}
                 animate={{ opacity: 1, filter: 'blur(0px)', transition: { duration: 0.2, ease: EASE_OUT } }}
                 exit={{ opacity: 0, filter: reduce ? 'blur(0px)' : 'blur(3px)', transition: { duration: 0.1 } }}
-                className={`font-mono text-[12.5px] font-semibold tracking-[0.04em] ${verified ? s.text : 'text-ink-3'}`}
+                className={`font-mono text-[14px] font-semibold tracking-[0.04em] ${verified ? s.text : 'text-ink-3'}`}
               >
                 {verified ? s.label : 'KONTROL EDİLİYOR'}
               </motion.span>
@@ -131,7 +131,7 @@ export default function KnotStrength({ claims, verified, onActivate, state: stat
           {verified ? (
             <>
               <p className="m-0 mt-0.5 text-[14px] text-ink">{k.first}</p>
-              <p className="m-0 text-[13.5px] text-ink-2">{k.second}</p>
+              <p className="m-0 text-[14px] text-ink-2">{k.second}</p>
             </>
           ) : (
             <p className="m-0 mt-0.5 text-[14px] text-ink-3">Her iddia kaynağıyla eşleştiriliyor…</p>
@@ -140,7 +140,7 @@ export default function KnotStrength({ claims, verified, onActivate, state: stat
         {verified && (
           <button
             type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-            className="press ml-auto self-start rounded-md px-2 py-1 text-[12.5px] font-medium text-ink-3 hover:bg-ink/[0.05] hover:text-ink"
+            className="press ml-auto self-start rounded-md px-2 py-1 text-[14px] font-medium text-ink-3 hover:bg-ink/[0.05] hover:text-ink"
           >
             {open ? 'Gizle' : 'Nedenini gör'}
           </button>
@@ -164,15 +164,15 @@ export default function KnotStrength({ claims, verified, onActivate, state: stat
                 return (
                   <li key={c.id}>
                     <button type="button" onClick={() => onActivate?.(c, c.cites?.[0])} className="press -mx-2 grid w-[calc(100%+1rem)] grid-cols-[1.25rem_minmax(0,1fr)_auto] items-baseline gap-x-2 rounded-lg px-2 py-1.5 text-left hover:bg-ink/[0.04]">
-                      <span aria-hidden className={`font-mono text-[13px] font-semibold ${mark[1]}`}>{mark[0]}</span>
-                      <span className="truncate text-[13.5px] text-ink-2">{c.text}</span>
-                      <span className={`font-mono text-[11.5px] ${l === 0 ? 'text-kopuk' : 'text-ink-3'}`}>{note}</span>
+                      <span aria-hidden className={`font-mono text-[14px] font-semibold ${mark[1]}`}>{mark[0]}</span>
+                      <span className="truncate text-[14px] text-ink-2">{c.text}</span>
+                      <span className={`font-mono text-[12px] ${l === 0 ? 'text-kopuk' : 'text-ink-3'}`}>{note}</span>
                     </button>
                   </li>
                 )
               })}
             </ul>
-            <dl className="m-0 mt-3 grid gap-x-3 gap-y-1 text-[12.5px] text-ink-3 [grid-template-columns:auto_1fr]">
+            <dl className="m-0 mt-3 grid gap-x-3 gap-y-1 text-[14px] text-ink-3 [grid-template-columns:auto_1fr]">
               {RULES.map(([name, text]) => (
                 <div key={name} className="contents">
                   <dt className={`font-mono font-semibold ${STATES[name === 'GEVEŞEK' ? 'GEVESEK' : name].text}`}>{name}</dt>
@@ -181,7 +181,7 @@ export default function KnotStrength({ claims, verified, onActivate, state: stat
               ))}
             </dl>
             {heuristic && (
-              <p className="m-0 mt-3 text-[12.5px] leading-relaxed text-ink-3" data-heuristic-note>
+              <p className="m-0 mt-3 text-[14px] leading-relaxed text-ink-3" data-heuristic-note>
                 Destek düzeyi, iddiaların kaynak metniyle sözcük düzeyinde karşılaştırılmasıyla belirlenir; anlamsal olarak doğrulanmış değildir.
               </p>
             )}

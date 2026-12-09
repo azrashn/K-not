@@ -24,6 +24,10 @@ from pydantic import Field, model_validator
 
 from knot_rag.schemas.common import StrictModel, Identifier
 from knot_rag.retrieval.chroma_index import build_chroma_client
+from knot_rag.dedupe import is_near_duplicate, remember_duplicate, threshold_from_env
+from knot_rag.rerank import CrossEncoderReranker, RerankSettings, apply_rerank
+from knot_rag.self_check_translate import language_of
+from knot_rag import video_time as vt
 from knot_rag.text import content_tokens, fold, stem
 from knot_rag.generation.providers.base import LLMRequest, ProviderError
 from knot_rag.generation.providers.openai_compatible import OpenAICompatibleProvider
@@ -78,6 +82,8 @@ class Search(Manifest):
     reference_mode: Literal["auto", "viewport", "conversation"] = "auto"
     eligible_source_ids: list[str] | None = Field(default=None, max_length=4000)
     selected_text: str | None = Field(default=None, max_length=1500)
+    # "Explain this moment": answer only from the active video's chunks within now ± VIDEO_MOMENT_RADIUS_S.
+    moment_only: bool = False
 
 
 class Explain(StrictModel):
@@ -94,6 +100,14 @@ class Explain(StrictModel):
     selected_text: str | None = Field(default=None, max_length=1500)
     # Where the backend searched; decides how "nothing found" is worded.
     scope: Literal["course", "active", "selected"] | None = None
+    # True: answer now, board steps are asked for later with /explain/steps.
+    defer_steps: bool = False
+
+
+class BoardStepsRequest(StrictModel):
+    question: str = Field(min_length=1, max_length=2000)
+    evidence: list[dict] = Field(min_length=1, max_length=8)
+    answer: str = Field(min_length=1, max_length=8000)
 
 
 def _extract_limit() -> int:
@@ -134,6 +148,23 @@ class QuizDraft(Explain):
     style_hint: str | None = Field(default=None, max_length=1200)
 
 
+def _slide_ocr() -> dict:
+    """Image-only slide OCR (INGEST_OCR_PAGES=on, RapidOCR from requirements-ocr.txt). Off by default; when
+    the package is missing the slides simply stay empty, as before."""
+    if os.environ.get("INGEST_OCR_PAGES", "").strip().lower() not in {"1", "true", "yes", "on"}:
+        return {}
+    from knot_rag import frame_text
+
+    if not frame_text.available():
+        return {}
+    try:
+        budget = int(os.environ.get("INGEST_OCR_MAX_PAGES", "40"))
+        min_chars = int(os.environ.get("INGEST_OCR_MIN_CHARS", "30"))
+    except ValueError:
+        budget, min_chars = 40, 30
+    return {"ocr": frame_text.read_text, "ocr_budget": max(budget, 0), "ocr_min_chars": max(min_chars, 1)}
+
+
 def chunk_text(text: str, location: dict) -> list[dict]:
     return [
         {
@@ -149,8 +180,36 @@ def chunk_text(text: str, location: dict) -> list[dict]:
     ]
 
 
-def extract_file(kind: str, content: bytes) -> list[dict]:
-    """No archive extraction, macros, embedded links, images or XML entities executed."""
+SLIDE_IMAGE = re.compile(r"\.\./media/[A-Za-z0-9_-]+\.(?:png|jpe?g|bmp|gif|tiff?)", re.I)
+OCR_IMAGES_PER_SLIDE = 6
+
+
+def _slide_images_text(archive, names, target: str, ocr, xml) -> str:
+    rel = "ppt/slides/_rels/" + target.split("/")[-1] + ".rels"
+    if rel not in names:
+        return ""
+    parts: list[str] = []
+    for link in xml(rel):
+        image = link.attrib.get("Target", "")
+        if (link.attrib.get("Type", "").endswith("/image") and link.attrib.get("TargetMode") != "External"
+                and SLIDE_IMAGE.fullmatch(image) and len(parts) < OCR_IMAGES_PER_SLIDE):
+            name = "ppt/" + image[3:]
+            if name in names:
+                try:
+                    value = ocr(archive.read(name))
+                except Exception:  # an unreadable picture is skipped, the slide stays without text
+                    value = ""
+                if value:
+                    parts.append(value)
+    return "\n".join(parts).strip()
+
+
+def extract_file(kind: str, content: bytes, ocr=None, ocr_budget: int = 40, ocr_min_chars: int = 30) -> list[dict]:
+    """No archive extraction, macros, embedded links, images or XML entities executed.
+
+    `ocr` (bytes -> text, Phase H, off unless given) reads the pictures of a slide that has no text of its
+    own. Pictures are only decoded as images, never rendered or executed; at most `ocr_budget` slides per
+    file and OCR_IMAGES_PER_SLIDE pictures per slide are read. Slides with text keep it untouched."""
     if len(content) > EXTRACT_MAX_BYTES:
         raise ValueError(f"File exceeds {EXTRACT_MAX_BYTES // (1024 * 1024)} MiB")
     if kind == "TXT":
@@ -220,6 +279,12 @@ def extract_file(kind: str, content: bytes) -> list[dict]:
                             n.text or ""
                             for n in xml("ppt/" + note[3:]).findall(".//a:t", ns)
                         ).strip()
+            from_image = False
+            if not text and ocr is not None and ocr_budget > 0 and root.findall(".//p:pic", ns):
+                found = _slide_images_text(archive, names, target, ocr, xml)
+                ocr_budget -= 1
+                if len(found) >= ocr_min_chars:
+                    text, from_image = found, True
             if not text and not notes:
                 out.append(
                     {
@@ -228,11 +293,10 @@ def extract_file(kind: str, content: bytes) -> list[dict]:
                     }
                 )
             for section, value in [("slide_text", text), ("speaker_notes", notes)]:
-                out.extend(
-                    chunk_text(
-                        value, {"kind": "slide", "slide": number, "section": section}
-                    )
-                )
+                where = {"kind": "slide", "slide": number, "section": section}
+                if from_image and section == "slide_text":
+                    where["text_source"] = "ocr"  # read from a picture: small errors are possible
+                out.extend(chunk_text(value, where))
         if len(out) > 1000 or sum(len(s["text"]) for s in out) > 600000:
             raise ValueError("Extracted text limit exceeded")
         return out
@@ -305,10 +369,20 @@ def suspected_conflicts(evidence: list[dict]) -> list[dict]:
 
 
 class UnifiedIndex:
-    def __init__(self, components, client=None):
+    def __init__(self, components, client=None, reranker=None, rerank_settings=None, dedupe_threshold=None, video_time=None):
         self.c = components
         self.client = client
         self.lock = threading.RLock()
+        # Optional first-stage extras (all off by default, see knot_rag.rerank / knot_rag.dedupe).
+        self.rerank_settings = rerank_settings or RerankSettings.from_env()
+        self._reranker = reranker
+        self.dedupe_threshold = threshold_from_env() if dedupe_threshold is None else dedupe_threshold
+        self.video_time = video_time or vt.VideoTimeSettings.from_env()
+
+    def reranker(self):
+        if self._reranker is None and self.rerank_settings.enabled:
+            self._reranker = CrossEncoderReranker(self.rerank_settings)
+        return self._reranker
 
     def collection(self):
         if self.client is None:
@@ -516,6 +590,15 @@ class UnifiedIndex:
                 body.reference_mode != "conversation"
                 and (contextual or pointed or bool(body.selected_text))
             )
+            moment_video = (
+                allowed.get(body.active_material_id or "")
+                if body.moment_only and body.current_time_ms is not None
+                else None
+            )
+            if moment_video is not None and moment_video.kind == "VIDEO":
+                contextual = True
+            else:
+                moment_video = None
             excluded = []
 
             def trusted(items):
@@ -596,6 +679,14 @@ class UnifiedIndex:
                             }
                         )
             if contextual and not contexts:
+                if moment_video is not None:
+                    return {
+                        "evidence": [],
+                        "associations": [],
+                        "conflicts": [],
+                        "clarification": vt.MOMENT_NOT_FOUND,
+                        "debug": {"context_state": "MOMENT_NOT_FOUND", "candidates": [], "excluded": []},
+                    }
                 return {
                     "evidence": [],
                     "associations": [],
@@ -726,6 +817,33 @@ class UnifiedIndex:
                         ):
                             shared.add(b["material_id"])
                     a["rank_score"] += min(len(shared), 3) * 0.03
+            # Video anı (Faz G): izlenen videonun o anki penceresinden birkaç ek aday, sonra yakın parçalara
+            # küçük ek puan (`time_boost`, rank_score'a eklenmez). Yalnızca aynı video materyali.
+            video_now = None
+            if self.video_time.enabled and body.current_time_ms is not None:
+                active = allowed.get(body.active_material_id or "")
+                if active is not None and active.kind == "VIDEO":
+                    video_now = active
+            if video_now is not None and not body.moment_only and self.video_time.enabled and self.video_time.extra_candidates > 0:
+                lo, hi = vt.window_ms(self.video_time, body.current_time_ms)
+                rows = col.get(
+                    where={"$and": [*where["$and"], {"material_id": video_now.id}]},
+                    include=["documents", "metadatas", "embeddings"],
+                    limit=5000,
+                )
+                near = []
+                for sid, text, meta, vec in zip(rows["ids"], rows["documents"], rows["metadatas"], rows["embeddings"]):
+                    if sid in pool or meta["version"] != video_now.version:
+                        continue
+                    if vt.gap_ms(json.loads(meta["location"]), lo, hi) != 0:
+                        continue
+                    near.append((1 - sum(float(a) * float(b) for a, b in zip(query_vector, vec)), sid, text, meta))
+                near.sort(key=lambda r: r[0])
+                top = near[: self.video_time.extra_candidates]
+                if top:
+                    add([r[1] for r in top], [r[2] for r in top], [r[3] for r in top], [r[0] for r in top])
+            if video_now is not None and self.video_time.enabled:
+                vt.apply_time_weight(pool, self.video_time, video_now.id, body.current_time_ms)
             # Açık olan materyal, soruda "burada" gibi bir işaret olmasa da önceliklidir:
             # öğrenci o belgeyi okurken soru sorar. Diğer materyaller elenmez, yalnızca geride kalır.
             if body.active_material_id and not contextual:
@@ -739,17 +857,38 @@ class UnifiedIndex:
                         active_page = None
                 for e in pool.values():
                     if e["material_id"] == body.active_material_id:
+                        if video_now is not None and e["material_id"] == video_now.id:
+                            continue  # zaman ağırlığı bu videonun düz payının yerini alır (iki mekanizma üst üste binmez)
                         e["rank_score"] += ACTIVE_MATERIAL_BOOST
                         page = e["location"].get("page")
                         if active_page is not None and page is not None:
                             gap = abs(page - active_page)
                             if gap <= 1:
                                 e["rank_score"] += ACTIVE_PAGE_BOOST if gap == 0 else ACTIVE_PAGE_BOOST / 2
-            ranked = sorted(pool.values(), key=lambda e: e["rank_score"], reverse=True)
+            ranked = sorted(pool.values(), key=vt.sort_key, reverse=True)
+            ranked, rerank_mode = apply_rerank(
+                body.question, ranked, self.reranker(), self.rerank_settings, language_of
+            )
             if contextual:
                 ranked = contexts + [
                     e for e in ranked if e["id"] not in {c["id"] for c in contexts}
                 ]
+            if moment_video is not None:
+                # "Bu anı açıkla": yalnızca izlenen anın ± VIDEO_MOMENT_RADIUS_S aralığındaki parçalar.
+                ranked = [
+                    e for e in ranked
+                    if e["material_id"] == moment_video.id
+                    and vt.in_moment(self.video_time, e["location"], body.current_time_ms)
+                ]
+                explicit = []
+                if not ranked:
+                    return {
+                        "evidence": [],
+                        "associations": [],
+                        "conflicts": [],
+                        "clarification": vt.MOMENT_NOT_FOUND,
+                        "debug": {"context_state": "MOMENT_NOT_FOUND", "candidates": [], "excluded": excluded[:80]},
+                    }
             ranked = explicit + [
                 e for e in ranked if e["id"] not in {x["id"] for x in explicit}
             ]
@@ -758,6 +897,17 @@ class UnifiedIndex:
                 duplicate = next(
                     (p for p in deduplicated if duplicate_evidence(p, item)), None
                 )
+                near = None
+                if duplicate is None and self.dedupe_threshold > 0:
+                    near = next(
+                        (p for p in deduplicated if is_near_duplicate(p, item, self.dedupe_threshold)), None
+                    )
+                    if near is not None and item["id"] not in {e["id"] for e in explicit}:
+                        remember_duplicate(near, item)
+                        excluded.append(
+                            {"id": item["id"], "material_id": item["material_id"], "reason": "NEAR_DUPLICATE_TEXT"}
+                        )
+                        continue
                 if duplicate and item["id"] not in {e["id"] for e in explicit}:
                     excluded.append(
                         {
@@ -824,6 +974,7 @@ class UnifiedIndex:
                 "debug": {
                     "query": body.question,
                     "context_state": "VIEWPORT" if contexts else "COURSE",
+                    "rerank": rerank_mode,
                     "context_source_ids": [e["id"] for e in contexts],
                     "candidate_ids": [e["id"] for e in ranked],
                     "selected_ids": list(selected_ids),
@@ -890,7 +1041,7 @@ def install(app, components, auth):
         try:
             return {
                 "segments": extract_file(
-                    body.kind, base64.b64decode(body.content, validate=True)
+                    body.kind, base64.b64decode(body.content, validate=True), **_slide_ocr()
                 ),
                 "visual_extraction": False,
                 "version": "typed-text-v1",
@@ -915,6 +1066,12 @@ def install(app, components, auth):
         from knot_rag.explanations import explain as generate_explanation
 
         return generate_explanation(body)
+
+    @router.post("/explain/steps")
+    def explain_steps(body: BoardStepsRequest):
+        from knot_rag.explanations import deferred_board_steps
+
+        return deferred_board_steps(body.question, body.evidence, body.answer)
 
     @router.post("/exam-text")
     def exam_text(body: ExamFile):

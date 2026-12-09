@@ -20,7 +20,7 @@ export default function BoardDemo() {
   return (
     <PageFrame max="max-w-[76rem]">
       <header className="border-b border-hair py-7">
-        <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">Geliştirme · tahta deneme</span>
+        <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-ink-3">Geliştirme · tahta deneme</span>
         <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em]">{BOARD_SAMPLE.question}</h1>
         <p className="mt-2 max-w-[48rem] text-sm text-ink-2">{plainMath(BOARD_SAMPLE.summary)}</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">

@@ -77,12 +77,14 @@ def layout_pages(page_texts: list[str]) -> DocumentLayout:
     return DocumentLayout(PAGE_SEPARATOR.join(page_texts), pages)
 
 
-def build_page_artifact(document_id: str, indexing_version: str, layout: DocumentLayout) -> PageArtifact:
+def build_page_artifact(document_id: str, indexing_version: str, layout: DocumentLayout,
+                        page_sources: tuple[str, ...] = ()) -> PageArtifact:
     return PageArtifact(
         document_id=document_id,
         indexing_version=indexing_version,
         page_count=len(layout.pages),
-        pages=[PageText(page=p.page, char_start=p.start, char_end=p.end, text=layout.text[p.start:p.end])
+        pages=[PageText(page=p.page, char_start=p.start, char_end=p.end, text=layout.text[p.start:p.end],
+                        text_source="ocr" if page_sources[p.page - 1:p.page] == ("ocr",) else None)
                for p in layout.pages],
     )
 
@@ -216,7 +218,14 @@ def chunk_id(document_id: str, indexing_version: str, ordinal: int) -> str:
     return f"{document_id}:{indexing_version}:{ordinal:03d}"
 
 
-def build_chunks(document: DocumentMetadata, job_id: str, layout: DocumentLayout, spans: list[ChunkSpan]) -> list[IndexedChunk]:
+def text_source_of(span: ChunkSpan, page_sources: tuple[str, ...]) -> str:
+    """"ocr" when any page the chunk covers was read from an image, else "layer" (the PDF's own text)."""
+    covered = page_sources[span.page_start - 1:span.page_end]
+    return "ocr" if "ocr" in covered else "layer"
+
+
+def build_chunks(document: DocumentMetadata, job_id: str, layout: DocumentLayout, spans: list[ChunkSpan],
+                 page_sources: tuple[str, ...] = ()) -> list[IndexedChunk]:
     return [
         IndexedChunk(
             chunk_id=chunk_id(document.document_id, document.indexing_version, n),
@@ -224,7 +233,7 @@ def build_chunks(document: DocumentMetadata, job_id: str, layout: DocumentLayout
             text=layout.text[sp.start:sp.end],
             location=SourceLocation(page_start=sp.page_start, page_end=sp.page_end, char_start=sp.start,
                                     char_end=sp.end, section_title=sp.section_title),
-            extra={"job_id": job_id},
+            extra={"job_id": job_id, "text_source": text_source_of(sp, page_sources)},
         )
         for n, sp in enumerate(spans, start=1)
     ]

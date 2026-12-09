@@ -31,7 +31,7 @@ export default function Header({ onMenu, showMenu, course, materials, onBack }) 
       )}
       {onBack && (
         <>
-          <button type="button" onClick={onBack} className="press -ml-1 hidden h-8 items-center rounded-md px-1.5 text-[13.5px] text-ink-3 hover:bg-ink/[0.05] hover:text-ink sm:inline-flex">Dersler</button>
+          <button type="button" onClick={onBack} className="press -ml-1 hidden h-8 items-center rounded-md px-1.5 text-[14px] text-ink-3 hover:bg-ink/[0.05] hover:text-ink sm:inline-flex">Dersler</button>
           <span aria-hidden className="hidden text-ink-3/60 sm:inline">/</span>
         </>
       )}
@@ -61,15 +61,15 @@ export default function Header({ onMenu, showMenu, course, materials, onBack }) 
               style={{ transformOrigin: 'top left' }}
               className="absolute left-0 top-full z-30 mt-1.5 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-line-strong bg-white shadow-[0_12px_32px_-12px_rgba(22,24,30,0.28)]"
             >
-              <p className="m-0 border-b border-line px-3.5 py-2.5 text-[12.5px] text-ink-3">
+              <p className="m-0 border-b border-line px-3.5 py-2.5 text-[14px] text-ink-3">
                 Yanıtlar yalnızca bu {ready.length} materyalden üretilir.
               </p>
               <ul className="scroll-quiet m-0 max-h-72 list-none overflow-y-auto p-1.5">
                 {ready.map((m) => (
                   <li key={m.id ?? m.name} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-paper">
-                    <span className="w-[4.2rem] shrink-0 font-mono text-[10.5px] font-medium uppercase text-ink-3">{TYPE_LABEL[m.type]}</span>
+                    <span className="w-[4.2rem] shrink-0 font-mono text-[12px] font-medium uppercase text-ink-3">{TYPE_LABEL[m.type]}</span>
                     <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink">{m.name}</span>
-                    <span className="font-mono text-[11px] text-ink-3 num">{m.pages ? `${m.pages} s.` : ''}</span>
+                    <span className="font-mono text-[12px] text-ink-3 num">{m.pages ? `${m.pages} s.` : ''}</span>
                   </li>
                 ))}
               </ul>

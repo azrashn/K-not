@@ -38,7 +38,7 @@ export default function BoardSources({ rows, active, onStep, onSource }) {
   if (!rows.length) return null
   return (
     <section aria-label="Adımların kaynakları" className="board-sources">
-      <h3 className="m-0 px-3 pt-3 text-[12.5px] font-medium text-ink-3">Kaynaklar</h3>
+      <h3 className="m-0 px-3 pt-3 text-[14px] font-medium text-ink-3">Kaynaklar</h3>
       <ol className="m-0 list-none p-1.5">
         {rows.map(({ step, items }) => (
           <li key={step} className={`board-source-row ${step === active ? 'is-active' : ''}`}>

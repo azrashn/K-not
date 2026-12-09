@@ -165,4 +165,6 @@ def create_app(components: Components) -> FastAPI:
     install(app, components, require_internal_auth)
     from knot_rag.tts.routes import install as install_tts
     install_tts(app, require_internal_auth)
+    from knot_rag.lesson_video.routes import install as install_lesson_video
+    install_lesson_video(app, require_internal_auth)
     return app

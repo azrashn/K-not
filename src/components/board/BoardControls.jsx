@@ -20,7 +20,7 @@ export function BoardToolbar({ board, teacher, onTeacher }) {
         : <span className="board-badge" title="Ses servisi henüz bağlı değil; adımlar okuma süresiyle akar.">Sessiz mod</span>}
       <Control icon={FastForward} aria-pressed={board.fast} title="Bütün adımları animasyonsuz göster" onClick={board.toggleFast}>Hızlı göster</Control>
       {onTeacher && <Control icon={Student} aria-pressed={teacher} onClick={onTeacher}>Öğretmen</Control>}
-      {board.waiting && <span role="status" className="text-[12.5px] text-ink-3">Ses hazırlanıyor…</span>}
+      {board.waiting && <span role="status" className="text-[14px] text-ink-3">Ses hazırlanıyor…</span>}
     </div>
   )
 }
@@ -34,11 +34,11 @@ export function BoardCaption({ board }) {
       <div className="flex flex-col gap-2 px-4 py-3">
         {subtitle ? (
           <div className="flex min-w-0 gap-3" aria-live="polite">
-            <span className="shrink-0 pt-0.5 font-mono text-[11.5px] text-accent">{active + 1}/{steps.length}</span>
-            <p className="m-0 min-w-0 text-[13.5px] leading-relaxed text-ink-2">{subtitle.speech}</p>
+            <span className="shrink-0 pt-0.5 font-mono text-[12px] text-accent">{active + 1}/{steps.length}</span>
+            <p className="m-0 min-w-0 text-[14px] leading-relaxed text-ink-2">{subtitle.speech}</p>
           </div>
         ) : (
-          <p className="m-0 min-w-0 pt-0.5 text-[12.5px] text-ink-3">
+          <p className="m-0 min-w-0 pt-0.5 text-[14px] text-ink-3">
             {finished || fast ? `${steps.length} adımın hepsi tahtada.` : `${steps.length} adım hazır.`}
           </p>
         )}

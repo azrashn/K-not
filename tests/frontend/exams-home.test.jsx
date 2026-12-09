@@ -39,14 +39,12 @@ test('with several courses the student picks one', async () => {
   expect(nav).toHaveBeenCalledWith('/dersler/c2/sinavlar')
 })
 
-test('the Sınav page uses the same red as its menu button: one token for both, on both exam pages', async () => {
+test('Faz L: pages and menu tabs are not colour-coded; red stays a status colour only', async () => {
   const { readFileSync } = await import('node:fs')
   const css = readFileSync('src/product.css', 'utf8')
-  expect(css).toMatch(/\.nav-tab\[data-tone='exams'\] \{ --tab: var\(--tone-red\); \}/)
-  expect(css).toMatch(/\.product-title\[data-tone='red'\] \{ --page: var\(--tone-red\); \}/)
-  expect(css).toMatch(/:root \{[^}]*--tone-red: #[0-9a-f]{6};/) // light desk
-  expect(css).toMatch(/:root\[data-theme='dark'\] \{[^}]*--tone-red: #[0-9a-f]{6};/) // night desk
-  expect(readFileSync('src/pages/CourseExams.jsx', 'utf8')).toMatch(/tone="red"/)
+  expect(css).not.toMatch(/\.nav-tab\[data-tone='[a-z]+'\] \{ --tab:/)
+  expect(css).not.toMatch(/\.product-title\[data-tone='[a-z]+'\] \{ --page:/)
+  expect(css).toMatch(/--tone-red: var\(--color-kopuk\)/) // red is the "kaynakta yok" status colour
   api.courses.mockResolvedValue([{ id: 'c1', code: 'A', name: 'Ders A', term: 'Güz' }, { id: 'c2', code: 'B', name: 'Ders B', term: 'Güz' }])
   const { container } = render(<ExamsHome />)
   await screen.findByRole('button', { name: /Ders B/ })

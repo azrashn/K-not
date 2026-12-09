@@ -1,0 +1,414 @@
+{
+ "version": 1,
+ "about": "Video moments for Faz G. set=after: asked 20 s after the labelled answer range ends (the student just heard it); set=far: 600 s after it (time weighting must not matter); set=counter: questions whose answer is in a PDF/TXT/PPTX, asked while the course's video plays at its middle chunk (the better source must not be buried). at: ms | 'end+<N>s' | 'mid'.",
+ "entries": [
+  {
+   "id": "x01",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x02",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x03",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x04",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x05",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x06",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x07",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x08",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x09",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x10",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x11",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x12",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x13",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x14",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x15",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x16",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x17",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x18",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x19",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "x20",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e01",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e02",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e03",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e04",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e05",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e06",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e07",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e08",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e13",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "e14",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p01",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p02",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p03",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p04",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p05",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p06",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p07",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p11",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p12",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p13",
+   "video": "java_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p14",
+   "video": "ctx_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "p15",
+   "video": "ctx_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "v01",
+   "video": "graf_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v01",
+   "video": "graf_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v02",
+   "video": "graf_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v02",
+   "video": "graf_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v03",
+   "video": "graf_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v03",
+   "video": "graf_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v04",
+   "video": "graf_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v04",
+   "video": "graf_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v05",
+   "video": "graf_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v05",
+   "video": "graf_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v06",
+   "video": "graf_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v06",
+   "video": "graf_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v07",
+   "video": "graf_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v07",
+   "video": "graf_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v08",
+   "video": "graf_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v08",
+   "video": "graf_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v09",
+   "video": "java_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v09",
+   "video": "java_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v10",
+   "video": "ctx_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v10",
+   "video": "ctx_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "v11",
+   "video": "ctx_video",
+   "at": "end+20s",
+   "set": "after"
+  },
+  {
+   "id": "v11",
+   "video": "ctx_video",
+   "at": "end+600s",
+   "set": "far"
+  },
+  {
+   "id": "n05",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "n06",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "n07",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  },
+  {
+   "id": "n08",
+   "video": "ag_video",
+   "at": "mid",
+   "set": "counter"
+  }
+ ]
+}

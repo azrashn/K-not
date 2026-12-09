@@ -129,7 +129,7 @@ export default function BoardStep({ step, index, frame, animating, showSpeech, d
           </div>
         )}
 
-        {showSpeech && <p className="text-[13.5px] leading-relaxed text-ink-2">{step.speech}</p>}
+        {showSpeech && <p className="text-[14px] leading-relaxed text-ink-2">{step.speech}</p>}
 
         {children && (
           // Gizliyken de yer kaplar; göründüğünde tahta zıplamaz.

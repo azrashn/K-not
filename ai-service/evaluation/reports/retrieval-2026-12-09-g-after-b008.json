@@ -1,0 +1,413 @@
+{
+  "meta": {
+    "date": "2026-12-09",
+    "label": "g-after-b008",
+    "pipeline": "unified",
+    "git_commit": "dbe098c",
+    "dataset": "retrieval_labeled_v1.json",
+    "dataset_sha256_12": "d1ffaba7ad87",
+    "n_questions_in_dataset": 76,
+    "n_run": 11,
+    "skipped": [],
+    "k_context": 6,
+    "embedding_model": "intfloat/multilingual-e5-small",
+    "flags": {
+      "EMBEDDING_MODEL": "intfloat/multilingual-e5-small",
+      "RAG_AUTH_DISABLED": "true",
+      "VIDEO_TIME_BOOST": "0.08",
+      "VIDEO_TIME_WEIGHT": "true"
+    },
+    "index_copied": true,
+    "python": "3.14.2"
+  },
+  "breakdown": {
+    "overall": {
+      "n": 11,
+      "n_answerable": 11,
+      "n_no_answer": 0,
+      "hit@1": 0.7273,
+      "hit@3": 1.0,
+      "hit@k": 1.0,
+      "k": 6,
+      "mrr": 0.8182,
+      "no_answer_abstained": null,
+      "no_answer_false_positive": null,
+      "latency_p50_ms": 300.2,
+      "latency_p95_ms": 628.3
+    },
+    "by_kind": {
+      "video": {
+        "n": 11,
+        "n_answerable": 11,
+        "n_no_answer": 0,
+        "hit@1": 0.7273,
+        "hit@3": 1.0,
+        "hit@k": 1.0,
+        "k": 6,
+        "mrr": 0.8182,
+        "no_answer_abstained": null,
+        "no_answer_false_positive": null,
+        "latency_p50_ms": 300.2,
+        "latency_p95_ms": 628.3
+      }
+    },
+    "by_lang": {
+      "tr->tr": {
+        "n": 11,
+        "n_answerable": 11,
+        "n_no_answer": 0,
+        "hit@1": 0.7273,
+        "hit@3": 1.0,
+        "hit@k": 1.0,
+        "k": 6,
+        "mrr": 0.8182,
+        "no_answer_abstained": null,
+        "no_answer_false_positive": null,
+        "latency_p50_ms": 300.2,
+        "latency_p95_ms": 628.3
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "v01",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 330.6,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 277680,
+          "end_ms": 300840,
+          "score": 0.8171
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 300840,
+          "end_ms": 322020,
+          "score": 0.6188
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 343440,
+          "end_ms": 364320,
+          "score": 0.6091
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 363440
+    },
+    {
+      "id": "v02",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 359.7,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 322020,
+          "end_ms": 343440,
+          "score": 0.8858
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 47120,
+          "end_ms": 71500,
+          "score": 0.8786
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 343440,
+          "end_ms": 364320,
+          "score": 0.7156
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 425700
+    },
+    {
+      "id": "v03",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 322.1,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 450820,
+          "end_ms": 477380,
+          "score": 0.7178
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 23040,
+          "end_ms": 47120,
+          "score": 0.7166
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 987280,
+          "end_ms": 1007520,
+          "score": 0.7159
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 497380
+    },
+    {
+      "id": "v04",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 3,
+      "returned_n": 6,
+      "latency_ms": 411.0,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 542860,
+          "end_ms": 565420,
+          "score": 0.7152
+        },
+        {
+          "material": "graf_p2",
+          "page_start": 9,
+          "page_end": 9,
+          "score": 0.4002
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 565420,
+          "end_ms": 586300,
+          "score": 0.5489
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 606300
+    },
+    {
+      "id": "v05",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 209.9,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 765280,
+          "end_ms": 791580,
+          "score": 1.0234
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 522340,
+          "end_ms": 542860,
+          "score": 0.8246
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 609660,
+          "end_ms": 630740,
+          "score": 0.6171
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 811580
+    },
+    {
+      "id": "v06",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 3,
+      "returned_n": 6,
+      "latency_ms": 628.3,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 857380,
+          "end_ms": 878720,
+          "score": 10.0
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 901400,
+          "end_ms": 923400,
+          "score": 0.4869
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 834900,
+          "end_ms": 856480,
+          "score": 0.4342
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 876480
+    },
+    {
+      "id": "v07",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 3,
+      "returned_n": 6,
+      "latency_ms": 300.2,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 987280,
+          "end_ms": 1007520,
+          "score": 0.7154
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 1028280,
+          "end_ms": 1049360,
+          "score": 0.5902
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 1097780,
+          "end_ms": 1120840,
+          "score": 0.5887
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 1160920
+    },
+    {
+      "id": "v08",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 250.1,
+      "top": [
+        {
+          "material": "graf_video",
+          "start_ms": 1298330,
+          "end_ms": 1321450,
+          "score": 0.5538
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 987280,
+          "end_ms": 1007520,
+          "score": 0.5471
+        },
+        {
+          "material": "graf_video",
+          "start_ms": 477380,
+          "end_ms": 499580,
+          "score": 0.5409
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 1341450
+    },
+    {
+      "id": "v09",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 4,
+      "latency_ms": 79.1,
+      "top": [
+        {
+          "material": "java_video",
+          "start_ms": 65220,
+          "end_ms": 88920,
+          "score": 1.1038
+        },
+        {
+          "material": "java_txt",
+          "page_start": 1,
+          "page_end": 1,
+          "score": 1.0941
+        },
+        {
+          "material": "java_video",
+          "start_ms": 110120,
+          "end_ms": 123800,
+          "score": 0.6621
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 108920
+    },
+    {
+      "id": "v10",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 1,
+      "latency_ms": 101.1,
+      "top": [
+        {
+          "material": "ctx_video",
+          "start_ms": 41360,
+          "end_ms": 65880,
+          "score": 0.422
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 85880
+    },
+    {
+      "id": "v11",
+      "kind": "video",
+      "lang": "tr",
+      "source_lang": "tr",
+      "rank": 1,
+      "returned_n": 6,
+      "latency_ms": 100.3,
+      "top": [
+        {
+          "material": "ctx_video",
+          "start_ms": 137340,
+          "end_ms": 163290,
+          "score": 0.4133
+        },
+        {
+          "material": "ctx_video",
+          "start_ms": 164590,
+          "end_ms": 188910,
+          "score": 0.4102
+        },
+        {
+          "material": "ctx_video",
+          "start_ms": 41360,
+          "end_ms": 65880,
+          "score": 0.4097
+        }
+      ],
+      "clarification": false,
+      "rerank_mode": "off",
+      "watching_at_ms": 183290
+    }
+  ]
+}

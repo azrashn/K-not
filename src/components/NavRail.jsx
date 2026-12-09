@@ -35,7 +35,7 @@ export function NavButton({ item, current, onSelect, vertical = true }) {
       }`}
     >
       <Icon size={vertical ? 22 : 20} weight={current ? 'fill' : 'regular'} aria-hidden />
-      <span aria-hidden className={vertical ? 'text-[10.5px] font-medium leading-none' : 'text-[14px] font-medium'}>{item.label}</span>
+      <span aria-hidden className={vertical ? 'text-[12px] font-medium leading-none' : 'text-[14px] font-medium'}>{item.label}</span>
     </button>
   )
 }
