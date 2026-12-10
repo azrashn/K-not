@@ -40,7 +40,8 @@ export function build() {
 const text = JSON.stringify(build(), null, 2) + '\n'
 if (process.argv.includes('--check')) {
   let current = ''
-  try { current = readFileSync(OUT, 'utf8') } catch { /* yok */ }
+  // Windows checkouts turn the committed file's line ends into CRLF; only the content is compared.
+  try { current = readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') } catch { /* yok */ }
   if (current !== text) {
     console.error('design_tokens.json CSS ile uyumsuz: node scripts/export-design-tokens.mjs')
     process.exit(1)
