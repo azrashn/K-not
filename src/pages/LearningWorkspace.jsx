@@ -2,13 +2,14 @@ import Voice from "../components/Voice";
 import { loadLocalVoice } from "../lib/local-voice";
 import { isSubmitKey } from "../lib/composer-keys";
 import { modeLabel, statusLabel, stampFor, isExcerpt } from "../lib/answer-labels";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/endpoints";
 import { useApp } from "../app/store";
 import { PageFrame, Btn } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
 import { useVideoProgress } from "../hooks/useVideoProgress";
 import { videoTime, videoErrorText } from "../lib/video";
+import { OCR_NOTE, fromImage, locationLabel } from "../lib/source-label";
 import DocumentCanvas from "../components/DocumentCanvas";
 import VideoProgressPanel from "../components/VideoProgressPanel";
 import { EmptyState, MaterialRename } from "../components/ProductUI";
@@ -16,6 +17,8 @@ import MaterialSummary from "../components/MaterialSummary";
 import ClaimSupport from "../components/ClaimSupport";
 import MaterialFind from "../components/MaterialFind";
 import MaterialLinks from "../components/MaterialLinks";
+import LessonVideoControls from "../components/LessonVideo";
+import { chapterLocation, pagesFromEvidence } from "../lib/lesson-video";
 import SelfCheck from "../components/SelfCheck";
 import { ClipboardText } from "@phosphor-icons/react";
 import WorkspaceStart from "../components/WorkspaceStart";
@@ -24,17 +27,9 @@ import { lastMaterial, rememberMaterial } from "../lib/last-material";
 import { mb, useLimits } from "../lib/limits";
 import { isFailed, sizeHint, uploadProblem } from "../lib/upload-check";
 import MaterialProblem from "../components/MaterialProblem";
-import StepBoard from "../components/board/StepBoard";
+const StepBoard = lazy(() => import("../components/board/StepBoard"));
 import { hasSteps } from "../lib/board/content";
 
-const locationLabel = (l) =>
-  l.kind === "video"
-    ? `${videoTime(l.start_ms / 1000)}–${videoTime(l.end_ms / 1000)}`
-    : l.kind === "page"
-      ? `Sayfa ${l.page}`
-      : l.kind === "slide"
-        ? `Slayt ${l.slide}${l.section === "speaker_notes" ? " · konuşmacı notu" : ""}`
-        : "Metin";
 const watchLabel = {
   WATCHED: "İlgili aralık izlendi",
   PARTIALLY_WATCHED: "İlgili aralık kısmen izlendi",
@@ -75,12 +70,12 @@ function CopyButton({ text, onError }) {
   );
 }
 
-function QuoteBlock({ text, label }) {
+function QuoteBlock({ text, label, note }) {
   const [open, setOpen] = useState(false);
   const clean = String(text ?? "").replace(/(\p{L})-\n(\p{L})/gu, "$1$2");
   const long = clean.length > 420;
   return (
-    <blockquote className="quote-block" data-collapsed={long && !open ? "true" : undefined}>
+    <blockquote className="quote-block" data-collapsed={long && !open ? "true" : undefined} title={note}>
       <span className="quote-label">{label}</span>
       <RichText className="answer-text" text={clean} />
       {long && (
@@ -269,6 +264,7 @@ export default function LearningWorkspace({ courseId }) {
 
   // En son tahtada anlatılabilen cevap ("Tahtada göster" düğmesi bunu açar).
   const lastBoardable = [...turns].reverse().find((t) => hasSteps(t)) || null;
+  const boardPending = turns[turns.length - 1]?.steps_status === "PENDING";
   const shownTurn = boardVisible ? boardTurn : turns[Math.min(activeTurn, turns.length - 1)] || null;
   function showOnBoard() {
     const target = shownTurn && hasSteps(shownTurn) ? shownTurn : boardTurn || lastBoardable;
@@ -564,6 +560,11 @@ export default function LearningWorkspace({ courseId }) {
         : null,
     });
   }
+  // A chapter of a lesson video opens its source page in the viewer.
+  function openChapterPage(c) {
+    const material = materials.find((m) => m.id === c.materialId);
+    openLink({ material_id: c.materialId, location: chapterLocation(c, material) });
+  }
   const readyOf = (kinds) => materials.some((m) => m.status === "READY" && kinds.includes(m.kind));
   const hasReadyVideo = readyOf(["VIDEO"]);
   const hasReadyDocument = readyOf(["PDF", "PPTX"]);
@@ -707,6 +708,7 @@ export default function LearningWorkspace({ courseId }) {
         if (answer.chat_id)
           sessionStorage.setItem(`knot.chat.${courseId}`, answer.chat_id);
         if (!explainTurn) setQuestion("");
+        if (answer.steps_status === "PENDING") void loadBoardSteps(answer);
       }
     } catch (e) {
       if (e.name !== "AbortError") {
@@ -716,6 +718,20 @@ export default function LearningWorkspace({ courseId }) {
     } finally {
       if (activeRequest.current === abort) setBusy(false);
     }
+  }
+  // Cevap ekranda; tahta adımları arkada hazırlanır. Görünüm öğrencinin elinden alınmaz:
+  // adımlar gelince yalnızca "Tahtada göster" açılır.
+  async function loadBoardSteps(answer) {
+    let board;
+    try {
+      board = await api.knowledgeAnswerSteps(courseId, answer.conversation_id);
+    } catch {
+      board = { steps: [], steps_status: "NONE" };
+    }
+    const ready = { ...answer, ...board };
+    if (autoSpoken.current.has(answer)) autoSpoken.current.add(ready);
+    setTurns((old) => old.map((t) => (t === answer ? ready : t)));
+    setFreshAnswer((t) => (t === answer ? ready : t));
   }
   async function remove() {
     if (!selected) return;
@@ -805,7 +821,7 @@ export default function LearningWorkspace({ courseId }) {
     return (
       <div key={e.id} className="answer-source-group">
         <button onClick={() => openEvidence(e)} className="answer-source" data-kind={e.kind}>
-          <span className="source-badge">
+          <span className="source-badge" title={fromImage(e.location) ? OCR_NOTE : undefined}>
             [{e.n}] {e.kind} · {locationLabel(e.location)}
           </span>
           <strong>{e.title}</strong>
@@ -1193,11 +1209,11 @@ export default function LearningWorkspace({ courseId }) {
                   ) : (
                     <button
                       className="board-show"
-                      disabled={!(boardTurn || lastBoardable)}
-                      title={boardTurn || lastBoardable ? "Cevabı tahtada anlat" : "Tahtada anlatılabilir bir cevap yok"}
+                      disabled={boardPending || !(boardTurn || lastBoardable)}
+                      title={boardPending ? "Tahta adımları hazırlanıyor" : boardTurn || lastBoardable ? "Cevabı tahtada anlat" : "Tahtada anlatılabilir bir cevap yok"}
                       onClick={showOnBoard}
                     >
-                      Tahtada göster
+                      {boardPending ? "Tahta hazırlanıyor…" : "Tahtada göster"}
                     </button>
                   )}
                 </div>
@@ -1212,6 +1228,13 @@ export default function LearningWorkspace({ courseId }) {
                     onAutoPlay={() => autoSpoken.current.add(shownTurn)}
                   />
                   <CopyButton text={shownTurn.answer || ""} onError={() => setError("Yanıt kopyalanamadı.")} />
+                  <LessonVideoControls
+                    courseId={courseId}
+                    pages={pagesFromEvidence(shownTurn.evidence, materials)}
+                    question={shownTurn.question || ""}
+                    answerText={shownTurn.answer || ""}
+                    onOpenPage={openChapterPage}
+                  />
                 </div>
               )}
               {/* Yazılı görünümde soru zaten sohbet balonunda: başlıkta ikinci kez çizilmez. */}
@@ -1230,12 +1253,12 @@ export default function LearningWorkspace({ courseId }) {
                     <p>{boardTurn.question || "Önceki soru"}</p>
                   </div>
                 </div>
-                <StepBoard
+                <Suspense fallback={<p role="status" className="text-sm text-ink-2">Tahta yükleniyor…</p>}><StepBoard
                   steps={boardTurn.steps}
                   evidence={boardTurn.evidence || []}
                   onSource={openBoardSource}
                   toolbarTarget={toolbarEl}
-                />
+                /></Suspense>
               </section>
             )}
             <div
@@ -1312,6 +1335,7 @@ export default function LearningWorkspace({ courseId }) {
                         <QuoteBlock
                           text={t.answer}
                           label={"KAYNAKTAN ALINTI" + ((primary[0] || evidence[0]) ? " · " + locationLabel((primary[0] || evidence[0]).location) : "")}
+                          note={fromImage((primary[0] || evidence[0])?.location) ? OCR_NOTE : undefined}
                         />
                       ) : (
                         <RichText
@@ -1624,15 +1648,24 @@ export default function LearningWorkspace({ courseId }) {
                 onSource={chooseSegment}
                 onViewportChange={viewportChanged}
                 tools={
-                  hasReadyVideo && shownPage ? (
-                    <MaterialLinks
-                      mode="video"
-                      courseId={courseId}
-                      materialId={selected.id}
-                      page={shownPage}
-                      onOpen={openLink}
-                    />
-                  ) : null
+                  <>
+                    {shownPage && (
+                      <LessonVideoControls
+                        courseId={courseId}
+                        pages={[{ material_id: selected.id, page: shownPage }]}
+                        onOpenPage={openChapterPage}
+                      />
+                    )}
+                    {hasReadyVideo && shownPage ? (
+                      <MaterialLinks
+                        mode="video"
+                        courseId={courseId}
+                        materialId={selected.id}
+                        page={shownPage}
+                        onOpen={openLink}
+                      />
+                    ) : null}
+                  </>
                 }
                 marks={tab === "sayfa" && selected && (() => {
                             const seen = new Set();
@@ -1720,7 +1753,7 @@ export default function LearningWorkspace({ courseId }) {
               className="source-transcript"
               open
             >
-              <summary>
+              <summary title={fromImage(source.location) ? OCR_NOTE : undefined}>
                 {videoId ? "Transkript" : "Çıkarılan kaynak metni"} ·{" "}
                 {locationLabel(source.location)}
               </summary>

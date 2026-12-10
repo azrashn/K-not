@@ -17,6 +17,7 @@ from pypdf.errors import FileNotDecryptedError
 from knot_ingest.errors import IngestFailure
 from knot_ingest.normalize import normalize_page_text
 from knot_ingest.ocr import OcrOptions
+from knot_ingest.pages import DEFAULT as DEFAULT_THRESHOLDS, LAYER, OCR, PageClass, PageDecision, choose, classify_page, vocabulary
 from knot_ingest.schemas import IngestErrorCode as E
 
 log = logging.getLogger("knot_rag.ingest.extraction")
@@ -159,6 +160,9 @@ class ExtractedDocument:
     page_texts: list[str]  # normalized, physical page order; "" for pages without text
     empty_pages: int
     ocr_pages: tuple[int, ...] = ()  # 1-based pages whose text came from OCR, not from the file
+    # Page-level mode only: one entry per page ("layer" | "ocr"), and why each sparse/garbled page was decided.
+    page_sources: tuple[str, ...] = ()
+    decisions: tuple[PageDecision, ...] = ()
 
     @property
     def page_count(self) -> int:
@@ -189,6 +193,43 @@ def _open(data: bytes) -> pypdf.PdfReader:
     return reader
 
 
+def _page_area(page) -> float | None:
+    try:
+        box = page.mediabox
+        return abs(float(box.width) * float(box.height)) or None
+    except Exception:  # a page without a usable box is classified at the reference size
+        return None
+
+
+def _ocr_page_level(data: bytes, texts: list[str], garbled: list[int], areas: list[float | None], ocr: OcrOptions):
+    """Phase H. Clean pages keep their text untouched; sparse and garbled pages are OCRed and decided
+    one by one (knot_ingest.pages.choose). Returns (texts, ocr pages, page sources, decisions)."""
+    t = ocr.thresholds or DEFAULT_THRESHOLDS
+    classes = [classify_page(text, g, a, t) for text, g, a in zip(texts, garbled, areas)]
+    vocab = vocabulary([text for text, c in zip(texts, classes) if c is PageClass.CLEAN])
+    wanted = [n for n, c in enumerate(classes, start=1) if c is not PageClass.CLEAN][:ocr.max_pages]
+    recognised: dict[int, str] = {}
+    if wanted:
+        try:
+            recognised = ocr.run(data, wanted, ocr.languages, ocr.dpi)
+        except Exception as exc:  # missing program or package, bad configuration: keep every text layer
+            log.warning("ingest.ocr.unavailable", extra={"error": type(exc).__name__})
+    log.info("ingest.pages.classified", extra={
+        "pages": len(texts), "clean": classes.count(PageClass.CLEAN), "sparse": classes.count(PageClass.SPARSE),
+        "garbled": classes.count(PageClass.GARBLED), "ocr_attempted": len(wanted),
+        "ocr_skipped_over_limit": len(classes) - classes.count(PageClass.CLEAN) - len(wanted)})
+    out = list(texts)
+    sources = [LAYER] * len(texts)
+    decisions: list[PageDecision] = []
+    for number in wanted:
+        decision = choose(number, classes[number - 1], texts[number - 1], normalize_page_text(recognised.get(number, "")), vocab, t)
+        decisions.append(decision)
+        if decision.source == OCR:
+            out[number - 1] = normalize_page_text(recognised[number])
+            sources[number - 1] = OCR
+    return out, [d.page for d in decisions if d.source == OCR], tuple(sources), tuple(decisions)
+
+
 def extract_pdf(data: bytes, *, max_pages: int, max_empty_page_ratio: float, ocr: OcrOptions | None = None) -> ExtractedDocument:
     if not data.startswith(PDF_MAGIC):
         raise IngestFailure(E.UNSUPPORTED_FORMAT, "The file is not a PDF.")
@@ -205,6 +246,8 @@ def extract_pdf(data: bytes, *, max_pages: int, max_empty_page_ratio: float, ocr
         raise IngestFailure(E.EMPTY_DOCUMENT, "The PDF has no pages.")
 
     texts: list[str] = []
+    garbled: list[int] = []
+    areas: list[float | None] = []
     for number, page in enumerate(reader.pages, start=1):
         try:
             raw = page.extract_text() or ""
@@ -212,13 +255,25 @@ def extract_pdf(data: bytes, *, max_pages: int, max_empty_page_ratio: float, ocr
             raise IngestFailure(E.ENCRYPTED_PDF, "The PDF is password protected.") from exc
         except Exception as exc:
             raise IngestFailure(E.CORRUPT_PDF, f"Page {number} could not be read.") from exc
+        garbled.append(garbled_ligature_count(raw))
+        areas.append(_page_area(page))
         raw = repair_garbled_ligatures(raw)
         texts.append(normalize_page_text(raw))
 
-    texts = strip_repeated_footers(repair_ligature_standins(texts))
+    repaired = strip_repeated_footers(repair_ligature_standins(texts))
+    page_level = ocr is not None and ocr.pages
+    # Page-level OCR judges the text layer as the PDF gives it: a half-repaired page would look good enough
+    # to keep. Pages that then stay with the layer get the repaired text.
+    texts = strip_repeated_footers(texts) if page_level else repaired
     empty = sum(1 for t in texts if not t)
     ocr_done: list[int] = []
-    if ocr is not None and empty / page_count > max_empty_page_ratio and empty <= ocr.max_pages:
+    sources: tuple[str, ...] = ()
+    decisions: tuple[PageDecision, ...] = ()
+    if page_level:
+        texts, ocr_done, sources, decisions = _ocr_page_level(data, texts, garbled, areas, ocr)
+        texts = [repaired[i] if sources[i] == LAYER else text for i, text in enumerate(texts)]
+        empty = sum(1 for t in texts if not t)
+    elif ocr is not None and empty / page_count > max_empty_page_ratio and empty <= ocr.max_pages:
         # Only a document that would be refused gets OCR, so documents that work today keep their text.
         wanted = [n for n, t in enumerate(texts, start=1) if not t]
         try:
@@ -238,4 +293,5 @@ def extract_pdf(data: bytes, *, max_pages: int, max_empty_page_ratio: float, ocr
         raise IngestFailure(E.EMPTY_DOCUMENT, "The PDF contains no readable text.")
     log.info("ingest.extracted", extra={"page_count": page_count, "empty_pages": empty,
                                         "characters": sum(len(t) for t in texts)})
-    return ExtractedDocument(page_texts=texts, empty_pages=empty, ocr_pages=tuple(sorted(ocr_done)))
+    return ExtractedDocument(page_texts=texts, empty_pages=empty, ocr_pages=tuple(sorted(ocr_done)),
+                             page_sources=sources, decisions=decisions)

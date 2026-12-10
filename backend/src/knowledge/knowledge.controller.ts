@@ -82,6 +82,7 @@ class Question {
   @IsOptional() @Matches(/^[A-Za-z0-9_-]{1,80}$/) parent_message_id?: string;
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) active_source_id?: string;
   @IsOptional() @IsBoolean() explain_now?: boolean;
+  @IsOptional() @IsBoolean() moment_only?: boolean;
   @IsOptional() @IsIn(["single", "unified", "aligned"]) strategy?: string;
   @IsOptional()
   @ValidateNested()
@@ -275,6 +276,15 @@ export class KnowledgeController {
     @Body() body: Question,
   ) {
     return this.knowledge.ask(u, p.courseId, body);
+  }
+  @Post("answers/:id/steps")
+  @HttpCode(200)
+  answerSteps(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") course: string,
+    @Param("id") id: string,
+  ) {
+    return this.knowledge.answerSteps(u, course, id);
   }
   @Post("search")
   @HttpCode(200)

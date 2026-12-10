@@ -44,6 +44,14 @@ interface Receipt {
   relations: any[];
   conflicts: any[];
   context?: any;
+  pendingSteps?: PendingSteps;
+}
+interface PendingSteps {
+  materialId?: string;
+  scope?: any;
+  messageId: string | null;
+  answer: string;
+  result?: Promise<any>;
 }
 
 // Answers that explain something get board steps; guidance, clarification, NO_EVIDENCE,
@@ -54,6 +62,13 @@ const STEP_ANSWERS = new Set([
   "GENERATION_FAILED_SOURCE_EXCERPTS",
   "INVALID_CITATIONS",
 ]);
+
+const deferBoardSteps = () =>
+  !["0", "false", "no", "off"].includes(
+    (process.env.BOARD_STEPS_DEFERRED ?? "true").trim().toLowerCase(),
+  );
+const stepEvidence = (evidence: any[]) =>
+  evidence.map((e, i) => ({ source: String(e.id), n: i + 1, text: String(e.text || "") }));
 
 @Injectable()
 export class KnowledgeService {
@@ -277,6 +292,8 @@ export class KnowledgeService {
         const pieces = this.pieces(page.text, {
           kind: "page",
           page: page.page,
+          // Set by the ingestion service only for pages read from an image (OCR); absent = text layer.
+          ...(page.text_source === "ocr" ? { text_source: "ocr" } : {}),
         });
         segments.push(
           ...(pieces.length
@@ -1182,6 +1199,8 @@ export class KnowledgeService {
         question,
         active_material_id: body.active_material_id,
         current_time_ms: body.current_time_ms,
+        // "Bu anı açıkla": yalnızca izlenen anın ± VIDEO_MOMENT_RADIUS_S aralığı (ai-service).
+        moment_only: body.moment_only ? true : undefined,
         active_source_id: body.active_source_id,
         context_evidence: contextEvidence,
         explicit_evidence: references,
@@ -1415,6 +1434,7 @@ export class KnowledgeService {
                   : undefined,
                 response_mode: body.response_mode || "default",
                 scope: requestedScope?.mode || "course",
+                ...(deferBoardSteps() ? { defer_steps: true } : {}),
                 conversation_context: prior?.answer.slice(0, 3000) || "",
               });
     // Re-check immediately before returning model text as well.
@@ -1437,9 +1457,11 @@ export class KnowledgeService {
     const generatedAny = generated as any;
     const board = boardSteps(
       STEP_ANSWERS.has(generatedAny.status),
-      evidence.map((e, i) => ({ source: String(e.id), n: i + 1, text: String(e.text || "") })),
+      stepEvidence(evidence),
       generatedAny,
     );
+    // Deferred: the saved message keeps the evidence steps; the screen waits for the model's.
+    const stepsPending = generatedAny.steps_status === "PENDING" && board.steps.length > 0;
     const receipt = randomUUID();
     while (this.receipts.size >= 128)
       this.receipts.delete(this.receipts.keys().next().value!);
@@ -1519,6 +1541,61 @@ export class KnowledgeService {
         body.explain_now ? "Şimdi açıkla: " + body.question : body.question,
         result,
       );
+    if (!stepsPending) return result;
+    this.receipts.get(receipt)!.pendingSteps = {
+      materialId: body.active_material_id,
+      scope: requestedScope,
+      messageId: result.message_id,
+      answer: String(generated.answer || "").slice(0, 8000),
+    };
+    return { ...result, steps: [], steps_status: "PENDING", steps_summary: undefined };
+  }
+
+  /** Board steps of an answer that was returned without them. Runs the model once per answer. */
+  async answerSteps(user: AuthUser, course: string, id: string) {
+    const receipt = this.receipts.get(id);
+    if (
+      !receipt?.pendingSteps ||
+      receipt.user !== user.id ||
+      receipt.course !== course ||
+      receipt.expires < Date.now()
+    )
+      throw notFound("Answer");
+    const pending = receipt.pendingSteps;
+    const stillAllowed = async () =>
+      this.ensureEvidence(
+        receipt.evidence,
+        resolveScope(await this.materials(user, course), pending.materialId, pending.scope),
+      );
+    await stillAllowed();
+    pending.result ??= this.generateSteps(user, course, receipt.resolved, receipt.evidence, pending);
+    const board = await pending.result;
+    await stillAllowed();
+    return board;
+  }
+
+  private async generateSteps(
+    user: AuthUser,
+    course: string,
+    question: string,
+    evidence: any[],
+    pending: PendingSteps,
+  ) {
+    let generated: any;
+    try {
+      generated = await this.call("POST", "/explain/steps", {
+        question,
+        evidence,
+        answer: pending.answer,
+      });
+    } catch {
+      generated = undefined; // the answer stands; the board falls back to the evidence
+    }
+    const board = boardSteps(true, stepEvidence(evidence), generated);
+    const fromModel = board.steps_status === "MODEL" || board.steps_status === "REPAIRED";
+    const result = { ...board, steps_summary: fromModel ? generated.steps_summary : undefined };
+    if (fromModel && pending.messageId)
+      await this.history.addSteps(user.id, course, pending.messageId, result);
     return result;
   }
 }

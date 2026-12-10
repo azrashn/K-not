@@ -1241,6 +1241,36 @@ describe("board steps (additive field)", () => {
     const saved = await h.http().get(route() + "/conversations/" + body.chat_id).set(await h.as("ayse")).expect(200);
     expect(saved.body.messages[1].payload.steps).toEqual(body.steps);
   });
+
+  test("deferred: the answer returns without steps, one model call makes them and they are saved", async () => {
+    explain({ status: "GENERATED_UNVERIFIED", answer: "Water becomes vapour. [1]", llm_used: true, claims: [], steps: [], steps_status: "PENDING" });
+    const body = await ask();
+    expect(body.steps_status).toBe("PENDING");
+    expect(body.steps).toEqual([]);
+    expect(h.ai.calls("POST", "/api/v1/knowledge/explain").at(-1)!.body.defer_steps).toBe(true);
+    h.ai.on("POST", "/api/v1/knowledge/explain/steps", () => ({
+      status: 200,
+      body: {
+        steps_status: "MODEL",
+        steps: [{ board: "Water → vapour", speech: "Liquid water changes to vapour.", formula: null, mark: null, sources: [body.evidence[0].id], source_ids: [1] }],
+      },
+    }));
+    const url = route() + "/answers/" + body.conversation_id + "/steps";
+    const first = await h.http().post(url).set(await h.as("ayse")).expect(200);
+    const second = await h.http().post(url).set(await h.as("ayse")).expect(200);
+    expect(first.body.steps_status).toBe("MODEL");
+    expect(second.body.steps).toEqual(first.body.steps);
+    expect(h.ai.calls("POST", "/api/v1/knowledge/explain/steps")).toHaveLength(1);
+    const saved = await h.http().get(route() + "/conversations/" + body.chat_id).set(await h.as("ayse")).expect(200);
+    expect(saved.body.messages[1].payload.steps).toEqual(first.body.steps);
+  });
+
+  test("deferred: another user or an unknown answer gets 404", async () => {
+    explain({ status: "GENERATED_UNVERIFIED", answer: "Water. [1]", llm_used: true, claims: [], steps: [], steps_status: "PENDING" });
+    const body = await ask();
+    await h.http().post(route() + "/answers/" + body.conversation_id + "/steps").set(await h.as("mehmet")).expect(404);
+    await h.http().post(route() + "/answers/nope/steps").set(await h.as("ayse")).expect(404);
+  });
 });
 
 describe("self-check: the student's own text against the course materials", () => {

@@ -15,7 +15,7 @@ export default function CitationPill({ turnId, claim, cite, active, onActivate }
       aria-pressed={active}
       aria-label={`Kaynak: ${cite.label}. Kanıtı göster${partial ? ' (kısmi destek)' : ''}`}
       onClick={(e) => { e.stopPropagation(); onActivate() }}
-      className={`press group/pill inline-flex h-[22px] translate-y-[-1px] items-center gap-1 whitespace-nowrap rounded-[5px] px-1.5 align-middle font-mono text-[11px] font-medium ${tone}`}
+      className={`press group/pill inline-flex h-[22px] translate-y-[-1px] items-center gap-1 whitespace-nowrap rounded-[5px] px-1.5 align-middle font-mono text-[12px] font-medium ${tone}`}
     >
       {partial && (
         <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden className="shrink-0">

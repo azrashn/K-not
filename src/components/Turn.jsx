@@ -8,7 +8,7 @@ import { Btn } from './ui'
 
 function Searching({ count }) {
   return (
-    <div className="flex items-center gap-3 py-2 text-[14.5px] text-ink-3" role="status">
+    <div className="flex items-center gap-3 py-2 text-[16px] text-ink-3" role="status">
       <span className="flex gap-1" aria-hidden>
         {[0, 1, 2].map((i) => <span key={i} className="breathe size-1.5 rounded-full bg-accent" style={{ animationDelay: `${i * 160}ms` }} />)}
       </span>
@@ -23,7 +23,7 @@ function ServiceError({ error, onRetry }) {
     <div role="alert" data-turn-error={error?.code} className="flex items-start gap-3 rounded-xl bg-ink/[0.04] px-4 py-3.5">
       <WarningCircle size={20} className="mt-0.5 shrink-0 text-ink-2" aria-hidden />
       <div className="min-w-0">
-        <p className="m-0 text-[15px] font-medium text-ink">Yanıt alınamadı</p>
+        <p className="m-0 text-[16px] font-medium text-ink">Yanıt alınamadı</p>
         <p className="m-0 mt-0.5 text-[14px] leading-relaxed text-ink-2">{errorText(error)}</p>
         {onRetry && error?.code !== 'NO_READY_DOCUMENTS' && (
           <Btn variant="soft" size="sm" className="mt-3" onClick={onRetry}><ArrowClockwise size={15} /> Tekrar sor</Btn>
@@ -53,7 +53,7 @@ export default function Turn({ turn, activeId, onActivate, onRetry, activeCount 
       className="py-10 first:pt-8"
     >
       <h2 className="display m-0 text-[30px] text-ink sm:text-[36px]">{question}</h2>
-      <p className="m-0 mb-5 mt-2 h-5 text-[13px] text-ink-3">{meta}</p>
+      <p className="m-0 mb-5 mt-2 h-5 text-[14px] text-ink-3">{meta}</p>
 
       {status === 'searching' && <Searching count={activeCount} />}
       {status === 'error' && <ServiceError error={error} onRetry={onRetry} />}
@@ -86,7 +86,7 @@ export default function Turn({ turn, activeId, onActivate, onRetry, activeCount 
             onActivate={(claim, cite) => onActivate(id, claim, cite)}
           />
           {answer.extractive && (
-            <p className="m-0 mt-5 flex gap-2 text-[12.5px] leading-relaxed text-ink-3" data-extractive-note>
+            <p className="m-0 mt-5 flex gap-2 text-[14px] leading-relaxed text-ink-3" data-extractive-note>
               <Info size={15} className="mt-px shrink-0" aria-hidden />
               <span>Deneysel yanıt üreticisi: bu yanıt üretken bir dil modeliyle değil, kaynaklardan cümle seçen çıkarımsal bir temel yöntemle oluşturuldu.</span>
             </p>

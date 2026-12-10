@@ -30,7 +30,7 @@ dev = ["pytest>=8", "python-pptx==1.0.2"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-knot_rag = ["py.typed"]
+knot_rag = ["py.typed", "lesson_video/design_tokens.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

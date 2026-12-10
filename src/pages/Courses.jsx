@@ -31,7 +31,7 @@ export function LoadState({ loading, error, onRetry, empty, emptyText }) {
   if (loading) {
     return (
       <p
-        className="load-line m-0 flex items-center gap-3 py-8 text-[14.5px] text-ink-3"
+        className="load-line m-0 flex items-center gap-3 py-8 text-[16px] text-ink-3"
         role="status"
       >
         <span className="flex gap-1" aria-hidden>
@@ -50,7 +50,7 @@ export function LoadState({ loading, error, onRetry, empty, emptyText }) {
   if (error) {
     return (
       <div role="alert" className="py-8">
-        <p className="m-0 text-[15px] text-kopuk">{errorText(error)}</p>
+        <p className="m-0 text-[16px] text-kopuk">{errorText(error)}</p>
         {onRetry && error.code !== 'NOT_FOUND' && (
           <Btn variant="soft" size="sm" className="mt-3" onClick={onRetry}>
             Tekrar dene
@@ -60,7 +60,7 @@ export function LoadState({ loading, error, onRetry, empty, emptyText }) {
     )
   }
   if (empty)
-    return <p className="m-0 py-8 text-[15px] text-ink-2">{emptyText}</p>
+    return <p className="m-0 py-8 text-[16px] text-ink-2">{emptyText}</p>
   return null
 }
 
@@ -163,7 +163,7 @@ export default function Courses() {
                     <span className="course-name block text-ink">
                       {c.name}
                     </span>
-                    <span className="mt-1 block text-[13.5px] text-ink-3">
+                    <span className="mt-1 block text-[14px] text-ink-3">
                       {c.category || c.term}
                       {c.archived ? ' · Arşivde' : ''}
                     </span>
@@ -197,7 +197,7 @@ export default function Courses() {
                   </span>
 
                   <span className="flex items-center justify-between gap-6 md:justify-end">
-                    <span className="text-[13px] text-ink-2">
+                    <span className="text-[14px] text-ink-2">
                       {c.term}
                       {c.my_role ? ` · ${c.term === 'Kişisel' && c.my_role === 'INSTRUCTOR' ? 'Ders sahibi' : ROLE[c.my_role]}` : ''}
                     </span>

@@ -58,7 +58,7 @@ def test_slides_one_chunk_per_page_with_titles_and_empty_page_skipped():
     assert [c.location.section_title for c in chunks] == [
         "Veri Yapıları · Hafta 4", "İkili Arama Ağacı (BST)", "AVL Ağaçları: Denge Koşulu", "Karmaşıklık Özeti"]
     assert [c.chunk_id for c in chunks] == [f"doc-1:c1:00{i}" for i in range(1, 5)]
-    assert all(c.extra == {"job_id": "job-1"} for c in chunks)
+    assert all(c.extra == {"job_id": "job-1", "text_source": "layer"} for c in chunks)
     # Turkish characters and symbols are preserved inside chunk text.
     assert "O(n²)" in chunks[3].text and "⌊log₂ n⌋" in chunks[3].text and "İkili" in chunks[1].text
 

@@ -8,6 +8,11 @@ export const api = {
   limits: (signal) => request('GET', '/limits', { signal }),
   ttsStatus: (signal) => request('GET', '/tts/status', { signal }),
   tts: (text, lang, signal) => request('POST', '/tts', { body: { text, lang }, signal }),
+  lessonVideoStatus: (courseId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/status`, { signal }),
+  createLessonVideo: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/lesson-videos`, { body, signal }),
+  lessonVideo: (courseId, jobId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/${enc(jobId)}`, { signal }),
+  lessonVideoChapters: (courseId, jobId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/${enc(jobId)}/chapters`, { signal }),
+  lessonVideos: (courseId, materialId, page, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos?material_id=${enc(materialId)}&page=${Number(page) || 1}`, { signal }),
   me: (signal) => request('GET', '/auth/me', { signal }),
 
   courses: (signal, archived = false) => request('GET', '/courses' + (archived ? '?archived=1' : ''), { signal }),
@@ -43,6 +48,8 @@ export const api = {
   knowledgeFile: (courseId, id) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(id)}/file`, { as: 'blob' }),
   knowledgeSource: (courseId, id, segment, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(id)}/sources/${enc(segment)}`, { signal }),
   knowledgeAnswer: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/answers`, { body, signal }),
+  // Tahta adımları cevaptan sonra ayrı istenir (steps_status 'PENDING').
+  knowledgeAnswerSteps: (courseId, answerId) => request('POST', `/courses/${enc(courseId)}/knowledge/answers/${enc(answerId)}/steps`),
   knowledgePractice: (courseId, conversation) => request('POST', `/courses/${enc(courseId)}/knowledge/practice`, { body: { conversation_id: conversation } }),
   materialFind: (courseId, materialId, q, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/find?q=${enc(q)}`, { signal }),
   materialLinks: (courseId, materialId, { page, timeMs } = {}, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/links?${page != null ? 'page=' + enc(page) : 'time_ms=' + enc(Math.round(timeMs))}`, { signal }),

@@ -49,7 +49,7 @@ export default function Login() {
       >
         <KnotMark size={40} />
         <div className="mt-6"><h1 className="page-h1 display m-0 text-[40px] text-ink">K-not’a giriş</h1><span className="title-note" aria-hidden>hoş geldin</span></div>
-        <p className="m-0 mt-2 text-[15px] leading-relaxed text-ink-2">Hesabın dersin yöneticisi tarafından açılır.</p>
+        <p className="m-0 mt-2 text-[16px] leading-relaxed text-ink-2">Hesabın dersin yöneticisi tarafından açılır.</p>
 
         {expired && !error && (
           <p role="status" className="m-0 mt-6 rounded-xl bg-gevesek-tint px-4 py-3 text-[14px] text-gevesek">Oturumun sona erdi. Lütfen yeniden giriş yap.</p>
@@ -57,17 +57,17 @@ export default function Login() {
 
         <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
           <label className="block">
-            <span className="mb-1.5 block text-[13px] font-medium text-ink-2">E-posta</span>
+            <span className="mb-1.5 block text-[14px] font-medium text-ink-2">E-posta</span>
             <input
               type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)}
-              className="h-11 w-full rounded-xl bg-white px-4 text-[15px] text-ink outline-none shadow-[0_0_0_1px_var(--color-line-strong)] focus:shadow-[0_0_0_2px_var(--color-accent)]"
+              className="h-11 w-full rounded-xl bg-white px-4 text-[16px] text-ink outline-none shadow-[0_0_0_1px_var(--color-line-strong)] focus:shadow-[0_0_0_2px_var(--color-accent)]"
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[13px] font-medium text-ink-2">Parola</span>
+            <span className="mb-1.5 block text-[14px] font-medium text-ink-2">Parola</span>
             <input
               ref={passwordRef} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)}
-              className="h-11 w-full rounded-xl bg-white px-4 text-[15px] text-ink outline-none shadow-[0_0_0_1px_var(--color-line-strong)] focus:shadow-[0_0_0_2px_var(--color-accent)]"
+              className="h-11 w-full rounded-xl bg-white px-4 text-[16px] text-ink outline-none shadow-[0_0_0_1px_var(--color-line-strong)] focus:shadow-[0_0_0_2px_var(--color-accent)]"
             />
           </label>
           {error && <p role="alert" className="m-0 text-[14px] text-kopuk">{error}</p>}

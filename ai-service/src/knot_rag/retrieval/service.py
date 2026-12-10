@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 from knot_rag.config import RetrievalSettings
 from knot_rag.errors import IndexNotReady, ScopeViolation
+from knot_rag.evidence_layers import apply_layers, enabled_from_env, weights_from_env
 from knot_rag.query.processor import PreparedQuery, QueryProcessor
 from knot_rag.retrieval.embedding import Embedder
 from knot_rag.retrieval.index import ChunkHit, ChunkIndex, KeywordHit, SearchScope
@@ -88,6 +89,8 @@ class RetrievalService:
         lexical, lex_rejected = self._lexical(prepared.normalized, search_scope)
         fused = self._fuse(raw, lexical[:top_k], embedding, top_k) if lexical else raw
 
+        if enabled_from_env():
+            fused = apply_layers(fused, weights_from_env())
         in_scope = [h for h in fused if search_scope.contains(h.chunk)]
         rejected = sum(1 for h in raw if not search_scope.contains(h.chunk)) + lex_rejected
         kept = in_scope

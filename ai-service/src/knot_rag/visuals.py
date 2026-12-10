@@ -39,7 +39,8 @@ def run(args,timeout):
     return subprocess.run(args,capture_output=True,timeout=timeout,check=True,
         creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
 
-def render(body:Visual):
+def source_pdf(body:Visual):
+    """(pdf, folder): the original PDF, or the PDF a presentation was converted to (kept in the preview folder)."""
     with _lock:
         storage=LocalStorage(os.environ['STORAGE_ROOT'])
         original=storage.resolve(body.storage_key)
@@ -63,6 +64,11 @@ def render(body:Visual):
                     try:run(['docker','rm','-f',name],10)
                     except (subprocess.SubprocessError,OSError):pass  # Our named --rm job may already have exited.
                 if not pdf.exists():raise HTTPException(422,'Presentation could not be rendered')
+        return pdf,folder,original
+
+def render(body:Visual):
+    with _lock:
+        pdf,folder,original=source_pdf(body)
         try:count=len(PdfReader(pdf).pages)
         except Exception as exc:raise HTTPException(422,'Original PDF is unreadable or encrypted') from exc
         if body.page>count:raise HTTPException(404,'Page not found')

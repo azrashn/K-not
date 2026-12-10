@@ -1,0 +1,124 @@
+"""One video, start to finish. Everything that touches the outside (model, voice, PDF files) comes in
+through `Services`, so tests run the whole chain with fakes."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from PIL import Image
+
+from knot_rag.generation.providers.base import LLMRequest
+from knot_rag.lesson_video.captions import vtt
+from knot_rag.lesson_video.compose import ComposeError, Narrator, Scene, build_timeline, encode
+from knot_rag.lesson_video.config import LessonVideoSettings
+from knot_rag.lesson_video.lines import LinesError, PageLines, extract_page_lines
+from knot_rag.lesson_video.render import PageView, Renderer, RenderError, render_page_png
+from knot_rag.lesson_video.script import ScriptError, generate_script
+from knot_rag.lesson_video.store import JobStore
+
+Progress = Callable[[str, int], None]
+
+
+@dataclass
+class Services:
+    complete: Callable[[LLMRequest], str]
+    narrator: Narrator
+    resolve_pdf: Callable[[dict], Path]           # page ref → PDF on disk (a presentation's converted PDF)
+    translate: Callable[[list[dict], str], list[dict]] | None = None
+    to_source_language: Callable[[list[str], str], list[str | None]] | None = None
+    model_name: str = ""
+
+
+def _text(lang: str, tr: str, en: str) -> str:
+    return tr if lang == "tr" else en
+
+
+def produce(job: dict, settings: LessonVideoSettings, services: Services, store: JobStore, progress: Progress) -> dict:
+    req, key = job["request"], job["key"]
+    started = time.monotonic()
+    work = store.work_dir / job["id"]
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        progress("script", 1)
+        pages: list[tuple[dict, Path, PageLines]] = []
+        for ref in req["pages"][: settings.max_pages]:
+            try:
+                pdf = services.resolve_pdf({**ref, "course_id": req["course_id"]})
+                lines = extract_page_lines(pdf, ref["page"], settings.pdftotext)
+            except LinesError as exc:
+                raise ScriptError("SOURCE_UNREADABLE", str(exc)) from exc
+            if lines.lines:
+                pages.append((ref, pdf, lines))
+        if not pages:
+            raise ScriptError("NO_PAGE_TEXT", "no readable text on the pages")
+
+        lang = req["lang"]
+        question = req.get("question") or ""
+        focus = question or _text(lang, "Bu sayfayı anlat.", "Walk through this page.")
+        script = generate_script(
+            services.complete, [(ref["label"], pl) for ref, _, pl in pages], focus, lang,
+            req.get("answer_text", ""), settings.max_beats, settings.llm_timeout_seconds, services.translate,
+            on_stage=lambda stage: progress(stage, 2), to_source_language=services.to_source_language,
+        )
+
+        progress("audio", 3)
+        renderer = Renderer(settings.theme)
+        images: dict[int, tuple[Image.Image, PageView]] = {}
+        for i, (ref, pdf, lines) in enumerate(pages):
+            try:
+                png, view = render_page_png(pdf, ref["page"], lines, work / f"page{i}.png", settings.pdftoppm)
+                images[i] = (Image.open(png).convert("RGB"), view)
+            except (RenderError, OSError) as exc:
+                raise ComposeError("RENDER_FAILED", str(exc)) from exc
+        labels = [ref["label"] for ref, _, _ in pages]
+        title = question or labels[0]
+        scenes = [Scene("intro", renderer.intro_card(title, labels[1:] if title == labels[0] else labels), None, silent_seconds=settings.intro_seconds)]
+        for beat in script.beats:
+            ref, _, lines = pages[beat.page_index]
+            line_text = lines.lines[beat.line_index].text if beat.line_index is not None else None
+            scenes.append(Scene("page", renderer.page_scene(images[beat.page_index][0], lines, images[beat.page_index][1], beat.line_index, ref["label"]),
+                                beat.say, ref["label"], ref["material_id"], ref["page"], line_text))
+        scenes.append(Scene("closing", renderer.closing_card(labels), script.closing, " · ".join(labels)))
+        timeline = build_timeline(scenes, services.narrator, script.voice_lang, renderer, settings.intro_seconds)
+
+        progress("video", 4)
+        out = work / "video.mp4"
+        encode(timeline, work / "frames", out, settings)
+
+        chapters = timeline.chapters
+        page_chapters = [c for c in chapters if c["kind"] == "page"]
+        meta = {
+            "duration_ms": timeline.duration_ms, "beats": len(script.beats), "dropped": len(script.dropped),
+            "dropped_detail": script.dropped, "lang": script.requested_lang, "voice_lang": script.voice_lang,
+            "beat_detail": [
+                {"say": b.say, "page": pages[b.page_index][0]["page"], "support": b.support,
+                 "line_text": pages[b.page_index][2].lines[b.line_index].text if b.line_index is not None else None}
+                for b in script.beats],
+            "voice": (services.narrator.identity(script.voice_lang) if hasattr(services.narrator, "identity")
+                      else {"provider": "piper", "voice": ""}),
+            "model": services.model_name, "closing_checked": script.closing_checked, "scenes": len(chapters),
+            "elapsed_seconds": round(time.monotonic() - started, 1), "created_at": time.time(),
+            "marks": [{"material_id": c["material_id"], "page": c["page"], "start_ms": c["start_ms"]} for c in page_chapters],
+            "pages": [{"material_id": r["material_id"], "page": r["page"], "label": r["label"]} for r, _, _ in pages],
+        }
+        final = store.artifact_dir(key)
+        stage_dir = work / "artifact"
+        stage_dir.mkdir(exist_ok=True)
+        shutil.move(str(out), stage_dir / "video.mp4")
+        (stage_dir / "chapters.json").write_text(json.dumps(chapters, ensure_ascii=False), encoding="utf-8")
+        (stage_dir / "captions.vtt").write_text(vtt(timeline.cues), encoding="utf-8")
+        (stage_dir / "chapters.vtt").write_text(
+            vtt([(c["start_ms"], c["end_ms"], f'{c["label"]}') for c in page_chapters]), encoding="utf-8")
+        (stage_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        if final.exists():
+            shutil.rmtree(final, ignore_errors=True)
+        final.parent.mkdir(parents=True, exist_ok=True)
+        stage_dir.replace(final)
+        return meta
+    finally:
+        shutil.rmtree(work, ignore_errors=True)

@@ -214,6 +214,8 @@ class PageText(StrictModel):
     char_start: int = Field(ge=0)
     char_end: int = Field(ge=0)
     text: str
+    # Only set for a page whose text was read from an image (OCR); absent means the PDF's own text layer.
+    text_source: Literal["ocr"] | None = None
 
 
 class PageArtifact(StrictModel):

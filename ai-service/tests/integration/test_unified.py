@@ -490,3 +490,111 @@ def test_the_model_is_told_which_language_to_answer_in(monkeypatch, question, ex
     claims = result.json().get("claims") or []
     if expects_turkish and claims:
         assert claims[0]["support"]["label"] == "UNCHECKED"  # a Turkish claim over an English source is not "unsupported"
+
+
+# ───────────── Faz G: video zaman ağırlığı ─────────────
+
+def put_many(index, mid, rows, *, course="course-a", kind="VIDEO", version="a"):
+    """rows: [(text, location)] -> one material with several segments."""
+    m = material(mid, kind, version)
+    segs = [
+        Segment(id=hashlib.sha256((course + mid + str(i)).encode()).hexdigest(), text=t, location=loc)
+        for i, (t, loc) in enumerate(rows)
+    ]
+    index.upsert(Projection(course_id=course, material=m, segments=segs))
+    return m
+
+
+def vloc(a, b):
+    return {"kind": "video", "start_ms": a * 1000, "end_ms": b * 1000}
+
+
+@pytest.fixture
+def timed_index():
+    from knot_rag.video_time import VideoTimeSettings
+
+    components = build_components(Settings(embedding_backend="hashing"))
+    return lambda **kw: UnifiedIndex(
+        components, chromadb.EphemeralClient(), video_time=VideoTimeSettings(**kw)
+    )
+
+
+def _video_fixture(idx):
+    video = put_many(idx, "video_lec", [
+        ("Dijkstra algoritması kısa yol bulur: başlangıçta uzaklıklar sonsuz yapılır.", vloc(0, 60)),
+        ("Dijkstra algoritması kenar ağırlıklarını toplar ve en küçük uzaklığı seçer.", vloc(600, 660)),
+        ("Dijkstra algoritması örnekte A düğümünden C düğümüne gider.", vloc(1200, 1260)),
+    ])
+    pdf = put_many(idx, "pdf_notes", [("Dijkstra algoritması öncelik kuyruğu ile uygulanır.", {"kind": "page", "page": 7})], kind="PDF")
+    return video, pdf
+
+
+def _search(idx, video, pdf, **kw):
+    return idx.search(Search(course_id="course-a", materials=[video, pdf], question="Dijkstra algoritması nasıl çalışır?",
+                             active_material_id=video.id, current_time_ms=610_000, **kw))
+
+
+def test_time_weight_off_changes_nothing(timed_index):
+    idx = timed_index(enabled=False)
+    video, pdf = _video_fixture(idx)
+    out = _search(idx, video, pdf)
+    assert all("time_boost" not in e for e in out["evidence"])
+
+
+def test_time_weight_puts_nearby_chunk_first_and_keeps_other_material(timed_index):
+    idx = timed_index(enabled=True)
+    video, pdf = _video_fixture(idx)
+    out = _search(idx, video, pdf)
+    ev = out["evidence"]
+    assert ev[0]["location"]["start_ms"] == 600_000 and ev[0]["time_boost"] == 0.12
+    assert any(e["material_id"] == pdf.id for e in ev), "PDF source must not be buried"
+    assert all("time_boost" not in e for e in ev if e["material_id"] == pdf.id)
+
+
+def test_time_boost_does_not_raise_the_score_floor(timed_index):
+    """LOW_SCORE floor uses rank_score only: a boosted video chunk must not evict a source that passes without it."""
+    idx = timed_index(enabled=True, boost=1.0)  # absurdly large bonus
+    video, pdf = _video_fixture(idx)
+    off = timed_index(enabled=False)
+    v2, p2 = _video_fixture(off)
+    on_ids = {e["material_id"] for e in _search(idx, video, pdf)["evidence"]}
+    off_ids = {e["material_id"] for e in _search(off, v2, p2)["evidence"]}
+    assert off_ids <= on_ids
+
+
+def test_flat_active_boost_is_replaced_for_the_video(timed_index):
+    idx = timed_index(enabled=True, boost=0.0)
+    video, pdf = _video_fixture(idx)
+    off = timed_index(enabled=False)
+    v2, p2 = _video_fixture(off)
+    on = {e["location"].get("start_ms"): e["rank_score"] for e in _search(idx, video, pdf)["evidence"] if e["material_id"] == video.id}
+    base = {e["location"].get("start_ms"): e["rank_score"] for e in _search(off, v2, p2)["evidence"] if e["material_id"] == video.id}
+    for k in on:
+        assert abs((base[k] - on[k]) - 0.4) < 1e-9  # ACTIVE_MATERIAL_BOOST not applied twice nor stacked
+
+
+def test_other_video_gets_no_bonus(timed_index):
+    idx = timed_index(enabled=True)
+    video, pdf = _video_fixture(idx)
+    other = put_many(idx, "video_other", [("Dijkstra algoritması başka derste anlatıldı.", vloc(590, 640))])
+    out = idx.search(Search(course_id="course-a", materials=[video, pdf, other], question="Dijkstra algoritması nasıl çalışır?",
+                            active_material_id=video.id, current_time_ms=610_000))
+    assert all("time_boost" not in e for e in out["evidence"] if e["material_id"] == other.id)
+
+
+def test_moment_only_answers_from_plus_minus_60s(timed_index):
+    idx = timed_index(enabled=False)
+    video, pdf = _video_fixture(idx)
+    out = idx.search(Search(course_id="course-a", materials=[video, pdf], question="Bunu açıkla",
+                            active_material_id=video.id, current_time_ms=630_000, moment_only=True))
+    assert out["evidence"] and all(e["material_id"] == video.id for e in out["evidence"])
+    assert all(e["location"]["start_ms"] == 600_000 for e in out["evidence"])
+
+
+def test_moment_only_without_transcript_says_so(timed_index):
+    idx = timed_index(enabled=False)
+    video, pdf = _video_fixture(idx)
+    out = idx.search(Search(course_id="course-a", materials=[video, pdf], question="Bunu açıkla",
+                            active_material_id=video.id, current_time_ms=900_000, moment_only=True))
+    assert out["evidence"] == []
+    assert out["clarification"] == "Bu anda konuşma metni bulunamadı."

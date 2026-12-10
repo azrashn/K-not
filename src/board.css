@@ -1,26 +1,6 @@
 /* Tahta + öğretmen. Renkler index.css'teki @theme token'larından gelir; vurgu yalnızca kobalt. */
 
-/* Caveat (SIL OFL 1.1, public/fonts/caveat/OFL.txt): tahtadaki el yazısı. latin-ext ğ, ş, İ taşır. */
-@font-face {
-  font-family: 'Caveat';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400 700;
-  src: url('/fonts/caveat/caveat-latin-ext-wght-normal.woff2') format('woff2-variations');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: 'Caveat';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400 700;
-  src: url('/fonts/caveat/caveat-latin-wght-normal.woff2') format('woff2-variations');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-.font-hand { font-family: 'Caveat', 'Segoe Print', 'Comic Sans MS', cursive; }
+.font-hand { font-family: var(--font-sans); }
 
 /* Yüzey: kâğıt üstünde beyaz tahta, net 1px sınır. */
 .board-surface {
@@ -94,15 +74,15 @@
   word-break: normal;
   overflow-wrap: break-word;
   hyphens: none;
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.5;
   color: var(--color-ink);
 }
 
 /* Dar kutu: el yazısı küçülür, süs niteliğindeki öğretmen gizlenir, yazı tüm genişliği kullanır. */
 @container (max-width: 440px) {
-  .board-hand { font-size: 1.4rem; }
+  .board-hand { font-size: 1.25rem; }
   .board-scroll,
   .board-scroll.has-aside { padding: 1.25rem 1rem; }
   .board-aside { display: none; }
@@ -152,7 +132,7 @@
   border: 1px solid var(--color-line);
   border-radius: 8px;
   background: var(--color-sheet);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--color-ink-2);
   white-space: nowrap;
@@ -170,7 +150,7 @@
   border: 1px solid var(--color-line);
   border-radius: 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-ink-3);
 }
 
@@ -192,7 +172,7 @@
   border-radius: 6px;
   background: var(--color-sheet);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--color-accent);
 }
 .board-chip:hover { border-color: var(--color-accent); background: var(--color-accent-tint); }
@@ -206,7 +186,7 @@
   padding: 0;
   text-align: left;
   font-family: var(--font-serif);
-  font-size: 13.5px;
+  font-size: 14px;
   font-style: italic;
   line-height: 1.5;
   color: var(--color-ink-3);
@@ -237,7 +217,7 @@ button.board-quote:hover { color: var(--color-accent); }
   flex-shrink: 0;
   border: 1px solid var(--color-line);
   border-radius: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--color-ink-2);
 }
 .board-source-row.is-active .board-source-step { border-color: var(--color-accent); color: var(--color-accent); }
