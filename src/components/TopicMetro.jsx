@@ -1,8 +1,7 @@
 import { Check, X } from '@phosphor-icons/react'
 
-// Konu haritası (metro): yalnızca gerçek alıştırma verisinden çizilir.
-// Hat = materyal, durak = alıştırma yapılan konu (ilk çalışma sırasıyla).
-// Durak durumu son denemenin sonucudur; öncül/ardıl ilişkisi ya da hâkimiyet puanı uydurulmaz.
+// Konular: yalnızca gerçek alıştırma verisinden çizilir (grup = materyal, satır = alıştırma yapılan konu).
+// Durum son denemenin sonucudur; öncül/ardıl ilişkisi ya da hâkimiyet puanı uydurulmaz.
 const STATE = {
   ok: { label: 'Eşleşti', Icon: Check },
   review: { label: 'Tekrar incele', Icon: X },
@@ -42,34 +41,34 @@ export default function TopicMetro({ attempts, courseNames, onOpen }) {
   const lines = buildLines(attempts, courseNames)
   if (!lines.length) return null
   return (
-    <section aria-label="Konu haritası" className="metro">
+    <section aria-label="Konu haritası" className="topics">
       <div className="section-heading">
-        <h2>Konu haritası</h2>
-        <span>Çalıştığın konular · gerçek denemelerden</span>
+        <h2>Konular</h2>
+        <span>Alıştırma yaptığın konular · gerçek denemelerden</span>
       </div>
-      <div className="metro-card">
-        {lines.map((line, i) => (
-          <div key={line.key} className="metro-line" style={{ '--line': `var(--metro-${(i % 4) + 1})` }}>
-            <div className="metro-line-name"><span className="metro-badge">{i + 1}</span>{line.title}</div>
-            <ol className="metro-track">
-              {line.stops.map((s) => {
-                const st = STATE[stateOf(s.last.score)]
-                const Icon = st.Icon
-                return (
-                  <li key={s.topic}>
-                    <button type="button" className="metro-stop" data-state={stateOf(s.last.score)} onClick={() => onOpen(s.last)} title={`${s.topic} · ${st.label}`}>
-                      <span className="metro-dot" aria-hidden>{Icon && <Icon size={11} weight="bold" />}</span>
-                      <span className="metro-topic">{s.topic}</span>
-                      <span className="metro-state">{st.label}{s.tries > 1 ? ` · ${s.tries} deneme` : ''}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-          </div>
-        ))}
-        <p className="product-note">Durak, o konudaki son denemenin sonucunu gösterir; hâkimiyet tahmini değildir.</p>
-      </div>
+      {lines.map((line) => (
+        <div key={line.key} className="topic-group">
+          <h3>{line.title}</h3>
+          <ul>
+            {line.stops.map((s) => {
+              const state = stateOf(s.last.score)
+              const st = STATE[state]
+              const Icon = st.Icon
+              return (
+                <li key={s.topic}>
+                  <button type="button" className="topic-row" data-state={state} onClick={() => onOpen(s.last)} title={`${s.topic} · ${st.label}`}>
+                    <span className="topic-state">{Icon ? <Icon size={12} weight="bold" aria-hidden /> : <span className="topic-dot" aria-hidden />}{st.label}</span>
+                    <span className="topic-name">{s.topic}</span>
+                    <span className="topic-tries">{s.tries > 1 ? `${s.tries} deneme` : '1 deneme'}</span>
+                    <span aria-hidden className="topic-go">→</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+      <p className="product-note">Durum, o konudaki son denemenin sonucunu gösterir; hâkimiyet tahmini değildir.</p>
     </section>
   )
 }

@@ -8,7 +8,7 @@ export function PageTitle({ eyebrow, title, note, tone, children, actions }) {
   return (
     <header className="product-title" data-tone={tone}>
       <div>
-        <p className="product-eyebrow">{eyebrow}</p>
+        {eyebrow && <p className="product-eyebrow">{eyebrow}</p>}
         <H>{title}</H>
         {note && <span className="title-note" aria-hidden>{note}</span>}
         {children && <p className="product-description">{children}</p>}

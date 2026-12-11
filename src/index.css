@@ -121,3 +121,4 @@ mark.evidence[data-strength='partial'], .evidence[data-strength='partial'] {
   mark.evidence, .evidence { animation: none; }
   .breathe { animation: none; }
 }
+@import "./results.css";

@@ -19,14 +19,11 @@ export default function LearningAnalytics() {
     <PageFrame>
       <MobileBar />
       <PageTitle
-        eyebrow="Gözlenen çalışmalar"
         title="Sonuçlarım"
-        note="izlerin burada"
-        tone="sun"
         actions={<Btn onClick={() => navigate('/quiz')}>Yeni alıştırma</Btn>}
       >
-        Kayıtlı etkinliklerin ve cevapların. Bir materyali açmak ya da videoyu
-        izlemek, konuyu öğrendiğini kanıtlamaz.
+        Kayıtlı alıştırma yanıtların ve çalışma kayıtların. Bir materyali açmak
+        ya da videoyu izlemek, konuyu öğrendiğini kanıtlamaz.
       </PageTitle>
       <LoadState
         loading={resource.loading}
@@ -35,7 +32,7 @@ export default function LearningAnalytics() {
       />
       {data && (
         <>
-          <section className="metric-strip">
+          <section className="metric-strip results-stats">
             <Metric
               label="Çalışma kaydı olan ders"
               value={data.activities.length}
@@ -49,13 +46,13 @@ export default function LearningAnalytics() {
             <Metric
               label="Gözlenen video süresi"
               value={`${Math.round(data.video_progress.reduce((n, v) => n + watched(v.intervals), 0) / 60000)} dk`}
-              detail="Aralık birleşimi; öğrenme puanı değil"
+              detail="Aralıkların birleşimi"
             />
           </section>
           <TopicMetro
             attempts={data.attempts}
             courseNames={Object.fromEntries(data.activities.map((a) => [a.courseId, a.course.name]))}
-            onOpen={(a) => navigate(`/dersler/${a.course_id}/alistirma`, { quizId: a.quiz_id })}
+            onOpen={(a) => navigate(`/dersler/${a.course_id}/test/alistirma`, { quizId: a.quiz_id })}
           />
           <div className="dashboard-grid">
             <section>
@@ -86,7 +83,7 @@ export default function LearningAnalytics() {
                       <button
                         className="product-link"
                         onClick={() =>
-                          navigate(`/dersler/${a.course_id}/alistirma`, {
+                          navigate(`/dersler/${a.course_id}/test/alistirma`, {
                             quizId: a.quiz_id,
                           })
                         }
