@@ -53,7 +53,8 @@ seed_output*
 
 # Browser QA artifacts can contain private course/session data.
 .playwright-cli/
-/output/playwright/
+/output/
+
 
 # ── Python (ai-service/.gitignore ile aynı; kökten çalıştırılan araçlar için) ──
 .venv/
