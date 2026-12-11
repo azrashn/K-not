@@ -22,6 +22,34 @@ TERMS: dict[str, str] = {
     "software": "softver", "hardware": "hardver", "input": "input", "output": "avtput", "token": "tokın",
 }
 
+# Networks and the web
+TERMS.update({
+    "network": "netvörk", "networking": "netvörking", "neural networks": "nuyral netvörks", "networks": "netvörks",
+    "router": "rautır", "switch": "sviç", "firewall": "fayırvol", "protocol": "protokol", "packet": "paket",
+    "bandwidth": "bendvit", "latency": "leytınsi", "gateway": "geytvey", "proxy": "proksi", "wifi": "vayfay",
+    "wi-fi": "vayfay", "ethernet": "ithırnet", "dns": "di en es", "http": "ey çi ti ti pi", "https": "ey çi ti ti pi es",
+    "tcp": "ti si pi", "udp": "yu di pi", "vpn": "vi pi en", "lan": "len", "wan": "van",
+    "localhost": "lokalhost", "host": "host", "client": "klayınt", "request": "rikvest", "response": "rispons",
+    "socket": "soket", "load balancer": "lod belansır", "cloud": "klavd", "container": "konteynır", "docker": "dokır",
+    "linux": "linuks", "kernel": "körnıl", "thread": "tred", "array": "ırey", "string": "string", "boolean": "bulin",
+    "loop": "lup", "class": "klas", "object": "obcekt", "library": "laybreri", "script": "skript", "compiler": "kompaylır",
+    "runtime": "rantaym", "stack": "stek", "queue": "kyu", "heap": "hip", "hash": "heş", "encryption": "enkripşın",
+    "password": "pasvörd", "login": "login", "email": "imeyl", "e-mail": "imeyl", "website": "vebsayt", "browser": "brauzır",
+    "link": "link", "domain": "domeyn", "hosting": "hosting", "bandwidth limit": "bendvit limit",
+})
+
+# AI and hardware
+TERMS.update({
+    "transformer": "tırnsformır", "attention": "ıtenşın", "embedding": "embeding", "prompt": "prompt", "chatbot": "çetbot",
+    "chatgpt": "çet ci pi ti", "gpt": "ci pi ti", "gpu": "ci pi yu", "cpu": "si pi yu", "ram": "rem", "ssd": "es es di",
+    "big data": "big deyta", "open source": "open sors", "supervised learning": "supervayzd lörning",
+    "unsupervised learning": "anservayzd lörning", "reinforcement learning": "riinforsmınt lörning",
+    "random forest": "rendım forist", "decision tree": "disijın tri", "overfit": "ovörfit", "underfit": "andırfit",
+    "weights": "veyts", "hyperparameter": "hayper parametre", "hyperparameters": "hayper parametreler",
+    "confusion matrix": "konfyujın meytriks", "f1 score": "ef van skor", "score": "skor", "benchmark": "benç mark",
+    "update": "apdeyt", "download": "daunlod", "upload": "aplod", "online": "onlayn", "offline": "oflayn",
+})
+
 _SUFFIX = r"(?:['’][^\W\d_]+)?"
 _PATTERN = re.compile(
     r"(?<![\w-])("

@@ -175,3 +175,12 @@ def test_english_terms_are_respelled_for_the_turkish_voice():
     assert respell("Machine   Learning") == "meşin lörning"
     assert respell("dataset ve database") == "deyta set ve deytabeys"
     assert respell("lossless metadata") == "lossless metadata"  # never inside a longer word
+
+
+def test_network_terms_and_phrases_win_over_their_parts():
+    from knot_rag.tts.terms_tr import respell
+
+    assert respell("Bir network kurduk") == "Bir netvörk kurduk"
+    assert respell("neural network ve networks") == "nuyral netvörk ve netvörks"
+    assert respell("Wi-Fi ve DNS, HTTP'de") == "vayfay ve di en es, ey çi ti ti pide"
+    assert respell("netlik ve internet") == "netlik ve internet"  # Turkish words stay
