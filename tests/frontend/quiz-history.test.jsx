@@ -66,7 +66,7 @@ test('one question is deleted only after "Evet, sil", and the list is read again
   await screen.findByText('3 soru · 2 yanıtlandı · 1 yanıt bekliyor')
   await user.click(screen.getByRole('button', { name: 'BFS kuyruğu alıştırmasını sil' }))
   expect(api.deleteQuiz).not.toHaveBeenCalled()
-  expect(screen.getByText(/Öğrenme Analizi'nden de kalkar/)).toBeInTheDocument()
+  expect(screen.getByText(/Sonuçlarım'dan de kalkar/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Evet, sil' }))
   expect(api.deleteQuiz).toHaveBeenCalledWith('c', 'a')
   await screen.findByText('2 soru · 1 yanıtlandı · 1 yanıt bekliyor')

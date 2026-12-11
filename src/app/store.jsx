@@ -81,7 +81,7 @@ export function AppProvider({ children }) {
   useEffect(() => { if (route.view === 'course') rememberCourse(route.courseId) }, [route.view, route.courseId])
 
   const navigate = useCallback((rawPath, nextIntent) => {
-    // Örnek ekranlar (Ana Sayfa/Quiz/Analitik) eski örnek ders adreslerine bağlanır; gerçek
+    // Örnek ekranlar (Bugün, Alıştırma, Sonuçlarım) eski örnek ders adreslerine bağlanır; gerçek
     // derslerin kimlikleri farklıdır. Bu bağlantılar gerçek ders listesine yönlendirilir.
     const mockLink = MOCK_COURSE_PATH.test(rawPath)
     const canon = canonicalHash(`#${rawPath}`)
@@ -92,7 +92,7 @@ export function AppProvider({ children }) {
     else window.location.hash = target
   }, [])
 
-  // Sayfalar arası niyet (ör. Analitik → çalışma alanında sor) bir kez tüketilir.
+  // Sayfalar arası niyet (ör. Sonuçlarım → çalışma alanında sor) bir kez tüketilir.
   const takeIntent = useCallback(() => {
     const i = intent.current
     intent.current = null

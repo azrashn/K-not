@@ -20,7 +20,7 @@ export default function LearningAnalytics() {
       <MobileBar />
       <PageTitle
         eyebrow="Gözlenen çalışmalar"
-        title="Öğrenme Analizi"
+        title="Sonuçlarım"
         note="izlerin burada"
         tone="sun"
         actions={<Btn onClick={() => navigate('/quiz')}>Yeni alıştırma</Btn>}
