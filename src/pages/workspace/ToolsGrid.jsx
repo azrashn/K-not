@@ -1,4 +1,3 @@
-import { ClipboardText } from "@phosphor-icons/react";
 import LessonVideoControls from "../../components/LessonVideo";
 
 // Araçlar sekmesi: ikincil işlemler karo ızgarası olarak (ad + tek satır açıklama).
@@ -38,7 +37,7 @@ export default function ToolsGrid({
         ref={selfCheckButton}
         onClick={onSelfCheck}
       >
-        <strong><ClipboardText size={14} weight="bold" aria-hidden="true" /> Beni kontrol et</strong>
+        <strong>Beni kontrol et</strong>
         <span>Kendi cümlelerini kaynakla karşılaştır</span>
       </button>
       <Tile

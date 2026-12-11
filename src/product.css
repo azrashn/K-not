@@ -3410,3 +3410,13 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
   .learning-page .material-list { flex-direction: column; overflow: visible; padding-bottom: 0; }
   .learning-page .material-item { min-width: 0; max-width: none; }
 }
+
+/* Kaynak satırı: rozet ve ad aynı satırda, durum altında (renk ve eğim değişmez). */
+.learning-page .material-item { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 0; }
+.learning-page .material-item strong { flex: 1 1 0; min-width: 0; }
+.learning-page .material-item small { flex: 0 0 100%; }
+/* Asistan bölmesi dikey akıştır: eski yatay "tam genişlik" esneklikleri burada yükseklik olmasın. */
+.assistant-pane { overflow: hidden; }
+.assistant-pane > .active-question { flex: none; margin: 8px 12px 0; }
+.assistant-pane > .active-question > p { font-size: 14px; max-height: 3em; }
+@media (max-width: 640px) { .document-view > .document-toolbar { flex-wrap: wrap; overflow-x: visible; } }

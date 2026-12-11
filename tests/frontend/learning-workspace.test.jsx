@@ -374,12 +374,15 @@ const askWaterExcerpts = async () => {
   return user;
 };
 
-test("an answer with steps opens the board in the workspace; its sources open the material", async () => {
+test("an answer with steps is shown as text first; Tahtada anlat opens the board and its sources open the material", async () => {
   api.knowledgeAnswer.mockResolvedValue({
     ...answer,
     steps: [{ board: "Su buharlaşır", speech: "Su ısınınca buharlaşır.", formula: null, mark: null, sources: [evidence.id], quote: "Water evaporates." }],
   });
   const user = await askWaterExcerpts();
+  expect(screen.queryByRole("region", { name: "Tahtada anlatım" })).not.toBeInTheDocument();
+  expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "[1] Water evaporates.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Tahtada anlat" }));
   const board = screen.getByRole("region", { name: "Tahtada anlatım" });
   // Tahta ilk kullanımda ayrı parça olarak yüklenir (React.lazy).
   await waitFor(() => expect(board.querySelector(".board-step")).toBeInTheDocument());

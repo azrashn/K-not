@@ -214,7 +214,8 @@ export function useConversation({ courseId, selected, source, viewport, referenc
         setRetryRequest(null);
         setTurns((old) => [...old.slice(-49), answer]);
         setFreshAnswer(answer);
-        setBoardTurn(hasSteps(answer) ? answer : null);
+        // Cevap önce yazılı gelir; tahta yalnızca "Tahtada anlat" ile açılır.
+        setBoardTurn(null);
         setChatId(answer.chat_id || null);
         void api
           .conversations(courseId)
