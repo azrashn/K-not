@@ -3,7 +3,6 @@ import VideoProgressPanel from "../../components/VideoProgressPanel";
 import MaterialSummary from "../../components/MaterialSummary";
 import MaterialFind from "../../components/MaterialFind";
 import MaterialLinks from "../../components/MaterialLinks";
-import LessonVideoControls from "../../components/LessonVideo";
 import WorkspaceStart from "../../components/WorkspaceStart";
 import MaterialProblem from "../../components/MaterialProblem";
 import { OCR_NOTE, fromImage, locationLabel } from "../../lib/source-label";
@@ -113,13 +112,6 @@ export default function Reader({
                 onViewportChange={viewportChanged}
                 tools={
                   <>
-                    {shownPage && (
-                      <LessonVideoControls
-                        courseId={courseId}
-                        pages={[{ material_id: selected.id, page: shownPage }]}
-                        onOpenPage={openChapterPage}
-                      />
-                    )}
                     {hasReadyVideo && shownPage ? (
                       <MaterialLinks
                         mode="video"

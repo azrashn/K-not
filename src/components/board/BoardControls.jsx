@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, ArrowClockwise, CaretLeft, CaretRight, FastForward, Pause, Play, SpeakerHigh, SpeakerSlash, Student } from '@phosphor-icons/react'
+import { DotsThreeVertical, ArrowCounterClockwise, ArrowClockwise, CaretLeft, CaretRight, FastForward, Pause, Play, SpeakerHigh, SpeakerSlash, Student } from '@phosphor-icons/react'
 
 function Control({ icon: Icon, children, ...rest }) {
   return (
@@ -12,15 +12,21 @@ function Control({ icon: Icon, children, ...rest }) {
 // Tahtanın üstündeki düğmeler. Hepsi useBoardPlayer'ın tek oynatma durumunu kullanır.
 export function BoardToolbar({ board, teacher, onTeacher }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="board-toolbar-row">
       <Control icon={board.playing ? Pause : Play} onClick={board.togglePlay}>{board.playing ? 'Duraklat' : 'Oynat'}</Control>
       <Control icon={ArrowCounterClockwise} onClick={board.restart}>Baştan oynat</Control>
       {board.ttsAvailable
         ? <Control icon={board.audioOn ? SpeakerHigh : SpeakerSlash} aria-pressed={board.audioOn} onClick={board.toggleSound}>{board.audioOn ? 'Ses açık' : 'Ses kapalı'}</Control>
         : <span className="board-badge" title="Ses servisi henüz bağlı değil; adımlar okuma süresiyle akar.">Sessiz mod</span>}
-      <Control icon={FastForward} aria-pressed={board.fast} title="Bütün adımları animasyonsuz göster" onClick={board.toggleFast}>Hızlı göster</Control>
-      {onTeacher && <Control icon={Student} aria-pressed={teacher} onClick={onTeacher}>Öğretmen</Control>}
       {board.waiting && <span role="status" className="text-[14px] text-ink-3">Ses hazırlanıyor…</span>}
+      {/* Tek satıra sığmayanlar ⋮ menüsünde: hızlı gösterim ve öğretmen. */}
+      <details className="viewer-more board-more">
+        <summary aria-label="Diğer tahta ayarları" title="Diğer tahta ayarları"><DotsThreeVertical size={16} weight="bold" aria-hidden /></summary>
+        <div className="board-more-body">
+          <Control icon={FastForward} aria-pressed={board.fast} title="Bütün adımları animasyonsuz göster" onClick={board.toggleFast}>Hızlı göster</Control>
+          {onTeacher && <Control icon={Student} aria-pressed={teacher} onClick={onTeacher}>Öğretmen</Control>}
+        </div>
+      </details>
     </div>
   )
 }

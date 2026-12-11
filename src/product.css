@@ -3291,3 +3291,122 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .course-shell-more { position: relative; flex: none; margin: 0; padding: 0; border: 0; }
 .course-shell-tabs { scrollbar-width: none; }
 .course-shell-tabs::-webkit-scrollbar { display: none; }
+
+/* ── U5 · Çalışma alanı: Kaynaklar (sol) | Okuma (orta, en geniş) | Asistan (sağ) ──
+   Yeni renk, süs ya da animasyon yok; yalnız yerleşim. Soru kutusu asistanın altında. */
+.learning-page .workspace-grid {
+  display: grid;
+  grid-template-columns: var(--rail-w, 280px) minmax(0, 1fr) 12px var(--col-assistant, 420px);
+  gap: 0;
+  min-height: 0;
+  flex: 1;
+}
+.learning-page .workspace-grid.assistant-closed { grid-template-columns: var(--rail-w, 280px) minmax(0, 1fr); column-gap: 18px; }
+.workspace-grid > * { min-width: 0; min-height: 0; }
+.workspace-grid > .col-resizer { grid-column: 3; }
+.workspace-grid > .material-rail { margin-right: 18px; }
+.workspace-grid.assistant-closed > .material-rail { margin-right: 0; }
+.workspace-grid.rail-collapsed > .material-rail { margin-right: 10px; }
+.workspace-tabs { display: none; }
+
+/* Asistan sütunu */
+.learning-page .learning-assistant {
+  background: var(--color-sheet);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 1px 0 var(--color-line), 0 16px 30px -22px rgb(47 43 38 / 0.45);
+}
+:root[data-theme='dark'] .learning-page .learning-assistant { box-shadow: 0 1px 0 var(--color-line), 0 16px 30px -18px rgb(0 0 0 / 0.6); }
+.learning-page .learning-assistant > .assistant-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 12px; border-bottom: 1px solid var(--color-hair);
+}
+.assistant-tabs { display: flex; gap: 4px; }
+.assistant-tabs button, .workspace-tabs button {
+  padding: 5px 12px; font-size: 14px; font-weight: 600; color: var(--color-ink-2);
+  background: transparent; border: 1px solid var(--color-line); border-radius: 6px; cursor: pointer;
+}
+.assistant-tabs button:hover, .workspace-tabs button:hover { border-color: var(--color-accent); color: var(--color-ink); }
+.assistant-tabs button[data-on='true'], .workspace-tabs button[data-on='true'] {
+  background: var(--color-accent-tint); border-color: var(--color-accent); color: var(--color-accent-deep, var(--color-accent));
+}
+.assistant-tabs button:focus-visible, .workspace-tabs button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.learning-page .assistant-actions { flex-wrap: nowrap; gap: 8px; min-width: 0; }
+.assistant-more, .board-more { position: relative; margin: 0; padding: 0; border: 0; }
+.assistant-more > summary, .board-more > summary {
+  display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; font-size: 18px; line-height: 1;
+  color: var(--color-ink-2); border: 1px solid var(--color-line); border-radius: 6px;
+}
+.assistant-more[open] > summary, .board-more[open] > summary, .assistant-more > summary:hover, .board-more > summary:hover { color: var(--color-ink); border-color: var(--color-accent); }
+.assistant-more-body, .board-more-body {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; background: var(--color-sheet); border: 1px solid var(--color-line-strong); border-radius: 8px;
+}
+.assistant-more-body { width: min(280px, 80vw); }
+.board-more-body { min-width: 160px; align-items: stretch; }
+.assistant-more-body .chat-history-label { flex-direction: column; align-items: stretch; gap: 6px; padding: 0; border: 0; }
+.assistant-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.assistant-pane[hidden] { display: none; }
+.assistant-pane > .chat-messages { flex: 1 1 0; min-height: 0; }
+.assistant-pane > .center-board { flex: 1 1 0; }
+.assistant-pane > .chat-composer { flex: none; border-top: 1px solid var(--color-line-strong); padding: 8px 12px 10px; }
+.assistant-pane .composer-row { min-height: 52px; }
+.learning-page .assistant-tools {
+  position: relative; flex: none; display: flex; align-items: center; flex-wrap: nowrap; gap: 8px;
+  padding: 6px 12px; border-bottom: 1px solid var(--color-hair); min-width: 0;
+}
+.board-toolbar-row { display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; width: 100%; min-width: 0; }
+.board-toolbar-row > .board-control, .board-toolbar-row > .board-badge { flex: none; white-space: nowrap; }
+.board-toolbar-row > .board-more { margin-left: auto; }
+.answer-secondary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.assistant-tools-pane { padding: 14px; overflow-y: auto; }
+.self-check-panel { margin: 0; }
+
+/* Araçlar: karo ızgarası (ad + tek satır açıklama) */
+.tool-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lv-tile { display: contents; }
+.tool-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; padding: 12px; text-align: left;
+  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-line); border-radius: 8px; cursor: pointer;
+  transition: transform 150ms var(--ease-out), border-color 150ms ease;
+}
+.tool-tile strong { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.tool-tile span { font-size: 12px; line-height: 1.5; color: var(--color-ink-3); }
+.tool-tile:hover:not(:disabled) { border-color: var(--color-accent); transform: translateY(-1px); }
+.tool-tile:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.tool-tile:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .tool-tile { transition: none; } .tool-tile:hover:not(:disabled) { transform: none; } }
+
+/* Okuyucu: tek satır araç çubuğu; şeritler altta ince satır */
+.document-view > .document-toolbar { flex-wrap: nowrap; overflow-x: auto; justify-content: space-between; gap: 10px; scrollbar-width: thin; }
+.document-toolbar > div { display: flex; align-items: center; flex: none; gap: 4px; }
+.document-toolbar label { white-space: nowrap; }
+.document-toolbar button { white-space: nowrap; }
+.document-strip { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-top: 1px solid var(--color-hair); min-width: 0; }
+.document-strip:empty { display: none; }
+.document-strip .bookmark-rail { flex: 1 1 0; min-width: 0; padding: 5px 0; }
+
+/* Kaynak listesi: sıkı satırlar (kart rengi ve eğimi aynı, yalnız boşluk) */
+.learning-page .material-list { gap: 6px; }
+.learning-page .material-item { gap: 2px; padding: 7px 10px; }
+.learning-page .material-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.learning-page .material-choice > input { margin-top: 12px; }
+
+/* 1024–1279 px: kaynaklar kendiliğinden daralır (JS), asistan biraz daha dar. */
+@media (max-width: 1279px) { .learning-page .workspace-grid { grid-template-columns: var(--rail-w, 240px) minmax(0, 1fr) 12px var(--col-assistant, 380px); } }
+
+/* <1024 px: [Kaynaklar | Oku | Sor] üç bölme, her seferinde biri görünür */
+@media (max-width: 1023px) {
+  .workspace-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .workspace-tabs button { flex: 1; padding: 9px 0; }
+  .workspace-heading .workspace-toggle, .col-resizer, .rail-collapse { display: none; }
+  .learning-page .workspace-grid, .learning-page .workspace-grid.assistant-closed { display: flex; flex-direction: column; gap: 0; }
+  .workspace-grid > .material-rail, .workspace-grid > .material-viewer, .workspace-grid > .learning-assistant { display: none; margin: 0; }
+  .workspace-grid[data-pane='kaynaklar'] > .material-rail { display: flex; max-height: none; overflow: visible; }
+  .workspace-grid[data-pane='oku'] > .material-viewer { display: flex; max-height: none; height: calc(100dvh - 190px); min-height: 360px; }
+  .workspace-grid[data-pane='sor'] > .learning-assistant { display: flex; height: calc(100dvh - 190px); min-height: 420px; margin: 0; }
+  .learning-page .material-list { flex-direction: column; overflow: visible; padding-bottom: 0; }
+  .learning-page .material-item { min-width: 0; max-width: none; }
+}

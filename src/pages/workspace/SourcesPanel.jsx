@@ -210,7 +210,7 @@ export default function SourcesPanel({
                     data-type={m.type || m.documentType || ""}
                   >
                     <span className="source-badge">{m.kind}</span>
-                    <strong>{m.title}</strong>
+                    <strong title={m.title}>{m.title}</strong>
                     <small>
                       {m.status === "READY"
                         ? "Hazır"

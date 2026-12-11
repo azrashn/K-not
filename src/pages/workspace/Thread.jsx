@@ -3,13 +3,16 @@ import RichText from "../../components/RichText";
 import ClaimSupport from "../../components/ClaimSupport";
 import { modeLabel, statusLabel, stampFor, isExcerpt } from "../../lib/answer-labels";
 import { OCR_NOTE, fromImage, locationLabel } from "../../lib/source-label";
+import LessonVideoControls from "../../components/LessonVideo";
+import { pagesFromEvidence } from "../../lib/lesson-video";
+import { hasSteps } from "../../lib/board/content";
 import { QuoteBlock, suggestionQuestions, watchLabel } from "./helpers";
 
 // Konuşma: öneriler ve cevap kartları (damga, atıflar, kaynaklar, devam düğmeleri).
 export default function Thread({
   boardVisible, onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
   setQuestion, openEvidence, references, setReferences, scopeMode, setScopeMode, setSelectedMaterials,
-  busy, ask, navigate, courseId,
+  busy, ask, navigate, courseId, materials, openChapterPage, showTurnOnBoard,
 }) {
   function sourceButton(e) {
     const checked = references.some((r) => r.id === e.id);
@@ -256,6 +259,31 @@ export default function Thread({
                           >
                             Alıştırma yap ↗
                           </button>
+                        </div>
+                      )}
+                      {(hasSteps(t) || t.steps_status === "PENDING" || evidence.length > 0) && (
+                        <div className="answer-secondary">
+                          {(hasSteps(t) || t.steps_status === "PENDING") && (
+                            <button
+                              type="button"
+                              className="board-show"
+                              data-variant="text"
+                              disabled={t.steps_status === "PENDING"}
+                              title={t.steps_status === "PENDING" ? "Tahta adımları hazırlanıyor" : "Cevabı tahtada anlat"}
+                              onClick={() => showTurnOnBoard(t)}
+                            >
+                              {t.steps_status === "PENDING" ? "Tahta hazırlanıyor…" : "Tahtada anlat"}
+                            </button>
+                          )}
+                          {evidence.length > 0 && (
+                            <LessonVideoControls
+                              courseId={courseId}
+                              pages={pagesFromEvidence(t.evidence, materials)}
+                              question={t.question || ""}
+                              answerText={t.answer || ""}
+                              onOpenPage={openChapterPage}
+                            />
+                          )}
                         </div>
                       )}
                       {t.note && (

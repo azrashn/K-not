@@ -390,7 +390,7 @@ test("an answer with steps opens the board in the workspace; its sources open th
 
   await user.click(screen.getByRole("button", { name: "Yazılı metne dön" }));
   expect(screen.queryByRole("region", { name: "Tahtada anlatım" })).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Tahtada göster" }));
+  await user.click(screen.getByRole("button", { name: "Tahtada anlat" }));
   expect(screen.getByRole("region", { name: "Tahtada anlatım" })).toBeInTheDocument();
 });
 
@@ -399,10 +399,11 @@ test("an answer without steps (or with an empty list) stays a text answer", asyn
   await askWaterExcerpts();
   expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "[1] Water evaporates.")).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Tahtada anlatım" })).not.toBeInTheDocument();
-  // The button stays in the header but is disabled: there is nothing to explain on the board.
-  const show = screen.getByRole("button", { name: "Tahtada göster" });
-  expect(show).toBeDisabled();
-  expect(show).toHaveAttribute("title", "Tahtada anlatılabilir bir cevap yok");
+  // No steps: the answer offers no board button; the Araçlar tile says so and stays disabled.
+  expect(screen.queryByRole("button", { name: "Tahtada anlat" })).not.toBeInTheDocument();
+  await userEvent.setup().click(screen.getByRole("tab", { name: "Araçlar" }));
+  const tile = screen.getByRole("button", { name: /Tahtada anlat/ });
+  expect(tile).toBeDisabled();
 });
 
 test("deferred board steps: the answer is shown at once, the button opens when the steps arrive", async () => {
@@ -413,7 +414,7 @@ test("deferred board steps: the answer is shown at once, the button opens when t
   expect(api.knowledgeAnswerSteps).toHaveBeenCalledWith("course", "r1");
   expect(screen.getByRole("button", { name: "Tahta hazırlanıyor…" })).toBeDisabled();
   deliver({ steps_status: "MODEL", steps: [{ board: "Su buharlaşır", speech: "Su buharlaşır.", formula: null, mark: null, sources: [evidence.id] }] });
-  const show = await screen.findByRole("button", { name: "Tahtada göster" });
+  const show = await screen.findByRole("button", { name: "Tahtada anlat" });
   expect(show).toBeEnabled();
   // The text the student is reading is not replaced by the board on its own.
   expect(screen.queryByRole("region", { name: "Tahtada anlatım" })).not.toBeInTheDocument();
@@ -421,11 +422,13 @@ test("deferred board steps: the answer is shown at once, the button opens when t
   expect(screen.getByRole("region", { name: "Tahtada anlatım" })).toBeInTheDocument();
 });
 
-test("deferred board steps that fail leave the written answer and a disabled button", async () => {
+test("deferred board steps that fail leave the written answer and no board button", async () => {
   api.knowledgeAnswer.mockResolvedValue({ ...answer, conversation_id: "r1", steps: [], steps_status: "PENDING" });
   api.knowledgeAnswerSteps.mockRejectedValue(new Error("down"));
   await askWaterExcerpts();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Tahtada göster" })).toBeDisabled());
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Tahta hazırlanıyor…" })).not.toBeInTheDocument());
+  expect(screen.queryByRole("button", { name: "Tahtada anlat" })).not.toBeInTheDocument();
+  expect(screen.getByText("Gerçek kaynak alıntıları · model üretimi değil")).toBeInTheDocument();
 });
 const video = { id: "video_v", kind: "VIDEO", source_id: "v", title: "Hafta 3 dersi", status: "READY" };
 const videoSegment = { id: "b".repeat(64), text: "TCP SYN gönderir.", location: { kind: "video", start_ms: 312000, end_ms: 340000 } };
@@ -475,6 +478,7 @@ test("çalışma alanından Kapsam haritasına gidilir", async () => {
   const user = userEvent.setup();
   render(<LearningWorkspace courseId="course" />);
   await screen.findByRole("heading", { name: "Physics" });
+  await user.click(screen.getByRole("tab", { name: "Araçlar" }));
   await user.click(screen.getByRole("button", { name: /Kapsam haritası/ }));
   expect(nav).toHaveBeenCalledWith("/dersler/course/ilerleme");
 });
@@ -498,4 +502,31 @@ test("a course the student cannot open shows a not-found screen without the ques
   expect(screen.queryByRole("textbox")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Derslerime dön" }));
   expect(nav).toHaveBeenCalledWith("/dersler");
+});
+
+test("U5: the question box and the answer share the assistant column; tools live in the Araçlar tab", async () => {
+  api.knowledgeAnswer.mockResolvedValue({ ...answer, steps: [] });
+  const user = await askWaterExcerpts();
+  const column = screen.getByRole("region", { name: "Ortak öğrenme asistanı" });
+  expect(within(column).getByLabelText("Ders kaynaklarına sorun")).toBeInTheDocument();
+  expect(within(column).getByLabelText("Ders yanıtı 1", { selector: "article" })).toBeInTheDocument();
+  // Başlıkta eylem düğmesi kalmadı; araçlar sekmede.
+  await user.click(within(column).getByRole("tab", { name: "Araçlar" }));
+  for (const name of [/Alıştırma yap/, /Kapsam haritası/, /Beni kontrol et/, /Tahtada anlat/, /Video olarak anlat/])
+    expect(within(column).getByRole("button", { name })).toBeInTheDocument();
+  await user.click(within(column).getByRole("tab", { name: "Sohbet" }));
+  expect(within(column).getByLabelText("Ders kaynaklarına sorun")).toBeVisible();
+});
+
+test("U5: below 1024 px the three tabs switch the pane; a citation opens Oku", async () => {
+  api.knowledgeAnswer.mockResolvedValue({ ...answer, steps: [] });
+  const user = await askWaterExcerpts();
+  const tabs = screen.getByRole("tablist", { name: "Çalışma alanı bölümleri" });
+  expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Kaynaklar", "Oku", "Sor"]);
+  const grid = document.querySelector(".workspace-grid");
+  expect(grid).toHaveAttribute("data-pane", "kaynaklar");
+  await user.click(within(tabs).getByRole("tab", { name: "Sor" }));
+  expect(grid).toHaveAttribute("data-pane", "sor");
+  await user.click(screen.getAllByRole("button", { name: /Water cycle|\[1\]/ }).find((b) => b.closest(".answer-sources")));
+  expect(grid).toHaveAttribute("data-pane", "oku");
 });

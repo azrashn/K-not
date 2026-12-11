@@ -125,7 +125,8 @@ test("workspace: the button opens the panel with focus in the text box, Escape c
   const user = userEvent.setup();
   api.selfCheck.mockResolvedValue(result);
   render(<LearningWorkspace courseId="course" />);
-  const open = await screen.findByRole("button", { name: "Beni kontrol et" });
+  await user.click(await screen.findByRole("tab", { name: "Araçlar" }));
+  const open = await screen.findByRole("button", { name: /Beni kontrol et/ });
   expect(open).toHaveAttribute("aria-expanded", "false");
   await user.click(open);
   expect(open).toHaveAttribute("aria-expanded", "true");

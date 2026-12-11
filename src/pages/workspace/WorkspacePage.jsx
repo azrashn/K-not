@@ -6,13 +6,10 @@ import { MobileBar } from "../../components/PageBits";
 import { useInShell, useHeadingTag } from "../../app/shell-context";
 import { videoErrorText } from "../../lib/video";
 import { EmptyState, MaterialRename } from "../../components/ProductUI";
-import SelfCheck from "../../components/SelfCheck";
-import { ClipboardText } from "@phosphor-icons/react";
 import { useLimits } from "../../lib/limits";
 import SourcesPanel from "./SourcesPanel";
 import AssistantPanel from "./AssistantPanel";
 import Reader from "./Reader";
-import Composer from "./Composer";
 
 import { useMaterials } from "./useMaterials";
 import { useReader } from "./useReader";
@@ -26,7 +23,6 @@ export default function WorkspacePage({ courseId }) {
   const [selected, setSelected] = useState(null);
   const [error, setError] = useState("");
   const [assistantOpen, setAssistantOpen] = useState(true),
-    [selfCheckOpen, setSelfCheckOpen] = useState(false),
     [materialFilter, setMaterialFilter] = useState("");
   const [renaming, setRenaming] = useState(null);
   const [scopeMode, setScopeMode] = useState("course"),
@@ -41,10 +37,6 @@ export default function WorkspacePage({ courseId }) {
     activeRequest = useRef(null),
     previewRequest = useRef(null),
     pending = useRef(null);
-  const selfCheckButton = useRef(null);
-  useEffect(() => {
-    if (selfCheckOpen) document.querySelector("#self-check-panel textarea")?.focus();
-  }, [selfCheckOpen]);
   useEffect(() => {
     const close = (e) => {
       document.querySelectorAll(".viewer-more[open], .voice-settings[open]").forEach((d) => {
@@ -71,9 +63,9 @@ export default function WorkspacePage({ courseId }) {
   const {
     question, setQuestion, turns, setTurns, freshAnswer, busy, chats, chatId, chatLoading, retryRequest,
     boardTurn, setBoardTurn, textView, setTextView, boardSpeaks, toolbarEl, setToolbarEl, chatScroll, autoSpoken,
-    boardVisible, onChatScroll, lastBoardable, boardPending, shownTurn, showOnBoard, openChat, ask, newChat,
+    boardVisible, onChatScroll, lastBoardable, boardPending, shownTurn, showOnBoard, showTurnOnBoard, openChat, ask, newChat,
   } = useConversation({ courseId, selected, source, viewport, references, requestScope, videoId, player, watch, setError, activeRequest });
-  const { centerRef, sideRef, askRef, railOpen, toggleRail, cols, askH, dragCols, keyCols, dragAsk, keyAsk, resetSizes } = useLayout();
+  const { asideRef, railOpen, toggleRail, aw, dragCols, keyCols, resetSizes, compact, pane, setPane } = useLayout();
   async function retrySelected() {
     setUploading(true);
     try {
@@ -123,9 +115,14 @@ export default function WorkspacePage({ courseId }) {
     !(scopeMode === "selected" && !selectedMaterials.length) &&
     !(scopeMode === "active" && !selected) &&
     materials.some((m) => m.status === "READY");
+  // <1024 px: bir kaynağı açan her eylem "Oku" bölmesine geçirir (geniş ekranda etkisiz).
+  const goRead = () => setPane("oku");
+  const selectRead = (m, t) => { goRead(); return select(m, t); };
+  const openEvidenceRead = (e) => { goRead(); return openEvidence(e); };
+  const openChapterRead = (c) => { goRead(); return openChapterPage(c); };
   // Tahtadaki kaynak: kanıtsa materyali o yerde açar, yalnızca zamansa açık videoyu o ana götürür.
   async function openBoardSource(item) {
-    if (item.evidence?.material_id) await openEvidence(item.evidence);
+    if (item.evidence?.material_id) await openEvidenceRead(item.evidence);
     else if (Number.isFinite(item.ms) && videoId && player.current) {
       player.current.currentTime = item.ms / 1000;
       setCurrentMs(item.ms);
@@ -149,6 +146,7 @@ export default function WorkspacePage({ courseId }) {
       </PageFrame>
     );
 
+  const showAssistant = assistantOpen || compact;
   return (
     <PageFrame max="max-w-[110rem]" className="learning-page">
       <MobileBar />
@@ -164,81 +162,28 @@ export default function WorkspacePage({ courseId }) {
           <p>Materyalini incele. Aynı bağlamda sor, öğren ve uygula.</p>
         </div>
         <div className="product-actions">
-          <button
-            className="product-link"
-            onClick={() =>
-              navigate(`/dersler/${courseId}/alistirma`, {
-                topic: question || turns.at(-1)?.question,
-                ...(selected ? { materialId: selected.id, materialTitle: selected.title } : {}),
-              })
-            }
-          >
-            Alıştırma yap ↗
-          </button>
-          <button className="product-link" onClick={() => navigate(`/dersler/${courseId}/ilerleme`)}>
-            Kapsam haritası ↗
-          </button>
-          <button
-            type="button"
-            className="workspace-toggle self-check-open"
-            aria-expanded={selfCheckOpen}
-            aria-controls="self-check-panel"
-            ref={selfCheckButton}
-            onClick={() => setSelfCheckOpen((v) => !v)}
-          >
-            <ClipboardText size={14} weight="bold" aria-hidden="true" />
-            Beni kontrol et
-          </button>
-          <button
-            className="workspace-toggle"
-            aria-expanded={assistantOpen}
-            onClick={() => setAssistantOpen((v) => !v)}
-          >
+          <button className="workspace-toggle" aria-expanded={assistantOpen} onClick={() => setAssistantOpen((v) => !v)}>
             {assistantOpen ? "Asistanı daralt" : "Asistanı aç"}
           </button>
         </div>
       </header>
-      {/* Metin, panel kapalıyken de korunur (bileşen takılı kalır, yalnızca gizlenir). */}
-      <section
-        id="self-check-panel"
-        className="self-check-panel"
-        aria-label="Beni kontrol et"
-        hidden={!selfCheckOpen}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            setSelfCheckOpen(false);
-            selfCheckButton.current?.focus();
-          }
-        }}
-      >
-        <div className="self-check-head">
-          <h2>Beni kontrol et</h2>
-          <button type="button" className="product-link" onClick={() => { setSelfCheckOpen(false); selfCheckButton.current?.focus(); }}>
-            Kapat
-          </button>
-        </div>
-        <p className="product-note">
-          Konuyu kendi cümlelerinle yaz. Her iddia ders materyallerinle karşılaştırılır; puan verilmez.
-        </p>
-        <SelfCheck
-          courseId={courseId}
-          openSource={selected?.status === "READY" ? { id: selected.id, title: selected.title } : null}
-          onOpenSource={(e) => {
-            // Metin ve sonuç korunur; panel kapanır ki açılan kaynak görünsün.
-            setSelfCheckOpen(false);
-            return openEvidence(e);
-          }}
-        />
-      </section>
       {error && (
         <p role="alert" className="product-error workspace-error">
           {error}
         </p>
       )}
+      <div className="workspace-tabs" role="tablist" aria-label="Çalışma alanı bölümleri">
+        {[["kaynaklar", "Kaynaklar"], ["oku", "Oku"], ["sor", "Sor"]].map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={pane === id} data-on={pane === id} onClick={() => setPane(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div
-        className={`workspace-grid ${assistantOpen ? "" : "assistant-closed"} ${railOpen ? "" : "rail-collapsed"}`}
+        className={`workspace-grid ${showAssistant ? "" : "assistant-closed"} ${railOpen ? "" : "rail-collapsed"}`}
+        data-pane={pane}
         style={{
-          ...(cols && assistantOpen ? { "--col-center": `${cols.c}fr`, "--col-side": `${cols.s}fr` } : {}),
+          ...(aw && showAssistant ? { "--col-assistant": `${aw}px` } : {}),
           ...(railOpen ? {} : { "--rail-w": "46px" }),
         }}
       >
@@ -246,32 +191,9 @@ export default function WorkspacePage({ courseId }) {
           {...{ railOpen, toggleRail, materials, uploadMode, setUploadMode, link, setLink, linkBusy, importLink,
             limits, uploading, input, uploadMany, materialFilter, setMaterialFilter, refresh, setError,
             scopeMode, setScopeMode, references, setReferences, selected, selectedMaterials, setSelectedMaterials,
-            loading, select }}
+            loading }}
+          select={selectRead}
         />
-        {assistantOpen && (
-          <AssistantPanel
-            {...{ centerRef, boardVisible, setTextView, boardPending, boardTurn, lastBoardable, showOnBoard,
-              setToolbarEl, shownTurn, turns, freshAnswer, autoSpoken, boardSpeaks, setError, courseId,
-              materials, openChapterPage, toolbarEl, openBoardSource }}
-            threadProps={{ onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
-              setQuestion, openEvidence, references, setReferences, scopeMode, setScopeMode, setSelectedMaterials,
-              busy, ask, navigate, courseId }}
-          />
-        )}
-        {assistantOpen && (
-          <div
-            className="col-resizer"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Anlatım ve kaynak genişliğini ayarla"
-            tabIndex={0}
-            title="Sürükle · çift tıkla sıfırla"
-            onPointerDown={dragCols}
-            onKeyDown={keyCols}
-            onDoubleClick={resetSizes}
-          />
-        )}
-        <div className="workspace-side" ref={sideRef}>
         <Reader
           {...{ courseId, selected, videoId, tab, setTab, segments, source, materials, viewerTop, linkNotice,
             setLinkNotice, uploading, retrySelected, setUploadMode, input, select, openLink, openEvidence,
@@ -279,48 +201,34 @@ export default function WorkspacePage({ courseId }) {
             url, player, watch, readTime, currentMs, setCurrentMs, initialSeek, pending, viewport, setViewport,
             setRenaming, setError, confirmDelete, setConfirmDelete, remove }}
         />
-          {assistantOpen && (
-            <div
-              className="row-resizer"
-              role="separator"
-              aria-orientation="horizontal"
-              aria-label="Kaynak ve soru alanı yüksekliğini ayarla"
-              tabIndex={0}
-              title="Sürükle · çift tıkla sıfırla"
-              onPointerDown={dragAsk}
-              onKeyDown={keyAsk}
-              onDoubleClick={resetSizes}
-            />
-          )}
-          {assistantOpen && (
-            <section className="ask-panel" ref={askRef} style={askH ? { height: askH } : undefined} aria-label="Soru sor ve konuşma geçmişi">
-              <div className="ask-head">
-                <label className="chat-history-label">
-              Konuşma geçmişi
-              <select
-                aria-label="Konuşma geçmişi"
-                value={chatId || ""}
-                disabled={busy || chatLoading}
-                onChange={(e) =>
-                  e.target.value ? openChat(e.target.value) : newChat()
-                }
-              >
-                <option value="">Yeni konuşma</option>
-                {chats.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-                </label>
-                <button className="product-link" onClick={newChat} disabled={busy || chatLoading}>
-                  + Yeni konuşma
-                </button>
-              </div>
-              <Composer {...{ ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs }} />
-            </section>
-          )}
-        </div>
+        {showAssistant && (
+          <div
+            className="col-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Okuma ve asistan genişliğini ayarla"
+            tabIndex={0}
+            title="Sürükle · çift tıkla sıfırla"
+            onPointerDown={dragCols}
+            onKeyDown={keyCols}
+            onDoubleClick={resetSizes}
+          />
+        )}
+        {showAssistant && (
+          <AssistantPanel
+            {...{ asideRef, boardVisible, setTextView, boardPending, boardTurn, lastBoardable, showOnBoard,
+              setToolbarEl, shownTurn, turns, freshAnswer, autoSpoken, boardSpeaks, setError, courseId,
+              toolbarEl, openBoardSource, chats, chatId, busy, chatLoading, openChat, newChat, navigate,
+              selected, question, shownPage }}
+            openChapterPage={openChapterRead}
+            openEvidence={openEvidenceRead}
+            threadProps={{ onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
+              setQuestion, openEvidence: openEvidenceRead, references, setReferences, scopeMode, setScopeMode,
+              setSelectedMaterials, busy, ask, navigate, courseId, materials, openChapterPage: openChapterRead,
+              showTurnOnBoard }}
+            composerProps={{ ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs }}
+          />
+        )}
       </div>
       {renaming && (
         <MaterialRename

@@ -53,6 +53,10 @@ export function useConversation({ courseId, selected, source, viewport, referenc
   const lastBoardable = [...turns].reverse().find((t) => hasSteps(t)) || null;
   const boardPending = turns[turns.length - 1]?.steps_status === "PENDING";
   const shownTurn = boardVisible ? boardTurn : turns[Math.min(activeTurn, turns.length - 1)] || null;
+  function showTurnOnBoard(t) {
+    setBoardTurn(t);
+    setTextView(false);
+  }
   function showOnBoard() {
     const target = shownTurn && hasSteps(shownTurn) ? shownTurn : boardTurn || lastBoardable;
     if (!target) return;
@@ -256,6 +260,6 @@ export function useConversation({ courseId, selected, source, viewport, referenc
   return {
     question, setQuestion, turns, setTurns, freshAnswer, busy, chats, chatId, chatLoading, retryRequest,
     boardTurn, setBoardTurn, textView, setTextView, boardSpeaks, toolbarEl, setToolbarEl, chatScroll, autoSpoken,
-    boardVisible, onChatScroll, lastBoardable, boardPending, shownTurn, showOnBoard, openChat, ask, newChat,
+    boardVisible, onChatScroll, lastBoardable, boardPending, shownTurn, showOnBoard, showTurnOnBoard, openChat, ask, newChat,
   };
 }
