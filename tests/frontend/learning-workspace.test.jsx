@@ -224,6 +224,7 @@ test("after the user turns sound off, answers are no longer read aloud and the c
   api.knowledgeAnswer.mockResolvedValue({ ...answer, status: "GENERATED_UNVERIFIED", llm_used: true });
   const user = userEvent.setup();
   await askWater(user);
+  await user.click(await screen.findByLabelText("Ses ayarları"));
   await user.click(await screen.findByRole("button", { name: "Otomatik okumayı kapat" }));
   expect(screen.getByRole("button", { name: "Otomatik okumayı aç" })).toBeVisible();
   expect(JSON.parse(localStorage.getItem("knot.voice.prefs")).auto).toBe(false);

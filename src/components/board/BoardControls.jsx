@@ -15,14 +15,14 @@ export function BoardToolbar({ board, teacher, onTeacher }) {
     <div className="board-toolbar-row">
       <Control icon={board.playing ? Pause : Play} onClick={board.togglePlay}>{board.playing ? 'Duraklat' : 'Oynat'}</Control>
       <Control icon={ArrowCounterClockwise} onClick={board.restart}>Baştan oynat</Control>
-      {board.ttsAvailable
-        ? <Control icon={board.audioOn ? SpeakerHigh : SpeakerSlash} aria-pressed={board.audioOn} onClick={board.toggleSound}>{board.audioOn ? 'Ses açık' : 'Ses kapalı'}</Control>
-        : <span className="board-badge" title="Ses servisi henüz bağlı değil; adımlar okuma süresiyle akar.">Sessiz mod</span>}
       {board.waiting && <span role="status" className="text-[14px] text-ink-3">Ses hazırlanıyor…</span>}
       {/* Tek satıra sığmayanlar ⋮ menüsünde: hızlı gösterim ve öğretmen. */}
       <details className="viewer-more board-more">
         <summary aria-label="Diğer tahta ayarları" title="Diğer tahta ayarları"><DotsThreeVertical size={16} weight="bold" aria-hidden /></summary>
         <div className="board-more-body">
+          {board.ttsAvailable
+            ? <Control icon={board.audioOn ? SpeakerHigh : SpeakerSlash} aria-pressed={board.audioOn} onClick={board.toggleSound}>{board.audioOn ? 'Ses açık' : 'Ses kapalı'}</Control>
+            : <span className="board-badge" title="Ses servisi henüz bağlı değil; adımlar okuma süresiyle akar.">Sessiz mod</span>}
           <Control icon={FastForward} aria-pressed={board.fast} title="Bütün adımları animasyonsuz göster" onClick={board.toggleFast}>Hızlı göster</Control>
           {onTeacher && <Control icon={Student} aria-pressed={teacher} onClick={onTeacher}>Öğretmen</Control>}
         </div>

@@ -3420,3 +3420,5 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .assistant-pane > .active-question { flex: none; margin: 8px 12px 0; }
 .assistant-pane > .active-question > p { font-size: 14px; max-height: 3em; }
 @media (max-width: 640px) { .document-view > .document-toolbar { flex-wrap: wrap; overflow-x: visible; } }
+.voice-panel-actions { display: flex; gap: 6px; margin-bottom: 8px; }
+.board-more-body .board-badge { align-self: flex-start; }
