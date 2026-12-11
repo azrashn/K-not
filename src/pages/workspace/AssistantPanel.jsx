@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import Voice from "../../components/Voice";
-import SelfCheck from "../../components/SelfCheck";
 import { hasSteps } from "../../lib/board/content";
 import { CopyButton } from "./helpers";
 import Thread from "./Thread";
@@ -16,19 +15,6 @@ export default function AssistantPanel({
   openEvidence, threadProps, composerProps,
 }) {
   const [tab, setTab] = useState("sohbet");
-  const [selfCheckOpen, setSelfCheckOpen] = useState(false);
-  const selfCheckButton = useRef(null), restoreFocus = useRef(false);
-  useEffect(() => {
-    if (selfCheckOpen) document.querySelector("#self-check-panel textarea")?.focus();
-    else if (restoreFocus.current) {
-      restoreFocus.current = false;
-      selfCheckButton.current?.focus();
-    }
-  }, [selfCheckOpen]);
-  function closeSelfCheck(focus) {
-    restoreFocus.current = focus;
-    setSelfCheckOpen(false);
-  }
   // Soru gönderilince ya da bir kaynak açılınca sohbet görünür kalır.
   useEffect(() => {
     if (busy) setTab("sohbet");
@@ -115,39 +101,11 @@ export default function AssistantPanel({
         <Composer {...composerProps} />
       </div>
       <div className="assistant-pane assistant-tools-pane" hidden={chat}>
-        <div hidden={selfCheckOpen}>
-          <ToolsGrid
-            {...{ courseId, navigate, selected, question, turns, shownPage, openChapterPage, boardPending, selfCheckOpen, selfCheckButton }}
-            boardable={Boolean(boardTurn || lastBoardable)}
-            onBoard={() => { setTab("sohbet"); showOnBoard(); }}
-            onSelfCheck={() => setSelfCheckOpen(true)}
-          />
-        </div>
-        {/* Metin, panel kapalıyken de korunur (bileşen takılı kalır, yalnızca gizlenir). */}
-        <section
-          id="self-check-panel"
-          className="self-check-panel"
-          aria-label="Beni kontrol et"
-          hidden={!selfCheckOpen}
-          onKeyDown={(e) => { if (e.key === "Escape") closeSelfCheck(true); }}
-        >
-          <div className="self-check-head">
-            <h2>Beni kontrol et</h2>
-            <button type="button" className="product-link" onClick={() => closeSelfCheck(true)}>Kapat</button>
-          </div>
-          <p className="product-note">
-            Konuyu kendi cümlelerinle yaz. Her iddia ders materyallerinle karşılaştırılır; puan verilmez.
-          </p>
-          <SelfCheck
-            courseId={courseId}
-            openSource={selected?.status === "READY" ? { id: selected.id, title: selected.title } : null}
-            onOpenSource={(e) => {
-              // Metin ve sonuç korunur; panel kapanır ki açılan kaynak görünsün.
-              closeSelfCheck(false);
-              return openEvidence(e);
-            }}
-          />
-        </section>
+        <ToolsGrid
+          {...{ courseId, navigate, selected, question, turns, shownPage, openChapterPage, boardPending }}
+          boardable={Boolean(boardTurn || lastBoardable)}
+          onBoard={() => { setTab("sohbet"); showOnBoard(); }}
+        />
       </div>
     </section>
   );

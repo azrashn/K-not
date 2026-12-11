@@ -9,9 +9,15 @@ describe('ders kabuğu rotaları', () => {
   test('bare course address opens the Çalış tab', () => {
     expect(parseHash('#/dersler/c1')).toEqual(course('calis'))
   })
-  test.each(['calis', 'materyaller', 'alistirma', 'sinav', 'ilerleme'])('tab %s is its own sub-route', (tab) => {
+  test.each(['calis', 'materyaller', 'alistirma', 'sinav', 'kontrol', 'ilerleme'])('tab %s is its own sub-route', (tab) => {
     expect(parseHash(`#/dersler/c1/${tab}`)).toEqual(course(tab))
     expect(canonicalHash(`#/dersler/c1/${tab}`)).toBeNull()
+  })
+  test('the short-lived /test/<section> addresses go to the section\'s own tab', () => {
+    expect(canonicalHash('#/dersler/c1/test/sinav')).toBe('#/dersler/c1/sinav')
+    expect(canonicalHash('#/dersler/c1/test/kontrol')).toBe('#/dersler/c1/kontrol')
+    expect(canonicalHash('#/dersler/c1/test/alistirma')).toBe('#/dersler/c1/alistirma')
+    expect(canonicalHash('#/dersler/c1/test')).toBe('#/dersler/c1/alistirma')
   })
   test('the course list and videos keep their addresses', () => {
     expect(parseHash('#/dersler')).toEqual({ section: 'courses', view: 'list' })

@@ -73,7 +73,7 @@ export function PageSheet({ page, range, strength, pulse, slide }) {
         {before}
         {hit && <mark key={pulse} className="evidence" data-evidence-mark data-strength={strength === 'partial' ? 'partial' : 'full'}>{hit}</mark>}
         {after}
-        {!page.text && <span className="italic text-ink-3">Bu sayfada okunabilir metin yok (görsel ya da boş sayfa).</span>}
+        {!page.text && <span className="text-ink-3">Bu sayfada okunabilir metin yok (görsel ya da boş sayfa).</span>}
       </article>
       <footer className="flex justify-end px-7 pb-4 font-mono text-[12px] text-ink-3 num">{page.page} / {page.page_count}</footer>
     </div>

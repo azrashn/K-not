@@ -21,14 +21,14 @@ function open(hash) {
 beforeEach(() => localStorage.clear())
 
 describe('ders kabuğu', () => {
-  test('shows back link, course name as the only h1, actions menu and the five tabs', async () => {
+  test('shows back link, course name as the only h1, actions menu and the six tabs', async () => {
     open(`#/dersler/${C}/materyaller`)
     expect(await screen.findByRole('heading', { level: 1, name: 'Veri Yapıları' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('button', { name: '← Dersler' })).toBeInTheDocument()
     expect(screen.getByLabelText('Ders eylemleri')).toBeInTheDocument()
     const tabs = within(screen.getByRole('navigation', { name: 'Ders bölümleri' })).getAllByRole('button')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Çalış', 'Materyaller 2', 'Alıştırma', 'Sınav', 'İlerleme'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Çalış', 'Materyaller 2', 'Alıştırma', 'Sınav', 'Beni kontrol et', 'İlerleme'])
     expect(screen.getByRole('button', { name: 'Materyaller 2' })).toHaveAttribute('aria-current', 'page')
     await waitFor(() => expect(document.title).toBe('Materyaller · Veri Yapıları — K-not'))
   })
@@ -39,6 +39,12 @@ describe('ders kabuğu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sınav' }))
     await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/sinav`))
     expect(screen.getByRole('button', { name: 'Sınav' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('Beni kontrol et is its own tab with the text box', async () => {
+    open(`#/dersler/${C}/kontrol`)
+    expect(await screen.findByLabelText('Konuyu kendi cümlelerinle yaz')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Beni kontrol et' })).toHaveAttribute('aria-current', 'page')
   })
 
   test('an old address is rewritten in the address bar and lands on the new tab', async () => {

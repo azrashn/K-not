@@ -13,7 +13,6 @@ function Tile({ title, hint, ...rest }) {
 
 export default function ToolsGrid({
   courseId, navigate, selected, question, turns, shownPage, openChapterPage, boardable, boardPending, onBoard,
-  selfCheckOpen, onSelfCheck, selfCheckButton,
 }) {
   const page = selected && shownPage ? [{ material_id: selected.id, page: shownPage }] : [];
   return (
@@ -29,17 +28,7 @@ export default function ToolsGrid({
         }
       />
       <Tile title="Kapsam haritası" hint="Hangi konular işlendi" onClick={() => navigate(`/dersler/${courseId}/ilerleme`)} />
-      <button
-        type="button"
-        className="tool-tile self-check-open"
-        aria-expanded={selfCheckOpen}
-        aria-controls="self-check-panel"
-        ref={selfCheckButton}
-        onClick={onSelfCheck}
-      >
-        <strong>Beni kontrol et</strong>
-        <span>Kendi cümlelerini kaynakla karşılaştır</span>
-      </button>
+      <Tile title="Beni kontrol et" hint="Kendi cümlelerini kaynakla karşılaştır" onClick={() => navigate(`/dersler/${courseId}/kontrol`)} />
       <Tile
         title="Tahtada anlat"
         hint={boardPending ? "Tahta hazırlanıyor…" : boardable ? "Son cevabı adım adım göster" : "Önce bir soru sor"}

@@ -2,10 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 // ─── Hash router ────────────────────────────────────────────────────────────
 // Ders kabuğunun sekmeleri: #/dersler/:id/<sekme>. Varsayılan sekme: Çalış.
-export const COURSE_TABS = ['calis', 'materyaller', 'alistirma', 'sinav', 'ilerleme']
+export const COURSE_TABS = ['calis', 'materyaller', 'alistirma', 'sinav', 'kontrol', 'ilerleme']
 export const DEFAULT_TAB = 'calis'
 // Eski alt rotalar silinmez, yeni sekmeye yönlenir.
-const TAB_ALIAS = { ogrenme: 'calis', calisma: 'calis', quiz: 'alistirma', sinavlar: 'sinav' }
+const TAB_ALIAS = {
+  ogrenme: 'calis', calisma: 'calis',
+  quiz: 'alistirma', sinavlar: 'sinav',
+}
 const LAST_COURSE_KEY = 'knot.lastCourse'
 
 export function rememberCourse(id) {
@@ -23,6 +26,10 @@ const splitHash = (hash) => hash.replace(/^#\/?/, '').split('/').filter(Boolean)
  */
 export function canonicalHash(hash, last = lastCourse()) {
   const parts = splitHash(hash)
+  // Kısa süre var olan #/dersler/:id/test/<bölüm> adresleri bölümün kendi sekmesine gider.
+  if (parts[0] === 'dersler' && parts[1] && parts[2] === 'test') {
+    return `#/dersler/${parts[1]}/${['sinav', 'kontrol'].includes(parts[3]) ? parts[3] : 'alistirma'}`
+  }
   if (parts[0] === 'dersler' && parts[1] && TAB_ALIAS[parts[2]]) {
     return `#/dersler/${parts[1]}/${TAB_ALIAS[parts[2]]}${parts.length > 3 ? '/' + parts.slice(3).join('/') : ''}`
   }

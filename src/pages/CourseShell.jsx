@@ -14,8 +14,9 @@ const LearningWorkspace = lazy(() => import('./LearningWorkspace'))
 const CourseDetail = lazy(() => import('./CourseDetail'))
 const CourseQuiz = lazy(() => import('./CourseQuiz'))
 const CourseExams = lazy(() => import('./CourseExams'))
+const CourseSelfCheck = lazy(() => import('./CourseSelfCheck'))
 
-export const TAB_LABEL = { calis: 'Çalış', materyaller: 'Materyaller', alistirma: 'Alıştırma', sinav: 'Sınav', ilerleme: 'İlerleme' }
+export const TAB_LABEL = { calis: 'Çalış', materyaller: 'Materyaller', alistirma: 'Alıştırma', sinav: 'Sınav', kontrol: 'Beni kontrol et', ilerleme: 'İlerleme' }
 
 function Progress({ courseId }) {
   const { navigate } = useApp()
@@ -32,6 +33,7 @@ function TabContent({ tab, courseId }) {
     case 'materyaller': return <CourseDetail courseId={courseId} />
     case 'alistirma': return <CourseQuiz courseId={courseId} />
     case 'sinav': return <CourseExams key={courseId} courseId={courseId} />
+    case 'kontrol': return <CourseSelfCheck courseId={courseId} />
     case 'ilerleme': return <Progress courseId={courseId} />
     default: return <LearningWorkspace key={courseId} courseId={courseId} />
   }
