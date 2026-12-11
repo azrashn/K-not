@@ -16,8 +16,8 @@ beforeEach(() => nav.mockClear())
 test('the menu has Bugün, Dersler and Sonuçlarım; exams live in the course shell tab', () => {
   expect(NAV.map((n) => n.label)).toEqual(['Bugün', 'Dersler', 'Sonuçlarım'])
   expect(pathFor('results')).toBe('/sonuclar')
-  expect(parseHash('#/dersler/c1/sinav')).toEqual({ section: 'courses', view: 'course', courseId: 'c1', tab: 'sinav' })
-  expect(parseHash('#/dersler/c1/sinavlar')).toEqual({ section: 'courses', view: 'course', courseId: 'c1', tab: 'sinav' })
+  expect(parseHash('#/dersler/c1/sinav')).toEqual({ section: 'courses', view: 'course', courseId: 'c1', tab: 'test', sub: 'sinav' })
+  expect(parseHash('#/dersler/c1/sinavlar')).toEqual({ section: 'courses', view: 'course', courseId: 'c1', tab: 'test', sub: 'sinav' })
   expect(parseHash('#/sinav/sec')).toEqual({ section: 'courses', view: 'exams-home' })
 })
 

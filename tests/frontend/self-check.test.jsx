@@ -6,7 +6,8 @@ import LearningWorkspace from "../../src/pages/LearningWorkspace";
 import { api } from "../../src/api/endpoints";
 
 vi.mock("../../src/api/endpoints");
-vi.mock("../../src/app/store", () => ({ useApp: () => ({ navigate: vi.fn() }) }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("../../src/app/store", () => ({ useApp: () => ({ navigate }) }));
 vi.mock("../../src/hooks/useVideoProgress", () => ({
   useVideoProgress: () => ({ flushForQuestion: vi.fn().mockResolvedValue(true) }),
 }));
@@ -121,27 +122,24 @@ test("the text survives while loading; no claims found shows an empty state; edi
   expect(screen.getByText(/bu sonuç önceki metne aittir/)).toBeInTheDocument();
 });
 
-test("workspace: the button opens the panel with focus in the text box, Escape closes it and keeps the text; a source link opens the page", async () => {
+test("workspace: the Araçlar tile leads to the Test et tab's Beni kontrol et section", async () => {
   const user = userEvent.setup();
-  api.selfCheck.mockResolvedValue(result);
   render(<LearningWorkspace courseId="course" />);
   await user.click(await screen.findByRole("tab", { name: "Araçlar" }));
-  const open = await screen.findByRole("button", { name: /Beni kontrol et/ });
-  expect(open).toHaveAttribute("aria-expanded", "false");
-  await user.click(open);
-  expect(open).toHaveAttribute("aria-expanded", "true");
-  const area = screen.getByLabelText("Konuyu kendi cümlelerinle yaz");
-  expect(area).toHaveFocus();
-  await user.type(area, "TCP üç yollu el sıkışma kullanır.");
-  await user.keyboard("{Escape}");
-  expect(open).toHaveAttribute("aria-expanded", "false");
-  expect(open).toHaveFocus();
-  await user.click(open);
-  expect(screen.getByLabelText("Konuyu kendi cümlelerinle yaz")).toHaveValue("TCP üç yollu el sıkışma kullanır.");
+  await user.click(await screen.findByRole("button", { name: /Beni kontrol et/ }));
+  expect(navigate).toHaveBeenCalledWith("/dersler/course/test/kontrol");
+});
+
+test("a source link in a check result opens the source", async () => {
+  const user = userEvent.setup();
+  const onOpenSource = vi.fn();
+  api.selfCheck.mockResolvedValue(result);
+  render(<SelfCheck courseId="course" onOpenSource={onOpenSource} />);
+  await user.type(screen.getByLabelText("Konuyu kendi cümlelerinle yaz"), "TCP üç yollu el sıkışma kullanır.");
   await user.click(screen.getByRole("button", { name: "Kontrol et" }));
   const first = (await screen.findAllByRole("listitem"))[0];
   await user.click(within(first).getByRole("button", { name: /Kaynağa git/ }));
-  expect(api.knowledgeSource).toHaveBeenCalledWith("course", material.id, sid);
+  expect(onOpenSource).toHaveBeenCalledWith({ material_id: material.id, id: sid });
 });
 
 test("a compound claim lists each half with its own badge, and a conflicting half names the number", async () => {

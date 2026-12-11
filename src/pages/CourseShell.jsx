@@ -12,10 +12,9 @@ import { LoadState } from './Courses'
 // Sekmelerin içeriği olduğu gibi mevcut sayfa bileşenleridir; kabuk yalnız üst şeridi ekler.
 const LearningWorkspace = lazy(() => import('./LearningWorkspace'))
 const CourseDetail = lazy(() => import('./CourseDetail'))
-const CourseQuiz = lazy(() => import('./CourseQuiz'))
-const CourseExams = lazy(() => import('./CourseExams'))
+const CourseTest = lazy(() => import('./CourseTest'))
 
-export const TAB_LABEL = { calis: 'Çalış', materyaller: 'Materyaller', alistirma: 'Alıştırma', sinav: 'Sınav', ilerleme: 'İlerleme' }
+export const TAB_LABEL = { calis: 'Çalış', materyaller: 'Materyaller', test: 'Test et', ilerleme: 'İlerleme' }
 
 function Progress({ courseId }) {
   const { navigate } = useApp()
@@ -27,11 +26,10 @@ function Progress({ courseId }) {
   )
 }
 
-function TabContent({ tab, courseId }) {
+function TabContent({ tab, sub, courseId }) {
   switch (tab) {
     case 'materyaller': return <CourseDetail courseId={courseId} />
-    case 'alistirma': return <CourseQuiz courseId={courseId} />
-    case 'sinav': return <CourseExams key={courseId} courseId={courseId} />
+    case 'test': return <CourseTest courseId={courseId} sub={sub} />
     case 'ilerleme': return <Progress courseId={courseId} />
     default: return <LearningWorkspace key={courseId} courseId={courseId} />
   }
@@ -86,7 +84,7 @@ function CourseActions({ course, reload }) {
   )
 }
 
-export default function CourseShell({ courseId, tab }) {
+export default function CourseShell({ courseId, tab, sub }) {
   const { navigate } = useApp()
   const course = useResource((signal) => api.course(courseId, signal), [courseId])
   const c = course.data
@@ -134,7 +132,7 @@ export default function CourseShell({ courseId, tab }) {
         ) : (
           <div className="min-h-0 flex-1">
             <Suspense fallback={<div role="status" aria-live="polite" className="p-6 text-sm text-ink-2">Yükleniyor…</div>}>
-              <TabContent tab={active} courseId={courseId} />
+              <TabContent tab={active} sub={sub} courseId={courseId} />
             </Suspense>
           </div>
         )}

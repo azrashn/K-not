@@ -2,10 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 // ─── Hash router ────────────────────────────────────────────────────────────
 // Ders kabuğunun sekmeleri: #/dersler/:id/<sekme>. Varsayılan sekme: Çalış.
-export const COURSE_TABS = ['calis', 'materyaller', 'alistirma', 'sinav', 'ilerleme']
+export const COURSE_TABS = ['calis', 'materyaller', 'test', 'ilerleme']
+// Test et sekmesinin bölümleri: #/dersler/:id/test/<bölüm>. Varsayılan: Alıştırma.
+export const TEST_SECTIONS = ['alistirma', 'sinav', 'kontrol']
 export const DEFAULT_TAB = 'calis'
 // Eski alt rotalar silinmez, yeni sekmeye yönlenir.
-const TAB_ALIAS = { ogrenme: 'calis', calisma: 'calis', quiz: 'alistirma', sinavlar: 'sinav' }
+const TAB_ALIAS = {
+  ogrenme: 'calis', calisma: 'calis',
+  alistirma: 'test/alistirma', quiz: 'test/alistirma', sinav: 'test/sinav', sinavlar: 'test/sinav',
+}
 const LAST_COURSE_KEY = 'knot.lastCourse'
 
 export function rememberCourse(id) {
@@ -27,7 +32,7 @@ export function canonicalHash(hash, last = lastCourse()) {
     return `#/dersler/${parts[1]}/${TAB_ALIAS[parts[2]]}${parts.length > 3 ? '/' + parts.slice(3).join('/') : ''}`
   }
   if (parts.length === 1 && (parts[0] === 'quiz' || parts[0] === 'sinav')) {
-    const tab = parts[0] === 'quiz' ? 'alistirma' : 'sinav'
+    const tab = parts[0] === 'quiz' ? 'test/alistirma' : 'test/sinav'
     return last ? `#/dersler/${last}/${tab}` : '#/dersler'
   }
   if (parts[0] === 'analitik' || parts[0] === 'analiz') return '#/sonuclar'
@@ -41,7 +46,8 @@ export function parseHash(hash) {
     if (!id) return { section: 'courses', view: 'list' }
     if (parts[2] === 'videolar') return { section: 'courses', view: 'videos', courseId: id }
     const tab = COURSE_TABS.includes(parts[2]) ? parts[2] : DEFAULT_TAB
-    return { section: 'courses', view: 'course', courseId: id, tab }
+    const section = tab === 'test' && TEST_SECTIONS.includes(parts[3]) ? parts[3] : TEST_SECTIONS[0]
+    return { section: 'courses', view: 'course', courseId: id, tab, ...(tab === 'test' ? { sub: section } : {}) }
   }
   if (parts[0] === 'sinav' && parts[1] === 'sec') return { section: 'courses', view: 'exams-home' }
   if (parts[0] === 'sonuclar') return { section: 'results', view: 'analytics' }
