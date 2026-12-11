@@ -142,8 +142,9 @@ async function main() {
   console.log(`Çıktı: ${OUT}`)
   const browser = await launch()
   let ctxInfo
-  try { ctxInfo = await login(browser) } catch (e) { console.error(e.message); await browser.close(); process.exit(1) }
-  if (!ctxInfo.courseId) console.log('  ! hesapta ders yok: ders ekranları atlanacak')
+  let loginError = null
+  try { ctxInfo = await login(browser) } catch (e) { loginError = e.message; console.error(`  ! ${loginError}: yalnız giriş açılışı (oturumsuz) ekranları alınacak`); ctxInfo = { session: null, courseId: null, chats: [] } }
+  if (!loginError && !ctxInfo.courseId) console.log('  ! hesapta ders yok: ders ekranları atlanacak')
 
   const list = screens(ctxInfo)
   for (const sizeName of sizeNames) {
@@ -154,7 +155,8 @@ async function main() {
         try { if (session) sessionStorage.setItem('knot.session', session) } catch { /* */ }
       }, [theme, ctxInfo.session])
       for (const s of list) {
-        if (!s.hash) { note(s.name, 'ders yok'); continue }
+        if (!s.anon && loginError) { note(s.name, loginError); continue }
+        if (!s.hash) { note(s.name, 'hesapta ders yok'); continue }
         const page = await ctx.newPage()
         const file = `${s.name}-${sizeName}-${theme}.png`
         try {
