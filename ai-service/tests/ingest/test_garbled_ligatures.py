@@ -80,3 +80,23 @@ def test_a_document_wide_standin_is_repaired_everywhere():
 
 def test_a_rare_character_is_not_treated_as_a_standin():
     assert repair_ligature_standins(["a$bcd and x$yz"]) == ["a$bcd and x$yz"]
+
+
+_STANDIN_PAGES = ["conges$on control", "connec$on setup", "applica$ons", "u$liza$on"]
+
+
+@pytest.mark.parametrize("raw, fixed", [
+    ("a $meout and a $mer", "a timeout and a timer"),
+    ("iden$fied by", "identified by"), ("a no$fication", "a notification"),
+    ("implementa)on of", "implementation of"),
+])
+def test_further_ligature_shapes(raw, fixed):
+    got = repair_ligature_standins(_STANDIN_PAGES + [raw])[-1]
+    assert got == fixed
+
+
+@pytest.mark.parametrize("text", [
+    "It costs $5 or $20.", "§understand the goal", "transport§transport", "see (x)on the left", "ab)cd and hex abcd8ef0",
+])
+def test_bullets_prices_and_parentheses_are_left_alone(text):
+    assert repair_ligature_standins(_STANDIN_PAGES + [text])[-1] == text

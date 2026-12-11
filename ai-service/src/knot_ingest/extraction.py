@@ -60,6 +60,11 @@ _NOT_STANDIN = rf"\s{_LOW}\-_/'’.,:;!?\"()\[\]"
 _TI_TAIL = (r"(?:ons?|onal(?:ly)?|onless|ng|ngs|ple|plex\w*|ve|ves|vely|vity|c|cs|cal|fiers?|fy|fied|me|mes"
             r"|mate|ate|ates|ated|ating|al|ality|ze|zed|zation|ll|lity|nue|ny|re|nations?|stics|lization)")
 _TI_STRICT = re.compile(rf"(?<=[{_LOW}]{{2}})([^{_NOT_STANDIN}])(?={_TI_TAIL}\b)")
+# "ti" + "fi" tail: iden$fied, no$fication (normalize_page_text has already turned the ﬁ glyph into "fi").
+_TI_FI_STRICT = re.compile(rf"(?<=[{_LOW}]{{2}})([^{_NOT_STANDIN}])(?=fi(?:ed|ers?|cations?|cally)\b)")
+# ")" is never legitimate between lowercase letters and a "ti" ending (implementa)on); a page with fewer than
+# GARBLED_PAGE_THRESHOLD hits is not caught by repair_garbled_ligatures, so the ending decides here.
+_TI_PAREN = re.compile(rf"(?<=[{_LOW}]{{2}})\)(?={_TI_TAIL}\b)")
 _TI_PUNCT = re.compile(rf"(?<=[{_LOW}]{{4}})[.’](?=ons?\b)")  # Applica.on, Applica’on
 # "/" is a real character (TCP/IP, client/server), so it is repaired only before a telling ending:
 # des/na/on, no/fy, conges/on, some/mes (Computer Networks Chapter 3, matching retest).
@@ -105,8 +110,14 @@ def repair_ligature_standins(texts: list[str]) -> list[str]:
         loose.append(re.compile(rf"(?<=[{_LOW}]){_class(plain)}(?=[{_LOW}])"))
     if ops:
         loose.append(re.compile(rf"(?<=[{_LOW}]){_class(ops)}(?={_TI_LIKE_AFTER.pattern}[{_LOW}])"))
+    # Word-initial "ti" (time, timeout, timer): only for a character the document uses as a "ti" stand-in.
+    initial = re.compile(rf"(?<!\w)({_class(plain)})(?=me(?:s|r|rs|out|outs|stamps?)?\b)") if plain else None
     out = []
     for text in texts:
+        text = _TI_FI_STRICT.sub("ti", text)
+        text = _TI_PAREN.sub("ti", text)
+        if initial:
+            text = initial.sub("ti", text)
         text = _TTI_STRICT.sub(lambda m: m.group(1) + "tti", text)
         text = _TI_STRICT.sub("ti", _TI_STRICT.sub("ti", text))  # twice: desKnaKon → desKnation → destination
         text = _TI_PUNCT.sub("ti", text)
