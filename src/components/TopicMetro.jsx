@@ -10,6 +10,19 @@ const STATE = {
 }
 const stateOf = (score) => (score === 1 ? 'ok' : score === 0 ? 'review' : 'pending')
 
+export const NO_TOPIC = 'Konusuz deneme'
+
+// Materyal adı ("Chapter_4", "Chapter_4 (1).pdf") konu değildir: konu alanına materyal adı yazılmış ya da
+// konu boş kalmışsa deneme "Konusuz deneme" altında gösterilir; ad konu gibi sunulmaz.
+const plainName = (t) => String(t || '').replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/\s*\(\d+\)\s*$/, '').toLowerCase().replace(/[\s_-]+/g, ' ').trim()
+
+export function topicOf(attempt) {
+  const topic = String(attempt?.topic || '').trim()
+  if (!topic) return NO_TOPIC
+  const name = plainName(attempt?.source?.title)
+  return name && plainName(topic) === name ? NO_TOPIC : topic
+}
+
 export function buildLines(attempts, courseNames = {}) {
   const lines = new Map()
   const ordered = [...attempts].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
@@ -18,7 +31,7 @@ export function buildLines(attempts, courseNames = {}) {
     const key = `${a.course_id}::${title}`
     if (!lines.has(key)) lines.set(key, { key, title, courseId: a.course_id, stops: new Map() })
     const line = lines.get(key)
-    const topic = (a.topic || 'Konu').trim()
+    const topic = topicOf(a)
     const stop = line.stops.get(topic) || { topic, tries: 0 }
     line.stops.set(topic, { ...stop, tries: stop.tries + 1, last: a })
   }
