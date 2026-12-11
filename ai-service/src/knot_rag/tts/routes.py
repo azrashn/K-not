@@ -15,7 +15,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from knot_rag.tts.cache import KEY, AudioCache, Synthesizer
-from knot_rag.tts.piper_voice import PiperSynthesizer, TtsUnavailable, piper_installed, voice_files_present
+from knot_rag.tts.ahenk_voice import ahenk_installed
+from knot_rag.tts.engine import RoutingSynthesizer, voice_ready
+from knot_rag.tts.piper_voice import TtsUnavailable, piper_installed
 from knot_rag.tts.settings import TtsSettings
 from knot_rag.tts.speech import speakable
 
@@ -41,7 +43,7 @@ def install(app, auth, settings: TtsSettings | None = None, synthesizer: Synthes
         if synthesizer is not None:
             return synthesizer
         if "synth" not in holder:
-            holder["synth"] = PiperSynthesizer(cfg)  # Piper itself loads on the first sentence
+            holder["synth"] = RoutingSynthesizer(cfg)  # the engines load on the first sentence
         return holder["synth"]  # type: ignore[return-value]
 
     router = APIRouter(prefix="/api/v1/tts", dependencies=[Depends(auth)], tags=["tts"])
@@ -74,7 +76,8 @@ def install(app, auth, settings: TtsSettings | None = None, synthesizer: Synthes
             "configured": cfg.configured,
             "piper_installed": synthesizer is not None or piper_installed(),
             "voices": {"tr": cfg.voice_tr, "en": cfg.voice_en},
-            "voice_files_present": {lang: voice_files_present(cfg, cfg.voice_for(lang)) for lang in ("tr", "en")},
+            "ahenk_installed": ahenk_installed(),
+            "voice_files_present": {lang: voice_ready(cfg, cfg.voice_for(lang)) for lang in ("tr", "en")},
             "auto_download": cfg.auto_download,
         }
 

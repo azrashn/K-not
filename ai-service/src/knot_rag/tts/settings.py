@@ -26,6 +26,7 @@ def _int(name: str, default: int, low: int, high: int) -> int:
 @dataclass(frozen=True)
 class TtsSettings:
     voices_dir: Path = field(default_factory=lambda: Path(os.environ.get("TTS_VOICES_DIR", "./piper-voices")))
+    ahenk_dir: Path = field(default_factory=lambda: Path(os.environ.get("TTS_AHENK_DIR", "./models/ahenk-cep")))
     cache_dir: Path = field(default_factory=lambda: Path(os.environ.get("TTS_CACHE_DIR", "./tts-cache")))
     voice_tr: str = field(default_factory=lambda: os.environ.get("TTS_VOICE_TR", "tr_TR-dfki-medium"))
     voice_en: str = field(default_factory=lambda: os.environ.get("TTS_VOICE_EN", "en_US-ryan-medium"))

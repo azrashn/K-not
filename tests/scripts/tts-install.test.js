@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_EN_VOICE, parseVoiceArg, resolveVoicesDir, voiceFiles } from '../../scripts/lib/tts-install.mjs'
+import { AHENK_FILES, DEFAULT_EN_VOICE, ahenkFiles, parseEngineArg, resolveAhenkDir, parseVoiceArg, resolveVoicesDir, voiceFiles } from '../../scripts/lib/tts-install.mjs'
 
 describe('tts install plan', () => {
   test('Turkish and English voices map to the piper-voices layout', () => {
@@ -21,5 +21,15 @@ describe('tts install plan', () => {
   test('a relative voices folder is inside ai-service, like the service sees it', () => {
     expect(resolveVoicesDir(path.join('r', 'ai-service'), '')).toBe(path.join('r', 'ai-service', 'piper-voices'))
     expect(resolveVoicesDir(path.join('r', 'ai-service'), './v')).toBe(path.join('r', 'ai-service', 'v'))
+  })
+  test('--engine ahenk plans three sha256-pinned files from the model repo', () => {
+    expect(parseEngineArg([])).toBe('piper')
+    expect(parseEngineArg(['--engine', 'ahenk'])).toBe('ahenk')
+    expect(() => parseEngineArg(['--engine=evil'])).toThrow(/Bilinmeyen motor/)
+    const files = ahenkFiles(path.join('m', 'a'))
+    expect(files.map((f) => f.name)).toEqual(['student.pt', 'decoder.pt', 'ahenk_cep.py'])
+    expect(files[0].url).toBe('https://huggingface.co/ozgurguler/ahenk-cep-tr/resolve/main/student.pt')
+    expect(AHENK_FILES.every((f) => /^[0-9a-f]{64}$/.test(f.sha256))).toBe(true)
+    expect(resolveAhenkDir(path.join('r', 'ai'), '')).toBe(path.join('r', 'ai', 'models', 'ahenk-cep'))
   })
 })

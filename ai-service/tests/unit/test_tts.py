@@ -134,3 +134,53 @@ def test_the_service_mounts_tts_behind_the_internal_token(monkeypatch):
         assert r.status_code == 503  # not configured: no secret, so no cache keys
         health = c.get("/api/v1/tts/health", headers={"Authorization": "Bearer tts-test-token-0123"}).json()
         assert health["configured"] is False and health["voices"]["tr"] == "tr_TR-dfki-medium"
+
+
+def test_ahenk_sentence_chunks_stay_short_and_keep_all_words():
+    from knot_rag.tts.ahenk_voice import split_sentences
+
+    text = "Merhaba. " + "Bu çok uzun bir cümle, virgüllerle ilerler " * 12 + "Son cümle!"
+    chunks = split_sentences(text, 100)
+    assert all(len(c) <= 100 for c in chunks)
+    assert " ".join(chunks).split() == text.split()
+    assert split_sentences("   ") == []
+
+
+def test_ahenk_voice_is_routed_to_ahenk_and_others_to_piper():
+    from knot_rag.tts.engine import RoutingSynthesizer
+
+    router = RoutingSynthesizer(TtsSettings())
+    calls = []
+    router.ahenk = type("A", (), {"synthesize": lambda self, t, v: calls.append(("ahenk", v)) or (b"", 0)})()
+    router.piper = type("P", (), {"synthesize": lambda self, t, v: calls.append(("piper", v)) or (b"", 0)})()
+    router.synthesize("x", "ahenk-cep")
+    router.synthesize("x", "tr_TR-dfki-medium")
+    assert calls == [("ahenk", "ahenk-cep"), ("piper", "tr_TR-dfki-medium")]
+
+
+def test_ahenk_missing_files_answer_unavailable(tmp_path):
+    from knot_rag.tts.ahenk_voice import AhenkSynthesizer, ahenk_files_present
+
+    cfg = TtsSettings(ahenk_dir=tmp_path)
+    assert not ahenk_files_present(cfg)
+    with pytest.raises(TtsUnavailable):
+        AhenkSynthesizer(cfg).synthesize("Merhaba.", "ahenk-cep")
+
+
+def test_english_terms_are_respelled_for_the_turkish_voice():
+    from knot_rag.tts.terms_tr import respell
+
+    assert respell("Modelin accuracy değeri") == "Modelin ekyürısi değeri"
+    assert respell("Python'da cross validation ve loss function") == "paytonda kros valideyşın ve los fankşın"
+    assert respell("Machine   Learning") == "meşin lörning"
+    assert respell("dataset ve database") == "deyta set ve deytabeys"
+    assert respell("lossless metadata") == "lossless metadata"  # never inside a longer word
+
+
+def test_network_terms_and_phrases_win_over_their_parts():
+    from knot_rag.tts.terms_tr import respell
+
+    assert respell("Bir network kurduk") == "Bir netvörk kurduk"
+    assert respell("neural network ve networks") == "nuyral netvörk ve netvörks"
+    assert respell("Wi-Fi ve DNS, HTTP'de") == "vayfay ve di en es, ey çi ti ti pide"
+    assert respell("netlik ve internet") == "netlik ve internet"  # Turkish words stay

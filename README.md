@@ -146,7 +146,7 @@ Betik Piper'ı (`ai-service/requirements-tts.txt`) AI servisinin sanal ortamına
 `ai-service/piper-voices` içine indirir (git dışı), boşsa `TTS_KEY_SECRET` (ai-service) ve `TTS_URL_SECRET` (backend)
 anahtarlarını üretir ve bir deneme cümlesi seslendirir. Sohbet seslendirmesi ve tahta öğretmeni aynı ses servisini
 (`POST /api/tts`) kullanır; Türkçe metin Türkçe, İngilizce metin İngilizce sesle okunur. Başka bir Türkçe ses için
-`npm run tts:install -- --voice fettah` (`dfki`, `fahrettin`, `fettah`). Kurulu değilse sohbet tarayıcı sesine düşer;
+`npm run tts:install -- --voice fettah` (`dfki`, `fahrettin`, `fettah`). **Daha doğal Türkçe ses (önerilen):** `npm run tts:install -- --engine ahenk` Ahenk Cep'i kurar (torch CPU ~200 MB + ~35 MB ağırlık, `ai-service/models/ahenk-cep`, git dışı; dosyalar sha256 ile doğrulanır) ve `TTS_VOICE_TR=ahenk-cep` yazar; İngilizce Piper'da kalır. Ağırlıklar CC BY 4.0: atıf "Ahenk Cep, https://github.com/ozguradmin/ahenk-turkish-tts"; ses yapay zekâ üretimidir. İlk cümle ısınma nedeniyle birkaç sn sürer, sonrası gerçek zamandan ~15 kat hızlıdır. Kurulu değilse sohbet tarayıcı sesine düşer;
 `npm run doctor` durumu gösterir. Metin bu bilgisayardan çıkmaz. Varsayılan seslerin lisansı aşağıda (tahta bölümü).
 
 ## Sayfalar (hash tabanlı rota)
