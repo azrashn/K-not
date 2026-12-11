@@ -442,10 +442,13 @@ def test_whole_chain_on_fixture_pdf_makes_a_playable_video_with_chapters(tmp_pat
 
 def test_no_supported_beat_means_no_video_and_a_failed_job(tmp_path):
     settings = LessonVideoSettings(out_dir=tmp_path)
-    if not settings.pdftotext:
-        pytest.skip("Poppler not installed")
-    js = JobStore(settings)
     pdf = FIXTURES / "notes_tr.pdf"
+    from knot_rag.lesson_video.lines import LinesError, extract_page_lines
+    try:  # a Poppler that is installed but cannot read the fixture (old build on a CI runner) proves nothing here
+        extract_page_lines(pdf, 1, settings.pdftotext)
+    except LinesError:
+        pytest.skip("Poppler missing or too old to read the fixture")
+    js = JobStore(settings)
     ref = {"material_id": "pdf_a", "version": "0" * 64, "storage_key": "documents/a/original.pdf", "page": 1, "label": "Notlar · s.1"}
     job = js.create("u1", "c1", {"pages": [ref], "question": "", "lang": "tr", "answer_text": "", "course_id": "c1"}, KEY1)
     reply = {"beats": [{"line": 0, "say": "Kuantum uydu şifrelemesi bu sayfanın ana konusudur kesinlikle."}], "closing": ""}
