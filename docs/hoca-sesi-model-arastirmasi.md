@@ -28,7 +28,10 @@ Mevcut varsayılan `tr_TR-dfki-medium` (Piper) sesinin eğitim verisi DFKI/MaryT
 - `requirements-tts-ahenk.txt` (torch CPU, `ema-lightning` sabit sürüm) ve `scripts/install-tts.mjs --engine ahenk`; ağırlıklar `ai-service/models/` altına iner (commit edilmez). README "Board teacher voice" bölümüne atıf notu.
 - Python 3.14 (bu makinede) için torch/`ema-lightning` tekerleği henüz doğrulanmadı; gerekirse ayrı sanal ortam.
 
-## Neden durdum
+## Uygulama (kullanıcı onayı sonrası)
+Ahenk Cep kartı (`license: cc-by-4.0`, kod Apache-2.0) ve dosyalar doğrulandı: `student.pt`/`decoder.pt` `torch.load(weights_only=True)` ile yüklenir, sha256 değerleri betikte sabittir. Python 3.14 + torch 2.15 CPU üzerinde bu makinede ölçüldü: 7,4 sn'lik cümle ilk çağrıda 11,8 sn (ısınma), sonra RTF ≈ 0,06 (gerçek zamandan ~16 kat hızlı), 48 kHz. Örnek: `docs/ses-ornekleri/ahenk-cep-ornek.wav`. Piper ile yan yana dinleme yapılmadı (bu makinede Piper kurulu değil); kalite yargısı kullanıcının kulağına bırakıldı. `TTS_VOICE_TR=ahenk-cep` ile seçilir, `npm run tts:install -- --engine ahenk` ile kurulur.
+
+## Neden durdum (onaydan önce)
 Ahenk Cep'i denemek; (a) topluluk hesabından `.pt` ağırlıkları indirmeyi (torch pickle yüklemek keyfi kod çalıştırabilir), (b) `git+https://github.com/ozguradmin/...` paketini kurmayı gerektirir. Hiçbirini kart ve lisans metnini kendim doğrulamadan indirmeyeceğim; görev tanımı da bu durumda kullanıcıya sormamı istiyor.
 
 ## Kaynaklar

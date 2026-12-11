@@ -20,7 +20,8 @@ from knot_rag.lesson_video.store import JOB_ID, JobStore, QuotaError, cache_key
 from knot_rag.lesson_video.voice import VoiceSettings, external_blockers, gemini_voice_id, make_narrator
 from knot_rag.lesson_video.worker import Worker, llm_settings, production_services
 from knot_rag.schemas.common import Identifier, StrictModel
-from knot_rag.tts.piper_voice import piper_installed, voice_files_present
+from knot_rag.tts.engine import engine_installed, voice_ready
+from knot_rag.tts.ahenk_voice import is_ahenk
 from knot_rag.tts.settings import TtsSettings
 
 
@@ -65,11 +66,11 @@ def unavailable_reasons(settings: LessonVideoSettings, tts: TtsSettings, lang: s
     elif voice.is_external:
         reasons.extend(external_blockers(voice))
         # With a declared Piper fallback the local voice must be ready too; without it Piper is not needed.
-        if voice.fallback == "piper" and (not piper_installed() or (not voice_files_present(tts, tts.voice_for(lang)) and not tts.auto_download)):
+        if voice.fallback == "piper" and (not engine_installed(tts.voice_for(lang)) or (not voice_ready(tts, tts.voice_for(lang)) and not tts.auto_download)):
             reasons.append("PIPER_MISSING")
-    elif not piper_installed():
+    elif not engine_installed(tts.voice_for(lang)):
         reasons.append("PIPER_MISSING")
-    elif not voice_files_present(tts, tts.voice_for(lang)) and not tts.auto_download:
+    elif not voice_ready(tts, tts.voice_for(lang)) and not (tts.auto_download and not is_ahenk(tts.voice_for(lang))):
         reasons.append("VOICE_MISSING")
     if llm_settings() is None:
         reasons.append("MODEL_MISSING")

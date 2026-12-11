@@ -1,0 +1,8 @@
+# Optional: Ahenk Cep, a more natural Turkish board teacher voice (CPU). Adds to requirements-tts.txt (English stays on Piper).
+#   pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-tts-ahenk.txt
+# Voice weights are NOT in the repository: npm run tts:install -- --engine ahenk (sha256-pinned).
+# Weights CC BY 4.0 (credit: Ahenk Cep, https://github.com/ozguradmin/ahenk-turkish-tts); code Apache-2.0.
+torch
+numpy
+ema-lightning==1.1.2
+trnorm @ git+https://github.com/ozguradmin/ahenk-turkish-tts@main

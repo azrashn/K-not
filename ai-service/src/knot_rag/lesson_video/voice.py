@@ -30,7 +30,8 @@ import httpx
 from knot_rag.config import LLMSettings
 from knot_rag.generation.providers.policy import ExternalCallsNotApproved
 from knot_rag.tts.cache import AudioCache, wav_duration_ms
-from knot_rag.tts.piper_voice import PiperSynthesizer, TtsUnavailable
+from knot_rag.tts.engine import RoutingSynthesizer
+from knot_rag.tts.piper_voice import TtsUnavailable
 from knot_rag.tts.settings import TtsSettings
 from knot_rag.tts.speech import speakable
 
@@ -125,7 +126,7 @@ class PiperProvider:
 
     def __init__(self, cfg: TtsSettings | None = None, synthesizer=None) -> None:
         self.cfg = cfg or TtsSettings()
-        self._synth = synthesizer or PiperSynthesizer(self.cfg)
+        self._synth = synthesizer or RoutingSynthesizer(self.cfg)
 
     def voice_id(self, lang: str) -> str:
         return self.cfg.voice_for(lang)  # unchanged: existing cached clips stay valid

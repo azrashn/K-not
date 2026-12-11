@@ -35,3 +35,32 @@ export function resolveVoicesDir(aiDir, configured) {
   const dir = (configured || '').trim() || './piper-voices'
   return path.isAbsolute(dir) ? dir : path.join(aiDir, dir)
 }
+
+// --- Ahenk Cep (daha doğal Türkçe ses, CPU) ---------------------------------------------------------------
+// Ağırlıklar CC BY 4.0 (atıf: Ahenk Cep, https://github.com/ozguradmin/ahenk-turkish-tts). İndirilen her dosyanın
+// sha256'sı burada sabittir; farklı bir içerik (ör. hesap ele geçirilirse) kabul edilmez.
+export const AHENK_VOICE = 'ahenk-cep'
+const AHENK_BASE = 'https://huggingface.co/ozgurguler/ahenk-cep-tr/resolve/main'
+export const AHENK_FILES = [
+  { name: 'student.pt', sha256: '020e2d31cb51847a9f06376febbb6ba9329ded7c3084a7fdd4f45adada3f23d3', minBytes: 20_000_000 },
+  { name: 'decoder.pt', sha256: '5caeede49ce987a94e31fc8a58bed569e993c820fe6f1c9b301d6c489d3cbbd1', minBytes: 10_000_000 },
+  { name: 'ahenk_cep.py', sha256: '01fb2b741b9991888305c9bd9fcadeba1f23025c7a92b738be379f6fcb36b332', minBytes: 1_000 },
+]
+
+/** `--engine ahenk` → 'ahenk'; verilmezse 'piper'; bilinmeyen değer hata verir. */
+export function parseEngineArg(argv) {
+  const i = argv.findIndex((a) => a === '--engine' || a.startsWith('--engine='))
+  const key = i < 0 ? 'piper' : (argv[i].includes('=') ? argv[i].split('=')[1] : argv[i + 1]) || 'piper'
+  if (key !== 'piper' && key !== 'ahenk') throw new Error(`Bilinmeyen motor "${key}". Seçenekler: piper, ahenk`)
+  return key
+}
+
+export function ahenkFiles(modelsDir) {
+  return AHENK_FILES.map((f) => ({ ...f, url: `${AHENK_BASE}/${f.name}`, file: path.join(modelsDir, f.name) }))
+}
+
+/** Göreli TTS_AHENK_DIR, ai-service klasörüne göredir. */
+export function resolveAhenkDir(aiDir, configured) {
+  const dir = (configured || '').trim() || './models/ahenk-cep'
+  return path.isAbsolute(dir) ? dir : path.join(aiDir, dir)
+}

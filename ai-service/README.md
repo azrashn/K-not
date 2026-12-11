@@ -213,6 +213,12 @@ missing voice once on first use instead (the first request is then slow).
 license. A commercial deployment needs another voice; read its `MODEL_CARD` first.
 `piper-tts` is GPL-3.0 (running it as a service is not distribution).
 
+**Ahenk Cep (more natural Turkish voice, optional):** `pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-tts-ahenk.txt`,
+then `npm run tts:install -- --engine ahenk` (downloads `student.pt`, `decoder.pt`, `ahenk_cep.py` into `TTS_AHENK_DIR`
+= `./models/ahenk-cep`, git-ignored, sha256-pinned) and set `TTS_VOICE_TR=ahenk-cep`. English stays on Piper.
+Weights are CC BY 4.0 (credit "Ahenk Cep, https://github.com/ozguradmin/ahenk-turkish-tts"); the voice is synthetic,
+label it as AI. The voice name is part of the cache key, so switching never serves old audio.
+
 **Cache:** the key is `HMAC-SHA256(TTS_KEY_SECRET, voice + text)`: the same text is synthesized
 once and then served from `TTS_CACHE_DIR`, and a key cannot be computed from a text without the
 secret. The cache is never cleaned automatically; delete old files when needed. Changing the
