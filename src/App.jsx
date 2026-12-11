@@ -11,14 +11,10 @@ import Home from './pages/HomeDashboard'
 import Courses from './pages/Courses'
 
 // Ağır sayfalar ilk açılışta yüklenmez; rota açılınca ayrı parça olarak gelir.
-const CourseDetail = lazy(() => import('./pages/CourseDetail'))
-const Workspace = lazy(() => import('./pages/Workspace'))
-const Quiz = lazy(() => import('./pages/CourseQuiz'))
-const CourseExams = lazy(() => import('./pages/CourseExams'))
+const CourseShell = lazy(() => import('./pages/CourseShell'))
 const ExamsHome = lazy(() => import('./pages/ExamsHome'))
 const Analytics = lazy(() => import('./pages/LearningAnalytics'))
 const Videos = lazy(() => import('./pages/Videos'))
-const LearningWorkspace = lazy(() => import('./pages/LearningWorkspace'))
 
 function PageLoading() {
   return <div role="status" aria-live="polite" className="p-6 text-sm text-ink-2">Yükleniyor…</div>
@@ -29,8 +25,8 @@ function NotFound() {
   return (
     <div role="alert" className="grid h-full place-content-center gap-3 p-6 text-center">
       <h1 className="text-xl font-semibold tracking-[-0.03em]">Sayfa bulunamadı</h1>
-      <p className="text-sm text-ink-2">Bu adreste bir sayfa yok. Adresi kontrol et ya da Ana Sayfa'ya dön.</p>
-      <button type="button" className="press mx-auto rounded-lg px-4 py-2 text-sm shadow-[0_0_0_1px_var(--color-line-strong)]" onClick={() => navigate('/')}>Ana Sayfa</button>
+      <p className="text-sm text-ink-2">Bu adreste bir sayfa yok. Adresi kontrol et ya da Bugün sayfasına dön.</p>
+      <button type="button" className="press mx-auto rounded-lg px-4 py-2 text-sm shadow-[0_0_0_1px_var(--color-line-strong)]" onClick={() => navigate('/')}>Bugün</button>
     </div>
   )
 }
@@ -40,12 +36,9 @@ function Page({ route }) {
   const { view, courseId } = route
   switch (view) {
     case 'list': return <Courses />
-    case 'course': return <CourseDetail courseId={courseId} />
-    case 'workspace': return <Workspace courseId={courseId} />
-    case 'learning': return <LearningWorkspace key={courseId} courseId={courseId} />
+    case 'course': return <CourseShell key={courseId} courseId={courseId} tab={route.tab} />
     case 'videos': return <Videos courseId={courseId} />
-    case 'quiz': return <Quiz courseId={courseId} />
-    case 'exams': return courseId ? <CourseExams key={courseId} courseId={courseId} /> : <ExamsHome />
+    case 'exams-home': return <ExamsHome />
     case 'analytics': return <Analytics />
     case 'notfound': return <NotFound />
     default: return <Home />
@@ -59,7 +52,8 @@ function Shell() {
   const onNav = (id) => { setMenuOpen(false); navigate(pathFor(id)) }
   const pageKey = `${route.view}:${route.courseId || ''}`
   useEffect(() => {
-    const names = { home: 'Ana Sayfa', list: 'Dersler', course: 'Ders', workspace: 'Çalışma alanı', learning: 'Çalışma alanı', quiz: 'Quiz', exams: 'Sınav', analytics: 'Öğrenme Analizi' }
+    if (route.view === 'course') return // başlığı ders kabuğu koyar: "Sekme · Ders adı"
+    const names = { home: 'Bugün', list: 'Dersler', 'exams-home': 'Sınav', analytics: 'Sonuçlarım' }
     document.title = `${route.view === 'videos' ? 'Ders videoları' : names[route.view] || 'K-not'} — K-not`
   }, [route.view])
 

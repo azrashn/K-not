@@ -162,7 +162,7 @@ test("source-linked quiz navigation retains the actual question topic", async ()
   await user.click(
     screen.getAllByRole("button", { name: "Alıştırma yap ↗" }).at(-1),
   );
-  expect(nav).toHaveBeenCalledWith("/dersler/course/quiz", { topic: "Water?" });
+  expect(nav).toHaveBeenCalledWith("/dersler/course/alistirma", { topic: "Water?" });
 });
 
 function stubSpeech(voices = [{ localService: true, lang: "tr-TR", name: "Yerel", voiceURI: "yerel" }]) {
@@ -476,7 +476,7 @@ test("çalışma alanından Kapsam haritasına gidilir", async () => {
   render(<LearningWorkspace courseId="course" />);
   await screen.findByRole("heading", { name: "Physics" });
   await user.click(screen.getByRole("button", { name: /Kapsam haritası/ }));
-  expect(nav).toHaveBeenCalledWith("/dersler/course");
+  expect(nav).toHaveBeenCalledWith("/dersler/course/ilerleme");
 });
 test("Kapsam haritasından gelen sayfa çalışma masasında doğrudan açılır", async () => {
   pendingIntent.value = { openPage: { materialId: m.id, page: 2 } };

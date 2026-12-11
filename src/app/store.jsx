@@ -1,27 +1,57 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 // ─── Hash router ────────────────────────────────────────────────────────────
-export function parseHash(hash) {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
-  if (parts[0] === 'dersler') {
-    if (parts[1] && parts[2] === 'quiz') return { section:'quiz',view:'quiz',courseId:parts[1] }
-    if (parts[1] && parts[2] === 'sinavlar') return { section: 'exams', view: 'exams', courseId: parts[1] }
-    if (parts[1] && parts[2] === 'ogrenme') return { section: 'courses', view: 'learning', courseId: parts[1] }
-    if (parts[1] && parts[2] === 'videolar') return { section: 'courses', view: 'videos', courseId: parts[1] }
-    if (parts[1] && parts[2] === 'calisma') return { section: 'courses', view: 'workspace', courseId: parts[1] }
-    if (parts[1]) return { section: 'courses', view: 'course', courseId: parts[1] }
-    return { section: 'courses', view: 'list' }
+// Ders kabuğunun sekmeleri: #/dersler/:id/<sekme>. Varsayılan sekme: Çalış.
+export const COURSE_TABS = ['calis', 'materyaller', 'alistirma', 'sinav', 'ilerleme']
+export const DEFAULT_TAB = 'calis'
+// Eski alt rotalar silinmez, yeni sekmeye yönlenir.
+const TAB_ALIAS = { ogrenme: 'calis', calisma: 'calis', quiz: 'alistirma', sinavlar: 'sinav' }
+const LAST_COURSE_KEY = 'knot.lastCourse'
+
+export function rememberCourse(id) {
+  try { if (id) localStorage.setItem(LAST_COURSE_KEY, id) } catch { /* özel mod */ }
+}
+export function lastCourse() {
+  try { return localStorage.getItem(LAST_COURSE_KEY) || null } catch { return null }
+}
+
+const splitHash = (hash) => hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+
+/**
+ * Eski adresin yeni karşılığı ("#/..."), adres zaten güncelse null.
+ * Genel #/quiz ve #/sinav son çalışılan dersin sekmesine, ders yoksa Derslere gider.
+ */
+export function canonicalHash(hash, last = lastCourse()) {
+  const parts = splitHash(hash)
+  if (parts[0] === 'dersler' && parts[1] && TAB_ALIAS[parts[2]]) {
+    return `#/dersler/${parts[1]}/${TAB_ALIAS[parts[2]]}${parts.length > 3 ? '/' + parts.slice(3).join('/') : ''}`
   }
-  if (parts[0] === 'quiz') return { section: 'quiz', view: 'quiz' }
-  if (parts[0] === 'sinav') return { section: 'exams', view: 'exams' }
-  if (parts[0] === 'analitik' || parts[0] === 'analiz') return { section: 'analytics', view: 'analytics' }
+  if (parts.length === 1 && (parts[0] === 'quiz' || parts[0] === 'sinav')) {
+    const tab = parts[0] === 'quiz' ? 'alistirma' : 'sinav'
+    return last ? `#/dersler/${last}/${tab}` : '#/dersler'
+  }
+  if (parts[0] === 'analitik' || parts[0] === 'analiz') return '#/sonuclar'
+  return null
+}
+
+export function parseHash(hash) {
+  const parts = splitHash(canonicalHash(hash) ?? hash)
+  if (parts[0] === 'dersler') {
+    const id = parts[1]
+    if (!id) return { section: 'courses', view: 'list' }
+    if (parts[2] === 'videolar') return { section: 'courses', view: 'videos', courseId: id }
+    const tab = COURSE_TABS.includes(parts[2]) ? parts[2] : DEFAULT_TAB
+    return { section: 'courses', view: 'course', courseId: id, tab }
+  }
+  if (parts[0] === 'sinav' && parts[1] === 'sec') return { section: 'courses', view: 'exams-home' }
+  if (parts[0] === 'sonuclar') return { section: 'results', view: 'analytics' }
   if (parts.length === 0) return { section: 'home', view: 'home' }
   return { section: 'home', view: 'notfound' }
 }
 
 const MOCK_COURSE_PATH = /^\/dersler\/(veri-yapilari|algoritmalar|veritabani|yazilim)(\/|$)/
 
-const SECTION_PATH = { home: '/', courses: '/dersler', quiz: '/quiz', exams: '/sinav', analytics: '/analitik' }
+const SECTION_PATH = { home: '/', courses: '/dersler', results: '/sonuclar' }
 export const pathFor = (section) => SECTION_PATH[section]
 
 // Gezinme dışında paylaşılan durum yok: dersler, materyaller ve yanıtlar gerçek API'den gelir (src/api).
@@ -35,16 +65,27 @@ export function AppProvider({ children }) {
   const intent = useRef(null)
 
   useEffect(() => {
-    const on = () => { setRoute(parseHash(window.location.hash)); setMenuOpen(false) }
+    const on = () => {
+      // Eski adres açıldıysa adres çubuğu da yeni adrese çevrilir (geri tuşu eski adrese dönmez).
+      const canon = canonicalHash(window.location.hash)
+      if (canon) window.history.replaceState(null, '', canon)
+      setRoute(parseHash(window.location.hash))
+      setMenuOpen(false)
+    }
+    on()
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
+
+  // Genel Alıştırma/Sınav adresleri son çalışılan derse gider.
+  useEffect(() => { if (route.view === 'course') rememberCourse(route.courseId) }, [route.view, route.courseId])
 
   const navigate = useCallback((rawPath, nextIntent) => {
     // Örnek ekranlar (Ana Sayfa/Quiz/Analitik) eski örnek ders adreslerine bağlanır; gerçek
     // derslerin kimlikleri farklıdır. Bu bağlantılar gerçek ders listesine yönlendirilir.
     const mockLink = MOCK_COURSE_PATH.test(rawPath)
-    const path = mockLink ? '/dersler' : rawPath
+    const canon = canonicalHash(`#${rawPath}`)
+    const path = mockLink ? '/dersler' : canon ? canon.slice(1) : rawPath
     intent.current = mockLink ? null : nextIntent || null
     const target = `#${path}`
     if (window.location.hash === target) setRoute(parseHash(target))

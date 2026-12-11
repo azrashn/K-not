@@ -14,7 +14,7 @@ export default function ExamsHome() {
   const list = courses.data || [];
   const only = list.length === 1 ? list[0].id : null;
   useEffect(() => {
-    if (only) navigate(`/dersler/${only}/sinavlar`);
+    if (only) navigate(`/dersler/${only}/sinav`);
   }, [only, navigate]);
   return (
     <PageFrame>
@@ -38,7 +38,7 @@ export default function ExamsHome() {
           <ul>
             {list.map((c) => (
               <li key={c.id}>
-                <button type="button" className="exam-course" onClick={() => navigate(`/dersler/${c.id}/sinavlar`)}>
+                <button type="button" className="exam-course" onClick={() => navigate(`/dersler/${c.id}/sinav`)}>
                   {!/^P-[0-9a-f]{8}-/.test(c.code || "") && <span className="source-badge">{c.code}</span>}
                   <strong>{c.name}</strong>
                   <span className="product-note">{c.term}</span>

@@ -75,7 +75,7 @@
   gap: 24px;
   padding: 40px 0 28px;
 }
-.product-title h1 {
+.product-title :is(h1, h2) {
   font-size: 34px;
   font-weight: 600;
   line-height: 1.15;
@@ -619,7 +619,7 @@
   padding: 22px 0 20px;
   flex-shrink: 0;
 }
-.workspace-heading h1 {
+.workspace-heading :is(h1, h2) {
   font-size: 24px;
   font-weight: 600;
   line-height: 1.25;
@@ -1226,7 +1226,7 @@
   .learning-page > div {
     padding: 0 14px 14px;
   }
-  .workspace-heading h1 {
+  .workspace-heading :is(h1, h2) {
     font-size: 21px;
   }
   .workspace-heading p {
@@ -1281,7 +1281,7 @@
     flex-direction: column;
     gap: 12px;
   }
-  .product-title h1 {
+  .product-title :is(h1, h2) {
     font-size: 29px;
   }
   .product-title > .product-actions {
@@ -1315,7 +1315,7 @@
   .quiz-layout {
     grid-template-columns: 1fr;
   }
-  .workspace-heading h1 {
+  .workspace-heading :is(h1, h2) {
     font-size: 21px;
   }
   .workspace-grid,
@@ -2145,7 +2145,7 @@
 /* ── Karma başlık + çalışma masası düzeni ─────────────────── */
 :root { --sticky: var(--color-accent-tint); --sticky-ink: var(--color-ink); }
 .product-eyebrow, .eyebrow { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.14em; font-size: 12px; }
-.product-title h1, .workspace-heading h1 {
+.product-title :is(h1, h2), .workspace-heading :is(h1, h2) {
   display: inline;
   font-family: var(--font-serif);
   font-weight: 400;
@@ -2165,7 +2165,7 @@
   color: var(--color-accent);
   white-space: nowrap;
 }
-.workspace-heading h1 { font-size: 34px; }
+.workspace-heading :is(h1, h2) { font-size: 34px; }
 
 /* Özet şeridi: kutu değil, defter fişi. */
 .metric-strip { border: 0; border-top: 1px solid var(--color-line-strong); border-radius: 0; background: transparent; position: relative; padding-top: 6px; }
@@ -2235,13 +2235,13 @@
   70% { opacity: 1; transform: rotate(-2deg) scale(0.96); }
   100% { opacity: 0.92; transform: rotate(-2deg) scale(1); }
 }
-.product-title h1, .workspace-heading h1, .page-h1 {
+.product-title :is(h1, h2), .workspace-heading :is(h1, h2), .page-h1 {
   background-repeat: no-repeat;
   background-size: 100% 100%;
   animation: evidence-sweep 300ms var(--ease-out) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .catalog-stamp, .product-title h1, .workspace-heading h1, .page-h1 { animation: none; }
+  .catalog-stamp, .product-title :is(h1, h2), .workspace-heading :is(h1, h2), .page-h1 { animation: none; }
   .course-card:hover { transform: none; }
 }
 
@@ -2334,7 +2334,7 @@
 }
 .product-title, .workspace-heading { --page: var(--color-accent); }
 .title-note { color: color-mix(in srgb, var(--page) 62%, var(--color-ink)); } /* ton yazı olarak okunur kalsın (AA) */
-.product-title h1, .workspace-heading h1 { background-image: linear-gradient(transparent 60%, color-mix(in srgb, var(--page) 42%, transparent) 60%); }
+.product-title :is(h1, h2), .workspace-heading :is(h1, h2) { background-image: linear-gradient(transparent 60%, color-mix(in srgb, var(--page) 42%, transparent) 60%); }
 .product-eyebrow { color: color-mix(in srgb, var(--page, var(--color-ink-3)) 62%, var(--color-ink)); }
 
 /* Özet rakamları: her biri kendi rengiyle */
@@ -2727,7 +2727,7 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .workspace-heading { padding: 10px 0 12px; gap: 16px; }
 .workspace-heading > div:first-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 18px; min-width: 0; }
 .workspace-heading .product-link { display: inline; margin: 0; white-space: nowrap; }
-.workspace-heading h1 { font-size: 32px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.workspace-heading :is(h1, h2) { font-size: 32px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .workspace-heading .title-note { margin-left: 0; font-size: 26px; transform: rotate(-3deg) translateY(-3px); }
 .workspace-heading p { display: none; }
 
@@ -3286,3 +3286,8 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 @keyframes lv-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 480px) { .lv-dialog { padding: 12px; } .lv-backdrop { padding: 8px; } }
 @media (prefers-reduced-motion: reduce) { .lv-backdrop, .lv-dialog { animation: none; } }
+
+/* Ders kabuğu: ⋮ eylem menüsü ve sekme şeridi (çalışma alanındaki ⋮ menüsüyle aynı görünüm) */
+.course-shell-more { position: relative; flex: none; margin: 0; padding: 0; border: 0; }
+.course-shell-tabs { scrollbar-width: none; }
+.course-shell-tabs::-webkit-scrollbar { display: none; }

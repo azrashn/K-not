@@ -162,7 +162,7 @@ export default function Videos({ courseId }) {
   return <PageFrame max="max-w-[90rem]">
     <MobileBar />
     <header className="border-b border-hair py-7">
-      <button className="text-[14px] text-accent" onClick={() => navigate(`/dersler/${courseId}`)}>← Derse dön</button>
+      <button className="text-[14px] text-accent" onClick={() => navigate(`/dersler/${courseId}/materyaller`)}>← Derse dön</button>
       <div className="mt-4"><h1 className="page-h1">Ders videoları</h1><span className="title-note" aria-hidden>anı yakala</span></div>
       <p className="mt-2 text-sm text-ink-2">Videonu yükle, anlatımda ara, kaynak anına dön. Bu videolar yalnızca sana açıktır.</p>
     </header>

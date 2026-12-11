@@ -4,6 +4,7 @@ import { api } from "../api/endpoints";
 import { useApp } from "../app/store";
 import { PageFrame, Btn } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
+import { useHeadingTag } from "../app/shell-context";
 import { PageTitle, EmptyState } from "../components/ProductUI";
 import { videoErrorText } from "../lib/video";
 import { describeExamAsks, describeExamStyle, examStyleProblem } from "../lib/exam-style";
@@ -18,11 +19,12 @@ import {
 function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
   const sections = examSections(exam.questions);
   // The key follows the paper's order, not the order the questions were written in.
+  const H = useHeadingTag();
   const order = new Map(sections.flatMap((sec) => sec.items).map((q, i) => [q.id, i]));
   const keyRows = answerKey ? [...answerKey.key].sort((x, y) => (order.get(x.quiz_id) ?? 999) - (order.get(y.quiz_id) ?? 999)) : [];
   return (
     <div className={printOnly ? "exam-print-sheet" : "exam-sheet"}>
-      <h1 className="exam-sheet-title">{exam.title}</h1>
+      <H className="exam-sheet-title">{exam.title}</H>
       <dl className="exam-sheet-meta">
         <div><dt>Ad Soyad</dt><dd /></div>
         <div><dt>Öğrenci No</dt><dd /></div>
@@ -66,7 +68,7 @@ function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
                       <p className="exam-meta">
                         <span className="source-badge">{KIND_LABELS[q.kind] || q.kind}</span>
                         {q.source?.title && <span className="source-badge"> · {q.source.title}</span>}
-                        <button type="button" className="product-link" onClick={() => navigate(`/dersler/${courseId}/quiz`, { quizId: q.id })}>
+                        <button type="button" className="product-link" onClick={() => navigate(`/dersler/${courseId}/alistirma`, { quizId: q.id })}>
                           Bu soruyu çöz
                         </button>
                       </p>
@@ -308,7 +310,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
         note="geçmişten yarına"
         tone="red"
         actions={
-          <button className="product-link" onClick={() => navigate(`/dersler/${courseId}/quiz`)}>
+          <button className="product-link" onClick={() => navigate(`/dersler/${courseId}/alistirma`)}>
             Alıştırmalara dön →
           </button>
         }

@@ -134,7 +134,7 @@ test('quiz grade and exact source navigation use persisted server result', async
   await screen.findByText('Review the exact source')
   expect(api.answerQuiz).toHaveBeenCalledWith('c', 'q', 'wrong')
   await user.click(screen.getByRole('button', { name: 'İlgili kaynağı aç →' }))
-  expect(nav).toHaveBeenCalledWith('/dersler/c/ogrenme', { openSource: source })
+  expect(nav).toHaveBeenCalledWith('/dersler/c/calis', { openSource: source })
 })
 test('home displays missing-data state instead of sample exams or mastery', async () => {
   api.learningOverview.mockResolvedValue({

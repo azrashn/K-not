@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react'
-import { House, BookOpen, Exam, ClipboardText, ChartLineUp, SignOut, Moon, Sun } from '@phosphor-icons/react'
+import { House, BookOpen, ChartLineUp, SignOut, Moon, Sun } from '@phosphor-icons/react'
 import { useAuth } from '../app/auth'
 
 export const NAV = [
-  { id: 'home', label: 'Ana Sayfa', Icon: House },
+  { id: 'home', label: 'Bugün', Icon: House },
   { id: 'courses', label: 'Dersler', Icon: BookOpen },
-  { id: 'quiz', label: 'Quiz', Icon: Exam },
-  { id: 'exams', label: 'Sınav', Icon: ClipboardText },
-  { id: 'analytics', label: 'Öğrenme Analizi', Icon: ChartLineUp },
+  { id: 'results', label: 'Sonuçlarım', Icon: ChartLineUp },
 ]
 
 export function KnotMark({ size = 32 }) {
@@ -58,7 +56,7 @@ export function ThemeToggle() {
 export default function NavRail({ current, onSelect }) {
   return (
     <nav aria-label="Ana gezinme" className="flex w-[72px] shrink-0 flex-col items-center bg-rail py-4">
-      <button type="button" onClick={() => onSelect('home')} aria-label="K-not ana sayfa" className="press mb-5 rounded-lg"><KnotMark /></button>
+      <button type="button" onClick={() => onSelect('home')} aria-label="K-not Bugün" className="press mb-5 rounded-lg"><KnotMark /></button>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {NAV.map((item) => (
           <li key={item.id}><NavButton item={item} current={current === item.id} onSelect={onSelect} /></li>

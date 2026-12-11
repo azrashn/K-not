@@ -271,7 +271,7 @@ export default function CourseQuiz({ courseId }) {
           <>
             <button
               className="product-link"
-              onClick={() => navigate("/analitik")}
+              onClick={() => navigate("/sonuclar")}
             >
               Sonuçlarım →
             </button>
@@ -841,7 +841,7 @@ export default function CourseQuiz({ courseId }) {
                     )}
                     <Btn
                       onClick={() =>
-                        navigate(`/dersler/${course}/ogrenme`, {
+                        navigate(`/dersler/${course}/calis`, {
                           openSource: result.source,
                         })
                       }
@@ -859,7 +859,7 @@ export default function CourseQuiz({ courseId }) {
                     </button>
                     <button
                       className="product-link"
-                      onClick={() => navigate("/analitik")}
+                      onClick={() => navigate("/sonuclar")}
                     >
                       Çalışmalarımı incele
                     </button>

@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
-import App from '../../src/App'
+import { AppProvider } from '../../src/app/store'
+import Workspace from '../../src/pages/Workspace'
 import { COURSE, doc, envelope, fakeApi, signIn } from './fake-api'
 import { DOC, grounded } from './answer-fixtures'
 
@@ -30,8 +31,8 @@ function setup(answerRoute, extra = {}) {
     ...extra,
   })
   signIn()
-  window.location.hash = `#/dersler/${C}/calisma`
-  render(<App />)
+  window.location.hash = `#/dersler/${C}/materyaller`
+  render(<AppProvider><Workspace courseId={C} /></AppProvider>)
   return api
 }
 
@@ -181,8 +182,8 @@ describe('source viewer and citation highlighting', () => {
   test('the workspace is unavailable until a document is READY', async () => {
     fakeApi({ [`GET /courses/${C}`]: { body: COURSE }, [`GET /courses/${C}/documents`]: { body: [doc('d1', 'EMBEDDING')] } })
     signIn()
-    window.location.hash = `#/dersler/${C}/calisma`
-    render(<App />)
+    window.location.hash = `#/dersler/${C}/materyaller`
+    render(<AppProvider><Workspace courseId={C} /></AppProvider>)
     expect(await screen.findByText(/henüz hazır materyal yok/)).toBeInTheDocument()
     expect(screen.getByLabelText('Materyallerine bir soru sor')).toBeDisabled()
   })

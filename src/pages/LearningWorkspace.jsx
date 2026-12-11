@@ -7,6 +7,7 @@ import { api } from "../api/endpoints";
 import { useApp } from "../app/store";
 import { PageFrame, Btn } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
+import { useInShell, useHeadingTag } from "../app/shell-context";
 import { useVideoProgress } from "../hooks/useVideoProgress";
 import { videoTime, videoErrorText } from "../lib/video";
 import { OCR_NOTE, fromImage, locationLabel } from "../lib/source-label";
@@ -102,6 +103,7 @@ function suggestionQuestions(selected, viewport) {
 
 export default function LearningWorkspace({ courseId }) {
   const { navigate, takeIntent } = useApp();
+  const inShell = useInShell(), Heading = useHeadingTag();
   const limits = useLimits();
   const [course, setCourse] = useState(null),
     [materials, setMaterials] = useState([]);
@@ -886,10 +888,12 @@ export default function LearningWorkspace({ courseId }) {
       <MobileBar />
       <header className="workspace-heading">
         <div>
-          <button className="product-link" onClick={() => navigate("/dersler")}>
-            ← Derslerin
-          </button>
-          <h1>{course?.name || "Ders çalışma alanı"}</h1>
+          {!inShell && (
+            <button className="product-link" onClick={() => navigate("/dersler")}>
+              ← Derslerin
+            </button>
+          )}
+          <Heading>{course?.name || "Ders çalışma alanı"}</Heading>
           {hasReadyMaterial && <span className="title-note" aria-hidden>masan hazır</span>}
           <p>Materyalini incele. Aynı bağlamda sor, öğren ve uygula.</p>
         </div>
@@ -897,7 +901,7 @@ export default function LearningWorkspace({ courseId }) {
           <button
             className="product-link"
             onClick={() =>
-              navigate(`/dersler/${courseId}/quiz`, {
+              navigate(`/dersler/${courseId}/alistirma`, {
                 topic: question || turns.at(-1)?.question,
                 ...(selected ? { materialId: selected.id, materialTitle: selected.title } : {}),
               })
@@ -905,7 +909,7 @@ export default function LearningWorkspace({ courseId }) {
           >
             Alıştırma yap ↗
           </button>
-          <button className="product-link" onClick={() => navigate(`/dersler/${courseId}`)}>
+          <button className="product-link" onClick={() => navigate(`/dersler/${courseId}/ilerleme`)}>
             Kapsam haritası ↗
           </button>
           <button
@@ -1448,7 +1452,7 @@ export default function LearningWorkspace({ courseId }) {
                           </button>
                           <button
                             onClick={() =>
-                              navigate(`/dersler/${courseId}/quiz`, {
+                              navigate(`/dersler/${courseId}/alistirma`, {
                                 topic: t.question,
                                 ...(selected ? { materialId: selected.id, materialTitle: selected.title } : {}),
                               })
