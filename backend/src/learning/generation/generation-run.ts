@@ -7,7 +7,7 @@
  *  be reached, or after TIMEOUT_STREAK_LIMIT requests in a row that only timed out. */
 import type { AuthUser } from "../../common/request-context";
 import { failure, INFRASTRUCTURE_CODES, TIME_CODES } from "../quiz-failures";
-import type { GenerateRequest, GenerateResult } from "../quiz-generator";
+import type { GenerateRequest, GenerateResult, Difficulty } from "../quiz-generator";
 import type { PlannedSlot, QuestionPlan } from "./question-plan";
 import { RepeatGuard } from "./repeat-guard";
 import { partEvidence, type SourcePart } from "./source-pool";
@@ -39,6 +39,7 @@ export type RunOptions = {
   course: string;
   scope?: any;
   styleHint?: string | null;
+  difficulty?: Difficulty;
   budgetSeconds?: number;
   guard?: RepeatGuard;
   /** Stored with every question: EXAM for an exam, PRACTICE (default) for a quiz. */
@@ -77,6 +78,7 @@ export async function runPlan(plan: QuestionPlan, o: RunOptions): Promise<RunRes
         scope: o.scope,
         items: slots.map((s) => ({ kind: s.kind, variant: s.variant ?? null })),
         styleHint: o.styleHint ?? null,
+        difficulty: o.difficulty,
         avoidStems: guard.avoidStems(),
         avoidQuotes: guard.avoidQuotes(),
         budgetSeconds: o.budgetSeconds ?? REQUEST_BUDGET_SECONDS,

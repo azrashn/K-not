@@ -7,6 +7,7 @@ import { MobileBar } from "../components/PageBits";
 import { PageTitle, EmptyState } from "../components/ProductUI";
 import { videoErrorText } from "../lib/video";
 import { describeExamStyle, examStyleProblem } from "../lib/exam-style";
+import { DIFFICULTY_CHOICES, DIFFICULTY_NOTE, HARD_NOTE } from "../lib/difficulty";
 import {
   EXAM_STYLES_MAX, KIND_LABELS, OPTION_LETTERS, SECTION_RULES, averageExamCount, examFormProblem, examSections, examStatusText, fileProblem,
   topicsFromText,
@@ -121,7 +122,8 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
     [count, setCount] = useState(5),
     // Until the student types a size, it follows the average of the selected exams.
     [countTouched, setCountTouched] = useState(false),
-    [topicsText, setTopicsText] = useState("");
+    [topicsText, setTopicsText] = useState(""),
+    [difficulty, setDifficulty] = useState("medium");
   const alive = useRef(true);
   const selected = styles.filter((s) => styleIds.includes(s.id));
 
@@ -252,6 +254,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
         exam_style_ids: styleIds,
         count: Number(count),
         ...(topics.length ? { topics } : {}),
+        ...(difficulty !== "medium" ? { difficulty } : {}),
       });
       setExams((list) => [created, ...list]);
       setExam({ ...created, questions: [] });
@@ -415,6 +418,22 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                 }}
               />
             </label>
+            <label>
+              Zorluk
+              <select
+                aria-label="Zorluk"
+                disabled={busy}
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value)}
+              >
+                {Object.entries(DIFFICULTY_CHOICES).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {difficulty !== "medium" && <p className="product-note">{DIFFICULTY_NOTE}{difficulty === "hard" && ` ${HARD_NOTE}`}</p>}
             <label>
               Konular (satır başına bir konu, isteğe bağlı)
               <textarea aria-label="Konular" rows={3} value={topicsText} disabled={busy} placeholder="Boş bırakırsan sınavdaki sık terimler kullanılır" onChange={(e) => setTopicsText(e.target.value)} />

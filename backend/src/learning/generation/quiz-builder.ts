@@ -11,7 +11,7 @@ import type { QuizTranscriptPolicy } from "../../config/config";
 import type { KnowledgeService } from "../../knowledge/knowledge.service";
 import type { PrismaService } from "../../prisma/prisma.service";
 import { quizError } from "../quiz-failures";
-import type { QuizGenerator } from "../quiz-generator";
+import type { QuizGenerator, Difficulty } from "../quiz-generator";
 import { publicQuiz } from "../quiz-public";
 import { runPlan } from "./generation-run";
 import { planQuestions, quizItems, type QuestionPlan, type QuizKindChoice } from "./question-plan";
@@ -40,6 +40,7 @@ export type QuizRequest = {
   watched_only?: boolean;
   material_id?: string;
   styleHint?: string | null;
+  difficulty?: Difficulty;
 };
 
 export class QuizBuilder {
@@ -91,7 +92,7 @@ export class QuizBuilder {
     const { pool, plan } = await this.prepare(u, c, { ...b, count: 1 });
     const result = await runPlan(plan, {
       generator: this.generator, user: u, course: c, scope: b.scope, styleHint: b.styleHint ?? null,
-      budgetSeconds, guard: new RepeatGuard(), maxTries: 1, purpose: "PRACTICE",
+      difficulty: b.difficulty, budgetSeconds, guard: new RepeatGuard(), maxTries: 1, purpose: "PRACTICE",
     });
     const made = result.produced[0];
     if (!made) {
@@ -131,7 +132,7 @@ export class QuizBuilder {
       prisma: this.prisma, id: row.id, plan, pool,
       run: {
         generator: this.generator, user: u, course: c, scope: b.scope, styleHint: b.styleHint ?? null,
-        budgetSeconds, guard: new RepeatGuard(), purpose: "PRACTICE",
+        difficulty: b.difficulty, budgetSeconds, guard: new RepeatGuard(), purpose: "PRACTICE",
         // Kısa yanıt / boşluk doldurmada kaynakta temellenmeyen sorular reddedilir; eksik kalan soru için
         // önce yedek parçalarla, sonra sıradaki parçalarla yeniden denenir (tek soruda bekleme süresi yüzünden
         // 1 deneme kalır).

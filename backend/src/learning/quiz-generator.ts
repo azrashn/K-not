@@ -12,9 +12,14 @@ import type { RepeatGuard } from "./generation/repeat-guard";
 
 export type QuizItemRequest = { kind: string; variant?: "CALCULATION" | null };
 
+export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
 export type GenerateRequest = QuizScopeRequest & {
   items: QuizItemRequest[];
   styleHint?: string | null;
+  /** Missing or "medium": the ai-service writes as before. */
+  difficulty?: Difficulty;
   avoidStems?: string[];
   /** Model time the ai-service may spend on this request. */
   budgetSeconds: number;
@@ -111,6 +116,7 @@ export class QuizGenerator {
         language: "tr",
         budget_seconds: b.budgetSeconds,
         ...(b.styleHint ? { style_hint: b.styleHint } : {}),
+        ...(b.difficulty && b.difficulty !== "medium" ? { difficulty: b.difficulty } : {}),
         ...(b.avoidStems?.length ? { avoid_stems: b.avoidStems.slice(-10) } : {}),
         ...(b.avoidQuotes?.length ? { avoid_quotes: b.avoidQuotes.slice(-60) } : {}),
       },

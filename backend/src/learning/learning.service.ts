@@ -188,6 +188,8 @@ export class LearningService {
     if (count > 1 || b.kind === "MIXED")
       throw new ApiError("VALIDATION_ERROR", "Birden fazla soru ve “Karışık” tür yalnız yeni soru motoruyla kullanılabilir.");
     if (!b.topic) throw new ApiError("VALIDATION_ERROR", "Konu yazmadan soru hazırlamak yalnız yeni soru motoruyla kullanılabilir.");
+    if (b.difficulty && b.difficulty !== "medium")
+      throw new ApiError("VALIDATION_ERROR", "Zorluk seçimi yalnız yeni soru motoruyla kullanılabilir.");
     return this.startLegacy(u, c, b);
   }
 

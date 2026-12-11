@@ -10,6 +10,7 @@ import { videoErrorText } from "../lib/video";
 import { HISTORY_FILTERS, filterHistory, historyLabel, summarizeHistory } from "../lib/quiz-history";
 import { orderSetQuestions } from "../lib/quiz-set-order";
 import { joinWrappedLines } from "../lib/quiz-text";
+import { DIFFICULTY_CHOICES, DIFFICULTY_NOTE, HARD_NOTE } from "../lib/difficulty";
 const labels = {
   MULTIPLE_CHOICE: "Çoktan seçmeli",
   TRUE_FALSE: "Doğru / yanlış",
@@ -61,6 +62,7 @@ export default function CourseQuiz({ courseId }) {
     [topic, setTopic] = useState(""),
     [kind, setKind] = useState("MULTIPLE_CHOICE"),
     [count, setCount] = useState(1),
+    [difficulty, setDifficulty] = useState("medium"),
     [material, setMaterial] = useState("");
   // A quiz set: its summary with the questions made so far, and which one is open.
   const [quizSet, setQuizSet] = useState(null),
@@ -244,6 +246,7 @@ export default function CourseQuiz({ courseId }) {
         watched_only: watchedOnly,
         ...(count > 1 ? { count } : {}),
         ...(examStyleId ? { exam_style_id: examStyleId } : {}),
+        ...(difficulty !== "medium" ? { difficulty } : {}),
       }, controller.signal);
       if (epoch !== requestEpoch.current) return;
       if (q?.type === "quiz_set") setQuizSet(q);
@@ -371,6 +374,22 @@ export default function CourseQuiz({ courseId }) {
                 ))}
               </select>
             </label>
+            <label>
+              Zorluk
+              <select
+                aria-label="Zorluk"
+                disabled={busy}
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value)}
+              >
+                {Object.entries(DIFFICULTY_CHOICES).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {difficulty !== "medium" && <p className="product-note">{DIFFICULTY_NOTE}{difficulty === "hard" && ` ${HARD_NOTE}`}</p>}
             {count > 1 && (
               <p className="product-note">
                 Sorular arka planda tek tek hazırlanır; ilki hazır olunca çözmeye başlayabilirsin.

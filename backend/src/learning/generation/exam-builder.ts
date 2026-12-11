@@ -11,7 +11,7 @@ import type { QuizTranscriptPolicy } from "../../config/config";
 import type { KnowledgeService } from "../../knowledge/knowledge.service";
 import type { PrismaService } from "../../prisma/prisma.service";
 import { examStyleHint, type MergedExamProfile } from "../exam-style";
-import type { QuizGenerator } from "../quiz-generator";
+import type { QuizGenerator, Difficulty } from "../quiz-generator";
 import { examItems, planQuestions } from "./question-plan";
 import { RepeatGuard } from "./repeat-guard";
 import { runInBackground, startNote } from "./set-runner";
@@ -30,6 +30,7 @@ export type ExamInput = {
   /** Topics the student wrote: used as written, each bound to the parts that hold it. */
   topics?: string[];
   scope?: any;
+  difficulty?: Difficulty;
 };
 
 /** Topics the student wrote, as written and without repeats, each with the parts that are about it. */
@@ -80,7 +81,7 @@ export class ExamBuilder {
       prisma: this.prisma, id: row.id, plan, pool,
       run: {
         generator: this.generator, user: u, course: c, scope: input.scope,
-        styleHint: examStyleHint(input.profile), guard: new RepeatGuard(), purpose: "EXAM",
+        styleHint: examStyleHint(input.profile), difficulty: input.difficulty, guard: new RepeatGuard(), purpose: "EXAM",
       },
     });
     return row;

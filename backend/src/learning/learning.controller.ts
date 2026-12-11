@@ -19,6 +19,7 @@ import { KnowledgeScope } from "../knowledge/knowledge.controller";
 import { CurrentUser } from "../auth/auth.decorators";
 import { AuthUser } from "../common/request-context";
 import { LearningService } from "./learning.service";
+import { DIFFICULTIES, type Difficulty } from "./quiz-generator";
 class Start {
   /** Empty or missing: questions from the chosen sources, spread over them (v2 only). */
   @IsOptional() @IsString() @MaxLength(200) topic?: string;
@@ -36,6 +37,7 @@ class Start {
   scope?: KnowledgeScope;
   @IsOptional() @IsBoolean() watched_only?: boolean;
   @IsOptional() @IsUUID() exam_style_id?: string;
+  @IsOptional() @IsIn(DIFFICULTIES) difficulty?: Difficulty;
 }
 class ExamStyleBody {
   @IsString() @MinLength(1) @MaxLength(120) @Matches(/\S/) name!: string;

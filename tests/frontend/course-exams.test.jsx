@@ -240,3 +240,15 @@ describe('choosing several past exams', () => {
     expect(screen.getByRole('button', { name: 'Sınavı hazırla' })).toBeDisabled()
   })
 })
+
+test('an easy exam asks for easy questions', async () => {
+  const user = userEvent.setup()
+  api.createExam.mockResolvedValue({ id: 'x1', title: ready.title, status: 'GENERATING', requested: 4, produced: 0, failures: [] })
+  api.exam.mockReturnValue(new Promise(() => undefined))
+  render(<CourseExams courseId="c" />)
+  expect(await screen.findByRole('checkbox', { name: /Final 2025/ })).toBeChecked()
+  await waitFor(() => expect(screen.getByLabelText('Soru sayısı')).toHaveValue(4))
+  await user.selectOptions(screen.getByLabelText('Zorluk'), 'easy')
+  await user.click(screen.getByRole('button', { name: 'Sınavı hazırla' }))
+  expect(api.createExam).toHaveBeenCalledWith('c', { exam_style_ids: [style.id], count: 4, difficulty: 'easy' })
+})

@@ -117,3 +117,16 @@ test('watched-only practice still needs a topic', async () => {
   await user.type(screen.getByLabelText('Konu'), 'BFS')
   expect(screen.getByRole('button', { name: 'Alıştırma hazırla' })).toBeEnabled()
 })
+
+test('difficulty is sent only when it is not the default, and says what it is', async () => {
+  const user = userEvent.setup()
+  api.createQuiz.mockReturnValue(new Promise(() => undefined))
+  render(<CourseQuiz courseId="c" />)
+  await user.type(await screen.findByLabelText('Konu'), 'BFS')
+  expect(screen.getByLabelText('Zorluk')).toHaveValue('medium')
+  expect(screen.queryByText(/zorluğu ölçülmez/)).toBeNull()
+  await user.selectOptions(screen.getByLabelText('Zorluk'), 'hard')
+  expect(screen.getByText(/zorluğu ölçülmez/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Alıştırma hazırla' }))
+  expect(api.createQuiz.mock.calls[0][1]).toMatchObject({ difficulty: 'hard' })
+})
