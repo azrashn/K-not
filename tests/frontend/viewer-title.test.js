@@ -9,6 +9,6 @@ test('E2E VO1: a long viewer title stays on one line, shortened, and the tabs wr
   expect(rules).toMatch(/text-overflow: ellipsis/)
   expect(rules).toMatch(/min-width: 0/)
   expect(css).toMatch(/\.viewer-top \{ flex-wrap: wrap;/)
-  const jsx = readFileSync('src/pages/LearningWorkspace.jsx', 'utf8')
+  const jsx = readFileSync('src/pages/workspace/Reader.jsx', 'utf8')
   expect(jsx).toMatch(/<h2 title=\{selected\?\.title/) // the full name on hover
 })

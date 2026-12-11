@@ -271,7 +271,7 @@ export default function CourseQuiz({ courseId }) {
           <>
             <button
               className="product-link"
-              onClick={() => navigate("/analitik")}
+              onClick={() => navigate("/sonuclar")}
             >
               Sonuçlarım →
             </button>
@@ -441,7 +441,7 @@ export default function CourseQuiz({ courseId }) {
               <label>
                 Materyal
                 <select
-                  aria-label="Quiz materyali"
+                  aria-label="Alıştırma materyali"
                   disabled={busy}
                   value={material}
                   onChange={(e) => setMaterial(e.target.value)}
@@ -552,7 +552,7 @@ export default function CourseQuiz({ courseId }) {
               {confirming?.type === "bulk" ? (
                 <div role="alertdialog" aria-label="Alıştırmaları silmeyi onayla" className="quiz-confirm">
                   <p>
-                    {confirming.count} alıştırma silinecek. Bu alıştırmalara verdiğin yanıtlar Öğrenme Analizi'nden de kalkar; geri alınamaz.
+                    {confirming.count} alıştırma silinecek. Bu alıştırmalara verdiğin yanıtlar Sonuçlarım'dan de kalkar; geri alınamaz.
                   </p>
                   <button type="button" className="quiz-danger" disabled={busy} onClick={() => removeFromHistory(() => api.deleteQuizzes(course, confirming.status))}>
                     Evet, sil
@@ -627,7 +627,7 @@ export default function CourseQuiz({ courseId }) {
                 )}
               </div>
               {confirming?.type === "one" && confirming.id === q.id && (
-                <p className="product-note">Bu alıştırmaya verdiğin yanıtlar Öğrenme Analizi'nden de kalkar.</p>
+                <p className="product-note">Bu alıştırmaya verdiğin yanıtlar Sonuçlarım'dan de kalkar.</p>
               )}
             </div>
           ))}
@@ -841,7 +841,7 @@ export default function CourseQuiz({ courseId }) {
                     )}
                     <Btn
                       onClick={() =>
-                        navigate(`/dersler/${course}/ogrenme`, {
+                        navigate(`/dersler/${course}/calis`, {
                           openSource: result.source,
                         })
                       }
@@ -859,7 +859,7 @@ export default function CourseQuiz({ courseId }) {
                     </button>
                     <button
                       className="product-link"
-                      onClick={() => navigate("/analitik")}
+                      onClick={() => navigate("/sonuclar")}
                     >
                       Çalışmalarımı incele
                     </button>

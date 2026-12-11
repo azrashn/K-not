@@ -20,7 +20,7 @@ export default function LearningAnalytics() {
       <MobileBar />
       <PageTitle
         eyebrow="Gözlenen çalışmalar"
-        title="Öğrenme Analizi"
+        title="Sonuçlarım"
         note="izlerin burada"
         tone="sun"
         actions={<Btn onClick={() => navigate('/quiz')}>Yeni alıştırma</Btn>}
@@ -55,7 +55,7 @@ export default function LearningAnalytics() {
           <TopicMetro
             attempts={data.attempts}
             courseNames={Object.fromEntries(data.activities.map((a) => [a.courseId, a.course.name]))}
-            onOpen={(a) => navigate(`/dersler/${a.course_id}/quiz`, { quizId: a.quiz_id })}
+            onOpen={(a) => navigate(`/dersler/${a.course_id}/alistirma`, { quizId: a.quiz_id })}
           />
           <div className="dashboard-grid">
             <section>
@@ -86,7 +86,7 @@ export default function LearningAnalytics() {
                       <button
                         className="product-link"
                         onClick={() =>
-                          navigate(`/dersler/${a.course_id}/quiz`, {
+                          navigate(`/dersler/${a.course_id}/alistirma`, {
                             quizId: a.quiz_id,
                           })
                         }
@@ -97,7 +97,7 @@ export default function LearningAnalytics() {
                         <button
                           className="product-link ml-4"
                           onClick={() =>
-                            navigate(`/dersler/${a.course_id}/ogrenme`, {
+                            navigate(`/dersler/${a.course_id}/calis`, {
                               openSource: a.source,
                             })
                           }
@@ -119,7 +119,7 @@ export default function LearningAnalytics() {
                   key={a.courseId}
                   className="resume-row"
                   onClick={() =>
-                    navigate(`/dersler/${a.courseId}/ogrenme`, { resume: a })
+                    navigate(`/dersler/${a.courseId}/calis`, { resume: a })
                   }
                 >
                   <strong>{a.course.name}</strong>
@@ -142,7 +142,7 @@ export default function LearningAnalytics() {
                   key={v.video_id}
                   className="resume-row"
                   onClick={() =>
-                    navigate(`/dersler/${v.course_id}/ogrenme`, {
+                    navigate(`/dersler/${v.course_id}/calis`, {
                       resume: { materialId: 'video_' + v.video_id },
                     })
                   }

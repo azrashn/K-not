@@ -180,22 +180,24 @@ export default function Voice({ text, autoPlay = false, onAutoPlay }) {
       <button type="button" className="tool-btn" aria-label="Durdur" title="Durdur" disabled={state === 'idle'} onClick={stop}>
         <Icon d="stop" />
       </button>
-      <button type="button" className="tool-btn" aria-label="Baştan dinle" title="Baştan dinle" onClick={speak}>
-        <Icon d="restart" />
-      </button>
-      <button
-        type="button"
-        className="tool-btn"
-        aria-pressed={prefs.auto}
-        aria-label={prefs.auto ? 'Otomatik okumayı kapat' : 'Otomatik okumayı aç'}
-        title={prefs.auto ? 'Yeni yanıtlar otomatik okunur · kapat' : 'Otomatik okuma kapalı · aç'}
-        onClick={() => { if (prefs.auto) stop(); voicePrefs.set({ auto: !prefs.auto }) }}
-      >
-        <Icon d={prefs.auto ? 'sound' : 'mute'} />
-      </button>
       <details className="voice-settings">
         <summary className="tool-btn" aria-label="Ses ayarları" title="Ses ayarları"><Icon d="sliders" /></summary>
         <div className="voice-settings-panel">
+          <div className="voice-panel-actions">
+        <button type="button" className="tool-btn" aria-label="Baştan dinle" title="Baştan dinle" onClick={speak}>
+          <Icon d="restart" />
+        </button>
+        <button
+          type="button"
+          className="tool-btn"
+          aria-pressed={prefs.auto}
+          aria-label={prefs.auto ? 'Otomatik okumayı kapat' : 'Otomatik okumayı aç'}
+          title={prefs.auto ? 'Yeni yanıtlar otomatik okunur · kapat' : 'Otomatik okuma kapalı · aç'}
+          onClick={() => { if (prefs.auto) stop(); voicePrefs.set({ auto: !prefs.auto }) }}
+        >
+          <Icon d={prefs.auto ? 'sound' : 'mute'} />
+        </button>
+          </div>
           <label>
             <span>Hız</span>
             <select aria-label="Seslendirme hızı" value={prefs.rate} onChange={(e) => voicePrefs.set({ rate: Number(e.target.value) })}>

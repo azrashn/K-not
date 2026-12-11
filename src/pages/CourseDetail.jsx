@@ -5,6 +5,7 @@ import { MATERIAL_STATES } from '../data/academic'
 import { api } from '../api/endpoints'
 import { errorText } from '../api/messages'
 import { useApp } from '../app/store'
+import { useInShell } from '../app/shell-context'
 import { useCourseDocuments, useResource } from '../hooks/useApi'
 import { DOC_TYPES, TYPE_LABEL, guessDocumentType, readiness, toMaterial, validatePdf } from '../lib/materials'
 import { PageFrame, Btn, TextLink } from '../components/ui'
@@ -32,6 +33,7 @@ async function openFile(doc) {
 export default function CourseDetail({ courseId }) {
   const reduce = useReducedMotion()
   const { navigate, takeIntent } = useApp()
+  const inShell = useInShell() // ders kabuğunda başlık, geri bağlantısı ve İlerleme ayrı yerde durur
   const course = useResource((signal) => api.course(courseId, signal), [courseId])
   const { docs, error: docsError, loading: docsLoading, refresh } = useCourseDocuments(courseId)
   const list = useMemo(() => (docs ?? []).map(toMaterial), [docs])
@@ -120,11 +122,13 @@ export default function CourseDetail({ courseId }) {
     <PageFrame>
       <MobileBar />
       <div className="pt-4 lg:pt-12">
-        <button type="button" onClick={() => navigate('/dersler')} className="press -ml-2 rounded-md px-2 py-1 text-[14px] text-ink-3 hover:bg-ink/[0.05] hover:text-ink">← Dersler</button>
-        <h1 className="m-0 mt-3 text-[36px] font-semibold tracking-tight text-ink">{c.name}</h1>
-        <p className="m-0 mt-2 text-[14px] text-ink-3"><span className="font-mono text-[14px]">{c.code}</span>{c.instructor_name ? ` · ${c.instructor_name}` : ''} · {c.term}</p>
+        {!inShell && (<>
+          <button type="button" onClick={() => navigate('/dersler')} className="press -ml-2 rounded-md px-2 py-1 text-[14px] text-ink-3 hover:bg-ink/[0.05] hover:text-ink">← Dersler</button>
+          <h1 className="m-0 mt-3 text-[36px] font-semibold tracking-tight text-ink">{c.name}</h1>
+          <p className="m-0 mt-2 text-[14px] text-ink-3"><span className="font-mono text-[14px]">{c.code}</span>{c.instructor_name ? ` · ${c.instructor_name}` : ''} · {c.term}</p>
+        </>)}
 
-        <p className="m-0 mt-6 flex items-center gap-2.5 text-[16px] text-ink" role="status" aria-live="polite">
+        <p className={`m-0 ${inShell ? 'mt-2' : 'mt-6'} flex items-center gap-2.5 text-[16px] text-ink`} role="status" aria-live="polite">
           <span aria-hidden className={`size-2 rounded-full ${r.tone === 'ready' ? 'bg-siki' : r.tone === 'error' ? 'bg-kopuk' : 'bg-accent breathe'}`} />
           <span className="font-medium">{r.text}</span>
           <span className="text-ink-3"><span className="num">{r.ready}</span> / <span className="num">{r.total}</span> PDF hazır</span>
@@ -132,8 +136,8 @@ export default function CourseDetail({ courseId }) {
         <p className="m-0 mt-2 max-w-[36rem] text-[16px] leading-relaxed text-ink-3">PDF yönetimi. Video, sunum ve metin dosyalarını ortak çalışma alanından ekleyip inceleyebilirsin.</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Btn arrow className="group" onClick={() => navigate(`/dersler/${c.id}/ogrenme`)}>Çalışma alanını aç</Btn>
-          <Btn variant="soft" onClick={()=>navigate(`/dersler/${c.id}/quiz`)}>Alıştırma başlat</Btn>
+          {!inShell && <Btn arrow className="group" onClick={() => navigate(`/dersler/${c.id}/calis`)}>Çalışma alanını aç</Btn>}
+          {!inShell && <Btn variant="soft" onClick={()=>navigate(`/dersler/${c.id}/alistirma`)}>Alıştırma başlat</Btn>}
           <Btn variant="quiet" onClick={() => setUploader((u) => !u)} aria-expanded={uploader}><UploadSimple size={16} /> Materyal ekle</Btn>
           <Btn variant="soft" onClick={() => navigate(`/dersler/${c.id}/videolar`)}>Ders videoları</Btn>
         </div>
@@ -248,7 +252,7 @@ export default function CourseDetail({ courseId }) {
                       <Btn variant="soft" size="sm" disabled={busyRow === m.id} onClick={() => retry(m)}><ArrowClockwise size={15} /> Yeniden dene</Btn>
                     )}
                     {m.status === 'ready' && (
-                      <TextLink className="mr-2 inline-flex items-center gap-1 text-[14px]" onClick={() => navigate(`/dersler/${c.id}/calisma`, { openDoc: { id: m.id, page: 1 } })}>
+                      <TextLink className="mr-2 inline-flex items-center gap-1 text-[14px]" onClick={() => navigate(`/dersler/${c.id}/calis`, { openDoc: { id: m.id, page: 1 }, openPage: { materialId: m.id, page: 1 } })}>
                         Kaynakta aç <ArrowUpRight size={13} weight="bold" />
                       </TextLink>
                     )}
@@ -271,7 +275,7 @@ export default function CourseDetail({ courseId }) {
           </AnimatePresence>
         </ul>
       </section>
-      <CoverageMap courseId={courseId} onOpenPage={(m, page) => navigate(`/dersler/${courseId}/ogrenme`, { openPage: { materialId: m.material_id, page } })} />
+      {!inShell && <CoverageMap courseId={courseId} onOpenPage={(m, page) => navigate(`/dersler/${courseId}/calis`, { openPage: { materialId: m.material_id, page } })} />}
     </PageFrame>
   )
 }

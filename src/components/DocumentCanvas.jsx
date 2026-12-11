@@ -126,9 +126,7 @@ export default function DocumentCanvas({
             →
           </button>
         </div>
-        {marks}
         <div>
-          {tools}
           <button
             onClick={() => setZoom((z) => Math.max(50, z - 25))}
             aria-label="Uzaklaştır"
@@ -219,6 +217,10 @@ export default function DocumentCanvas({
             )}
           </div>
         )}
+      </div>
+      <div className="document-strip">
+        {marks}
+        {tools}
       </div>
     </section>
   );

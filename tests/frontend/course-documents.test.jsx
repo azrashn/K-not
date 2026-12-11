@@ -5,7 +5,7 @@ import App from '../../src/App'
 import { COURSE, doc, envelope, fakeApi, signIn } from './fake-api'
 
 const C = COURSE.id
-const open = () => { signIn(); window.location.hash = `#/dersler/${C}`; return render(<App />) }
+const open = () => { signIn(); window.location.hash = `#/dersler/${C}/materyaller`; return render(<App />) }
 const row = (id) => document.querySelector(`[data-material="${id}"]`)
 const pdf = (name = 'Hafta5_Heap.pdf', size) => {
   const f = new File(['%PDF-1.4 test'], name, { type: 'application/pdf' })

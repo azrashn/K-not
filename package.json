@@ -26,6 +26,8 @@
     "test:e2e:exam:legacy": "node tests/e2e/exam-flow.mjs --quiz-engine=legacy",
     "test:e2e:outbox": "node tests/e2e/outbox-browser.mjs",
     "test:e2e:spiral": "node tests/e2e/course-card-spiral.mjs",
+    "ui:snap": "node scripts/ui-snapshots.mjs",
+    "ui:inventory": "node scripts/ui-inventory.mjs",
     "unused:modules": "node scripts/unused-modules.mjs"
   },
   "dependencies": {

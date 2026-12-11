@@ -13,7 +13,7 @@ function storage() {
 
 // reducedMotion: sistem az hareket istiyor, "Hızlı göster" açık başlar.
 export function loadPrefs(reducedMotion = false, store = storage()) {
-  const defaults = { fast: reducedMotion, audio: true, teacher: true }
+  const defaults = { fast: reducedMotion, audio: true, teacher: false }
   try {
     const parsed = JSON.parse(store?.getItem(BOARD_PREFS_KEY) || 'null')
     if (!parsed) return defaults

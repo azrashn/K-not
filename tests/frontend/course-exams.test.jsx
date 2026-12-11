@@ -134,7 +134,7 @@ test('a question whose source was removed is not shown, and a question can be so
   await user.click(await screen.findByRole('button', { name: /Final 2025 — yeni sınav Hazır/ }))
   expect(await screen.findByText(/kaynağı kaldırıldı/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Bu soruyu çöz' }))
-  expect(nav).toHaveBeenCalledWith('/dersler/c/quiz', { quizId: 'q1' })
+  expect(nav).toHaveBeenCalledWith('/dersler/c/alistirma', { quizId: 'q1' })
 })
 
 test('a running exam is picked up again when the page is reopened', async () => {

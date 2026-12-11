@@ -2,12 +2,14 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Btn } from './ui'
 import { api } from '../api/endpoints'
 import { videoErrorText } from '../lib/video'
+import { useHeadingTag } from '../app/shell-context'
 export function PageTitle({ eyebrow, title, note, tone, children, actions }) {
+  const H = useHeadingTag()
   return (
     <header className="product-title" data-tone={tone}>
       <div>
         <p className="product-eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
+        <H>{title}</H>
         {note && <span className="title-note" aria-hidden>{note}</span>}
         {children && <p className="product-description">{children}</p>}
       </div>

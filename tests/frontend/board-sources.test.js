@@ -63,7 +63,7 @@ describe('step audio', () => {
 
 test('preferences survive bad storage', () => {
   const broken = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } }
-  expect(loadPrefs(true, broken)).toEqual({ fast: true, audio: true, teacher: true })
+  expect(loadPrefs(true, broken)).toEqual({ fast: true, audio: true, teacher: false })
   expect(() => savePrefs({ fast: false }, broken)).not.toThrow()
   const mem = new Map()
   const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) }

@@ -160,7 +160,7 @@ function Dialog({ title, onClose, children }) {
  * The "Video olarak anlat" button (+ "Hazır videolar" when this page already has recorded ones).
  * pages: up to three { material_id, page }; question / answerText only focus the narration, they are not evidence.
  */
-export default function LessonVideoControls({ courseId, pages, question = '', answerText = '', lang, onOpenPage, className = '' }) {
+export default function LessonVideoControls({ courseId, pages, question = '', answerText = '', lang, onOpenPage, className = '', tile = false }) {
   const status = useLessonVideoStatus(courseId)
   const lv = useLessonVideo(courseId)
   const [open, setOpen] = useState(null) // null | 'job' | 'recorded'
@@ -194,10 +194,19 @@ export default function LessonVideoControls({ courseId, pages, question = '', an
   const title = open === 'recorded' ? 'Hazır anlatımlı videolar' : lv.phase === 'ready' ? 'Anlatımlı ders videosu' : lv.phase === 'failed' ? 'Video hazırlanamadı' : 'Video hazırlanıyor'
 
   return (
-    <span className={`lv-controls ${className}`}>
-      <button type="button" className="board-control" disabled={disabled} title={reason || 'Bu sayfaları kaynaktan sesli ve altyazılı bir videoya çevir'} onClick={begin}>
-        <FilmSlate size={14} weight="bold" aria-hidden />
-        Video olarak anlat
+    <span className={`lv-controls ${tile ? 'lv-tile' : ''} ${className}`}>
+      <button type="button" className={tile ? 'tool-tile' : 'board-control'} disabled={disabled} title={reason || 'Bu sayfaları kaynaktan sesli ve altyazılı bir videoya çevir'} onClick={begin}>
+        {tile ? (
+          <>
+            <strong>Video olarak anlat</strong>
+            <span>{reason || 'Açık sayfayı sesli, altyazılı videoya çevir'}</span>
+          </>
+        ) : (
+          <>
+            <FilmSlate size={14} weight="bold" aria-hidden />
+            Video olarak anlat
+          </>
+        )}
       </button>
       {recorded.length > 0 && (
         <button type="button" className="board-control" onClick={() => setOpen('recorded')}>

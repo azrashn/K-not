@@ -153,7 +153,7 @@ export default function Courses() {
                 <button
                   type="button"
                   disabled={c.lifecycle === 'DELETING'}
-                  onClick={() => navigate(`/dersler/${c.id}/ogrenme`)}
+                  onClick={() => navigate(`/dersler/${c.id}/calis`)}
                   className="course-card-main"
                 >
                   <span className="min-w-0">
@@ -255,7 +255,7 @@ export default function Courses() {
           onSaved={(c) => {
             setEditing(null)
             reload()
-            if (!editing.id) navigate(`/dersler/${c.id}/ogrenme`)
+            if (!editing.id) navigate(`/dersler/${c.id}/calis`)
           }}
         />
       )}

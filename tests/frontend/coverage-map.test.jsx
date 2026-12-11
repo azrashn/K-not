@@ -118,7 +118,7 @@ describe('Kapsam bölümü', () => {
     expect(document.querySelectorAll('.coverage-cell')).toHaveLength(300)
   })
 
-  test('ders ekranında Kapsam bölümü açılır; sayfa numarası çalışma masasında o sayfayı açar', async () => {
+  test('ders kabuğunun İlerleme sekmesinde Kapsam bölümü açılır; sayfa numarası Çalış sekmesinde o sayfayı açar', async () => {
     signIn()
     setExam(5)
     fakeApi({
@@ -126,10 +126,10 @@ describe('Kapsam bölümü', () => {
       [`GET /courses/${C}/documents`]: { body: [doc('m1', 'READY')] },
       [`GET /courses/${C}/coverage`]: { body: coverage(material([1], [], 5)) },
     })
-    window.location.hash = `#/dersler/${C}`
+    window.location.hash = `#/dersler/${C}/ilerleme`
     render(<App />)
     const link = await screen.findByRole('button', { name: /sayfa 5 aç/ })
     await userEvent.click(link)
-    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/ogrenme`))
+    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/calis`))
   })
 })

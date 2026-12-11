@@ -132,14 +132,14 @@ export default function Workspace({ courseId }) {
       sources={sources}
       scan={{ count: activeCount, groups: scanSummary(ready) }}
       onClose={desktop ? undefined : () => setSheetOpen(false)}
-      onAddMaterial={() => navigate(`/dersler/${courseId}`, { upload: true })}
+      onAddMaterial={() => navigate(`/dersler/${courseId}/materyaller`, { upload: true })}
     />
   )
 
   return (
     <div className="flex h-full min-w-0">
       <section className="flex min-w-0 flex-1 flex-col">
-        <Header showMenu={!desktop} onMenu={() => setMenuOpen(true)} course={course.data} materials={materials} onBack={() => navigate(`/dersler/${courseId}`)} />
+        <Header showMenu={!desktop} onMenu={() => setMenuOpen(true)} course={course.data} materials={materials} onBack={() => navigate(`/dersler/${courseId}/materyaller`)} />
         <div ref={scroller} className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 sm:px-8" data-scroll>
           <div className="mx-auto w-full max-w-[42rem] pb-[32dvh]">
             {turns.length === 0 && (

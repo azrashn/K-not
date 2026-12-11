@@ -89,7 +89,7 @@ test('started from the study screen, the quiz stays on that material and says so
   expect(screen.getByLabelText('Konu')).toHaveValue('Genişlik öncelikli arama')
   expect(screen.getByText('Gelişmiş ayarlar').closest('details')).toHaveAttribute('open')
   expect(screen.getByLabelText('Kaynak kapsamı')).toHaveValue('active')
-  await waitFor(() => expect(screen.getByLabelText('Quiz materyali')).toHaveValue('file_a'))
+  await waitFor(() => expect(screen.getByLabelText('Alıştırma materyali')).toHaveValue('file_a'))
   await user.click(screen.getByRole('button', { name: 'Alıştırma hazırla' }))
   expect(api.createQuiz.mock.calls[0][1].scope).toEqual({ mode: 'selected', material_ids: ['file_a'] })
 })

@@ -181,7 +181,7 @@ export default function HomeDashboard() {
               </p>
               <Btn
                 onClick={() =>
-                  navigate(`/dersler/${latest.courseId}/ogrenme`, {
+                  navigate(`/dersler/${latest.courseId}/calis`, {
                     resume: latest,
                   })
                 }
@@ -208,7 +208,7 @@ export default function HomeDashboard() {
             {courses.data?.slice(0, 5).map((c) => (
               <button
                 key={c.id}
-                onClick={() => navigate(`/dersler/${c.id}/ogrenme`)}
+                onClick={() => navigate(`/dersler/${c.id}/calis`)}
               >
                 <span className="course-glyph" aria-hidden>
                   ▤
@@ -241,7 +241,7 @@ export default function HomeDashboard() {
                 className="product-link"
                 onClick={() =>
                   navigate(
-                    `/dersler/${data.recommendation.course_id}/ogrenme`,
+                    `/dersler/${data.recommendation.course_id}/calis`,
                     { openSource: data.recommendation.source },
                   )
                 }
@@ -262,7 +262,7 @@ export default function HomeDashboard() {
             <button onClick={() => navigate('/quiz')}>
               Alıştırma başlat <span>↗</span>
             </button>
-            <button onClick={() => navigate('/analitik')}>
+            <button onClick={() => navigate('/sonuclar')}>
               Çalışmalarını incele <span>↗</span>
             </button>
           </div>
@@ -273,7 +273,7 @@ export default function HomeDashboard() {
           onClose={() => setCreating(false)}
           onSaved={(c) => {
             setCreating(false)
-            navigate(`/dersler/${c.id}/ogrenme`)
+            navigate(`/dersler/${c.id}/calis`)
           }}
         />
       )}
