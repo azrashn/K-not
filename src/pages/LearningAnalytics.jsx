@@ -5,7 +5,7 @@ import { PageFrame, Btn } from '../components/ui'
 import { MobileBar } from '../components/PageBits'
 import { PageTitle, Metric, EmptyState } from '../components/ProductUI'
 import { LoadState } from './Courses'
-import TopicMetro from '../components/TopicMetro'
+import TopicMetro, { topicOf } from '../components/TopicMetro'
 const watched = (intervals) =>
   (Array.isArray(intervals) ? intervals : []).reduce(
     (n, i) => n + Math.max(0, i.end_ms - i.start_ms),
@@ -81,7 +81,7 @@ export default function LearningAnalytics() {
                             ? 'Tekrar incele'
                             : 'Değerlendirme bekliyor'}
                       </span>
-                      <h3>{a.topic}</h3>
+                      <h3>{topicOf(a)}</h3>
                       <p>{new Date(a.created_at).toLocaleString('tr-TR')}</p>
                       <button
                         className="product-link"
