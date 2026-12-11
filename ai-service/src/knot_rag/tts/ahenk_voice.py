@@ -22,6 +22,7 @@ from pathlib import Path
 from knot_rag.tts.cache import wav_duration_ms
 from knot_rag.tts.piper_voice import TtsUnavailable
 from knot_rag.tts.settings import TtsSettings
+from knot_rag.tts.terms_tr import respell
 
 log = logging.getLogger(__name__)
 
@@ -89,7 +90,7 @@ class AhenkSynthesizer:
     def synthesize(self, text: str, voice: str = AHENK_VOICE) -> tuple[bytes, int]:
         import numpy as np
 
-        chunks = split_sentences(text)
+        chunks = split_sentences(respell(text))
         if not chunks:
             raise TtsUnavailable("Nothing to read.")
         with self._lock:

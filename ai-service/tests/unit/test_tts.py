@@ -165,3 +165,13 @@ def test_ahenk_missing_files_answer_unavailable(tmp_path):
     assert not ahenk_files_present(cfg)
     with pytest.raises(TtsUnavailable):
         AhenkSynthesizer(cfg).synthesize("Merhaba.", "ahenk-cep")
+
+
+def test_english_terms_are_respelled_for_the_turkish_voice():
+    from knot_rag.tts.terms_tr import respell
+
+    assert respell("Modelin accuracy değeri") == "Modelin ekyürısi değeri"
+    assert respell("Python'da cross validation ve loss function") == "paytonda kros valideyşın ve los fankşın"
+    assert respell("Machine   Learning") == "meşin lörning"
+    assert respell("dataset ve database") == "deyta set ve deytabeys"
+    assert respell("lossless metadata") == "lossless metadata"  # never inside a longer word
