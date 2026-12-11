@@ -21,14 +21,14 @@ export default function ToolsGrid({
         title="Alıştırma yap"
         hint="Bu konudan sorular çöz"
         onClick={() =>
-          navigate(`/dersler/${courseId}/test/alistirma`, {
+          navigate(`/dersler/${courseId}/alistirma`, {
             topic: question || turns.at(-1)?.question,
             ...(selected ? { materialId: selected.id, materialTitle: selected.title } : {}),
           })
         }
       />
       <Tile title="Kapsam haritası" hint="Hangi konular işlendi" onClick={() => navigate(`/dersler/${courseId}/ilerleme`)} />
-      <Tile title="Beni kontrol et" hint="Kendi cümlelerini kaynakla karşılaştır" onClick={() => navigate(`/dersler/${courseId}/test/kontrol`)} />
+      <Tile title="Beni kontrol et" hint="Kendi cümlelerini kaynakla karşılaştır" onClick={() => navigate(`/dersler/${courseId}/kontrol`)} />
       <Tile
         title="Tahtada anlat"
         hint={boardPending ? "Tahta hazırlanıyor…" : boardable ? "Son cevabı adım adım göster" : "Önce bir soru sor"}

@@ -36,7 +36,7 @@ function Page({ route }) {
   const { view, courseId } = route
   switch (view) {
     case 'list': return <Courses />
-    case 'course': return <CourseShell key={courseId} courseId={courseId} tab={route.tab} sub={route.sub} />
+    case 'course': return <CourseShell key={courseId} courseId={courseId} tab={route.tab} />
     case 'videos': return <Videos courseId={courseId} />
     case 'exams-home': return <ExamsHome />
     case 'analytics': return <Analytics />

@@ -21,14 +21,14 @@ function open(hash) {
 beforeEach(() => localStorage.clear())
 
 describe('ders kabuğu', () => {
-  test('shows back link, course name as the only h1, actions menu and the four tabs', async () => {
+  test('shows back link, course name as the only h1, actions menu and the six tabs', async () => {
     open(`#/dersler/${C}/materyaller`)
     expect(await screen.findByRole('heading', { level: 1, name: 'Veri Yapıları' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('button', { name: '← Dersler' })).toBeInTheDocument()
     expect(screen.getByLabelText('Ders eylemleri')).toBeInTheDocument()
     const tabs = within(screen.getByRole('navigation', { name: 'Ders bölümleri' })).getAllByRole('button')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Çalış', 'Materyaller 2', 'Test et', 'İlerleme'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Çalış', 'Materyaller 2', 'Alıştırma', 'Sınav', 'Beni kontrol et', 'İlerleme'])
     expect(screen.getByRole('button', { name: 'Materyaller 2' })).toHaveAttribute('aria-current', 'page')
     await waitFor(() => expect(document.title).toBe('Materyaller · Veri Yapıları — K-not'))
   })
@@ -36,28 +36,21 @@ describe('ders kabuğu', () => {
   test('the bare course address opens the Çalış tab and clicking a tab changes the address', async () => {
     open(`#/dersler/${C}`)
     expect(await screen.findByRole('button', { name: 'Çalış' })).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(screen.getByRole('button', { name: 'Test et' }))
-    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/test`))
-    expect(screen.getByRole('button', { name: 'Test et' })).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(screen.getByRole('button', { name: 'Sınav' }))
+    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/sinav`))
+    expect(screen.getByRole('button', { name: 'Sınav' })).toHaveAttribute('aria-current', 'page')
   })
 
-  test('Test et groups Alıştırma, Sınav and Beni kontrol et as its own sections', async () => {
-    open(`#/dersler/${C}/test`)
-    const sections = within(await screen.findByRole('navigation', { name: 'Test bölümleri' })).getAllByRole('button')
-    expect(sections.map((b) => b.textContent)).toEqual(['Alıştırma', 'Sınav', 'Beni kontrol et'])
-    expect(sections[0]).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(sections[2])
-    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/test/kontrol`))
+  test('Beni kontrol et is its own tab with the text box', async () => {
+    open(`#/dersler/${C}/kontrol`)
     expect(await screen.findByLabelText('Konuyu kendi cümlelerinle yaz')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Test et' })).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(screen.getByRole('button', { name: 'Sınav' }))
-    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/test/sinav`))
+    expect(screen.getByRole('button', { name: 'Beni kontrol et' })).toHaveAttribute('aria-current', 'page')
   })
 
   test('an old address is rewritten in the address bar and lands on the new tab', async () => {
     open(`#/dersler/${C}/quiz`)
-    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/test/alistirma`))
-    expect(await screen.findByRole('button', { name: 'Test et' })).toHaveAttribute('aria-current', 'page')
+    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/alistirma`))
+    expect(await screen.findByRole('button', { name: 'Alıştırma' })).toHaveAttribute('aria-current', 'page')
   })
 
   test('the side menu offers Bugün, Dersler and Sonuçlarım only', async () => {
@@ -72,6 +65,6 @@ describe('ders kabuğu', () => {
     await screen.findByRole('button', { name: 'İlerleme' })
     expect(localStorage.getItem('knot.lastCourse')).toBe(C)
     window.location.hash = '#/quiz'
-    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/test/alistirma`))
+    await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/alistirma`))
   })
 })

@@ -52,7 +52,7 @@ export default function LearningAnalytics() {
           <TopicMetro
             attempts={data.attempts}
             courseNames={Object.fromEntries(data.activities.map((a) => [a.courseId, a.course.name]))}
-            onOpen={(a) => navigate(`/dersler/${a.course_id}/test/alistirma`, { quizId: a.quiz_id })}
+            onOpen={(a) => navigate(`/dersler/${a.course_id}/alistirma`, { quizId: a.quiz_id })}
           />
           <div className="dashboard-grid">
             <section>
@@ -83,7 +83,7 @@ export default function LearningAnalytics() {
                       <button
                         className="product-link"
                         onClick={() =>
-                          navigate(`/dersler/${a.course_id}/test/alistirma`, {
+                          navigate(`/dersler/${a.course_id}/alistirma`, {
                             quizId: a.quiz_id,
                           })
                         }

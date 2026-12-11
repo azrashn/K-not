@@ -14,10 +14,10 @@
   --color-ink-2: #4a433a;
   --color-ink-3: #6e6556;
 
-  --color-accent: #6d4aa8;
-  --color-accent-deep: #553787;
-  --color-accent-tint: #ece6f7;
-  --color-accent-line: #cdbfe8;
+  --color-accent: #2a5c9a;
+  --color-accent-deep: #1f4577;
+  --color-accent-tint: #e2ebf6;
+  --color-accent-line: #b6cae6;
 
   --color-mark: #f7de7a;
   --color-mark-weak: #faebb0;
@@ -49,10 +49,10 @@
   --color-ink-2: #e4dccb;
   --color-ink-3: #c2b8a4;
 
-  --color-accent: #a994de;
-  --color-accent-deep: #c4b5ee;
-  --color-accent-tint: #2c2640;
-  --color-accent-line: #4f4478;
+  --color-accent: #8fb4e8;
+  --color-accent-deep: #b3cdf2;
+  --color-accent-tint: #1f2b40;
+  --color-accent-line: #3a5380;
 
   --color-mark: #6b5e24;
   --color-mark-weak: #4a4220;
@@ -2502,7 +2502,7 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .workspace-start .start-others ul { justify-items: center; }
 .workspace-start .source-badge { --tone: var(--tone-green); }
 
-/* ── PDF renkleri: mavi ve sarı yok; mercan, nane, eflatun, pembe ── */
+/* ── PDF renkleri: mavi ve sarı yok; mercan, nane, pembe, şeftali ── */
 :root { --pdf-1: var(--color-line-strong); --pdf-2: var(--color-line-strong); --pdf-3: var(--color-line-strong); --pdf-4: var(--color-line-strong); }
 .material-choice > .material-item[data-kind='PDF']:not([data-type='sinav']):not([data-type='past_exam']) { --tone: var(--pdf-1); }
 .material-list > .material-choice:nth-of-type(4n+1) > .material-item[data-kind='PDF']:not([data-type='sinav']):not([data-type='past_exam']) { --tone: var(--pdf-1); }
@@ -2977,7 +2977,7 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .assistant-tools > .tool-btn { --t: var(--tone-coral); }
 .voice-bar .tool-btn:not(.tool-btn--main), .assistant-tools > .tool-btn { color: color-mix(in srgb, var(--t, var(--tone-lilac)) 82%, var(--color-ink)); border-color: color-mix(in srgb, var(--t, var(--tone-lilac)) 38%, var(--color-line)); background: color-mix(in srgb, var(--t, var(--tone-lilac)) 8%, var(--color-sheet)); }
 .voice-bar .tool-btn:not(.tool-btn--main):hover:not(:disabled), .assistant-tools > .tool-btn:hover { background: color-mix(in srgb, var(--t, var(--tone-lilac)) 22%, var(--color-sheet)); border-color: var(--t, var(--tone-lilac)); color: var(--color-ink); }
-/* Ana eylem: tek vurgu rengi eflatun (.board-show). Koyu temada açık eflatun üstüne koyu yazı (AA ≥ 4.5). */
+/* Ana eylem: tek vurgu rengi mavi (.board-show). Koyu temada açık mavi üstüne koyu yazı (AA ≥ 4.5). */
 :root[data-theme='dark'] .board-show:not([data-variant='text']) { color: var(--color-desk); }
 
 /* — Soru notu: sarı fosforlu not + bantlı köşe — */

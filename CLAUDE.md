@@ -5,7 +5,7 @@ Web arayüzünün tek tasarım kaynağı. Renkler `src/index.css` (@theme) ve `s
 ## Tema
 - Konsept: sakin çalışma masası; krem kâğıt, net 1px kenarlıklar. Süs yok, renk yalnızca anlam taşıdığında vardır. (Faz L ile sadeleştirildi: not defteri/pastel konsepti bırakıldı.)
 - Açık mod: krem kâğıt (`--color-paper`). Koyu mod: "gece masası", yumuşak koyu; saf siyah kullanma.
-- Zemin ve yüzeyler nötr (kâğıt, sheet, desk, line). Tek vurgu rengi: eflatun `--color-accent` (#6d4aa8; koyu modda #a994de, koyu zeminde AA için açıldı). Ana eylem düğmeleri, bağlantılar, odak halkası, seçili öğe ve aktif menü bunu kullanır.
+- Zemin ve yüzeyler nötr (kâğıt, sheet, desk, line). Tek vurgu rengi: mavi `--color-accent` (#2a5c9a; koyu modda #8fb4e8, koyu zeminde AA için açıldı). Ana eylem düğmeleri, bağlantılar, odak halkası, seçili öğe ve aktif menü bunu kullanır.
 - Renk yalnızca durum içindir: kaynakta bulundu `--color-siki`, doğrulanmadı `--color-gevesek`, kaynakta yok `--color-kopuk` (kırmızı bu durum dışında kullanılmaz). Belge üzerindeki kanıt işaretleyicisi (`--color-mark`) tek istisnadır.
 - Ders, kaynak türü ve sayfa ayrımı renkle yapılmaz: ad, ikon ve rozet metniyle yapılır. `--tone-*`, `--src-*`, `--pdf-*`, `--metro-*` token'ları bilerek nötrdür; yeni pastel/renk ailesi ekleme.
 - Renk tek başına anlam taşımaz: her durumun metni ya da ikonu da olur.

@@ -9,17 +9,15 @@ describe('ders kabuğu rotaları', () => {
   test('bare course address opens the Çalış tab', () => {
     expect(parseHash('#/dersler/c1')).toEqual(course('calis'))
   })
-  test.each(['calis', 'materyaller', 'ilerleme'])('tab %s is its own sub-route', (tab) => {
+  test.each(['calis', 'materyaller', 'alistirma', 'sinav', 'kontrol', 'ilerleme'])('tab %s is its own sub-route', (tab) => {
     expect(parseHash(`#/dersler/c1/${tab}`)).toEqual(course(tab))
     expect(canonicalHash(`#/dersler/c1/${tab}`)).toBeNull()
   })
-  test.each(['alistirma', 'sinav', 'kontrol'])('Test et has the %s section', (sub) => {
-    expect(parseHash(`#/dersler/c1/test/${sub}`)).toEqual({ ...course('test'), sub })
-    expect(canonicalHash(`#/dersler/c1/test/${sub}`)).toBeNull()
-  })
-  test('Test et without or with an unknown section opens Alıştırma', () => {
-    expect(parseHash('#/dersler/c1/test')).toEqual({ ...course('test'), sub: 'alistirma' })
-    expect(parseHash('#/dersler/c1/test/yok')).toEqual({ ...course('test'), sub: 'alistirma' })
+  test('the short-lived /test/<section> addresses go to the section\'s own tab', () => {
+    expect(canonicalHash('#/dersler/c1/test/sinav')).toBe('#/dersler/c1/sinav')
+    expect(canonicalHash('#/dersler/c1/test/kontrol')).toBe('#/dersler/c1/kontrol')
+    expect(canonicalHash('#/dersler/c1/test/alistirma')).toBe('#/dersler/c1/alistirma')
+    expect(canonicalHash('#/dersler/c1/test')).toBe('#/dersler/c1/alistirma')
   })
   test('the course list and videos keep their addresses', () => {
     expect(parseHash('#/dersler')).toEqual({ section: 'courses', view: 'list' })
@@ -31,10 +29,8 @@ describe('eski rotalar yönlenir', () => {
   test.each([
     ['#/dersler/c1/ogrenme', '#/dersler/c1/calis'],
     ['#/dersler/c1/calisma', '#/dersler/c1/calis'],
-    ['#/dersler/c1/quiz', '#/dersler/c1/test/alistirma'],
-    ['#/dersler/c1/alistirma', '#/dersler/c1/test/alistirma'],
-    ['#/dersler/c1/sinav', '#/dersler/c1/test/sinav'],
-    ['#/dersler/c1/sinavlar', '#/dersler/c1/test/sinav'],
+    ['#/dersler/c1/quiz', '#/dersler/c1/alistirma'],
+    ['#/dersler/c1/sinavlar', '#/dersler/c1/sinav'],
     ['#/analitik', '#/sonuclar'],
     ['#/analiz', '#/sonuclar'],
   ])('%s → %s', (old, next) => {
@@ -47,9 +43,9 @@ describe('eski rotalar yönlenir', () => {
     expect(canonicalHash('#/sinav')).toBe('#/dersler')
     expect(parseHash('#/quiz')).toEqual({ section: 'courses', view: 'list' })
     rememberCourse('c9')
-    expect(canonicalHash('#/quiz')).toBe('#/dersler/c9/test/alistirma')
-    expect(canonicalHash('#/sinav')).toBe('#/dersler/c9/test/sinav')
-    expect(parseHash('#/sinav')).toEqual({ section: 'courses', view: 'course', courseId: 'c9', tab: 'test', sub: 'sinav' })
+    expect(canonicalHash('#/quiz')).toBe('#/dersler/c9/alistirma')
+    expect(canonicalHash('#/sinav')).toBe('#/dersler/c9/sinav')
+    expect(parseHash('#/sinav')).toEqual({ section: 'courses', view: 'course', courseId: 'c9', tab: 'sinav' })
   })
 
   test('results page and unknown addresses', () => {

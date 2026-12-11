@@ -267,5 +267,5 @@ button.board-quote:hover { color: var(--color-accent); }
 .board-step button, .board-step [class*='citation'], .board-step [class*='chip'] { background-color: var(--color-sheet); }
 
 /* Öğretmen: adaçayı ceket, sarı işaretleyici kalem. */
-.teacher { --figure-top: #6d4aa8; --figure-sleeve: #7e5cbb; }
+.teacher { --figure-top: #2a5c9a; --figure-sleeve: #3f70ad; }
 .teacher .t-marker-tip { fill: #f0c419; }
