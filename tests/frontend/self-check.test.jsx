@@ -59,7 +59,8 @@ test("empty text cannot be sent; filled text is sent to the course and the resul
   await user.click(button);
   expect(api.selfCheck).toHaveBeenCalledWith("course", { text: "TCP üç yollu el sıkışma kullanır." }, expect.any(AbortSignal));
   const summary = await screen.findByText(/4 iddia/);
-  expect(summary.closest("p")).toHaveTextContent("4 iddia: 1 kaynakta var, 1 kısmen, 1 kaynakta yok, 1 çelişiyor");
+  expect(summary.closest("p")).toHaveTextContent("Yazdığın 4 iddia karşılaştırıldı: 1 kaynakta var, 1 kısmen, 1 kaynakta yok, 1 çelişiyor");
+  expect(screen.getByText(/konunun tamamını anlattığını göstermez/)).toBeInTheDocument();
   expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(4);
   // No score, percentage or verdict is ever shown.
   expect(document.body.textContent).not.toMatch(/%|puan|başarı|hazırsın/i);
@@ -181,7 +182,7 @@ test("the rest of a long text is checked on request and the earlier results stay
   expect(api.selfCheck).toHaveBeenLastCalledWith("course", { text: "uzun metin", offset: 1 }, expect.any(AbortSignal));
   expect(await screen.findByText("İkinci iddia metni burada")).toBeInTheDocument();
   expect(screen.getByText("Birinci iddia metni burada")).toBeInTheDocument();
-  expect(screen.getByText(/2 iddia:/).closest("p")).toHaveTextContent("2 iddia: 1 kaynakta var, 1 kaynakta yok");
+  expect(screen.getByText(/2 iddia karşılaştırıldı/).closest("p")).toHaveTextContent("Yazdığın 2 iddia karşılaştırıldı: 1 kaynakta var, 1 kaynakta yok");
   expect(screen.queryByRole("button", { name: /Kalan/ })).toBeNull();
 });
 
@@ -328,4 +329,16 @@ test("a claim not found shows the closest source sentence as something to compar
   expect(screen.getByText(/sets cwnd to 1 MSS/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Web'de ara" })).toBeNull();
   expect(screen.getByRole("button", { name: /Kaynağa git/ })).toBeInTheDocument();
+});
+
+test("a lone term is not judged: the student is asked what they know about it", async () => {
+  const user = userEvent.setup();
+  api.selfCheck.mockResolvedValue({
+    claims: [], skipped: [{ text: "TCP.", reason: "TOO_SHORT" }],
+    summary: { IN_SOURCE: 0, NOT_IN_SOURCE: 0, CONFLICTS: 0, PARTIAL: 0, UNCHECKED: 0, total: 0 }, truncated: false,
+  });
+  render(<SelfCheck courseId="course" onOpenSource={vi.fn()} />);
+  await user.type(screen.getByLabelText("Konuyu kendi cümlelerinle yaz"), "TCP.");
+  await user.click(screen.getByRole("button", { name: "Kontrol et" }));
+  expect(await screen.findByText("“TCP” hakkında ne biliyorsun? Ne yaptığını ya da nasıl çalıştığını tam cümlelerle yaz.")).toBeInTheDocument();
 });

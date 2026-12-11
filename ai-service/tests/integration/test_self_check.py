@@ -565,3 +565,15 @@ def test_a_lucky_dictionary_translation_never_hides_a_conflict_found_through_the
     finally:
         sc.glossary.course_pairs = original
     assert only(r)["label"] == "CONFLICTS"
+
+
+def test_absolute_word_the_source_does_not_say_is_not_found(env):
+    c = only(env.check("TCP bağlantı kurulumunda istemci her zaman SYN gönderir ve sunucu SYN ACK ile yanıt verir."))
+    assert c["label"] != "IN_SOURCE"
+
+
+def test_quote_is_not_the_line_about_the_opposite():
+    e = Env()
+    e.add("pdf_quote", [("Principles\n§unreliable data transfer between processes\n§reliable data transfer between hosts is a service", 1)])
+    c = only(e.check("Reliable data transfer between processes is a service."))
+    assert not c["sources"] or not c["sources"][0]["quote"].startswith("unreliable")
