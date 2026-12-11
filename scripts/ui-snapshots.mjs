@@ -64,6 +64,16 @@ async function settle(page) {
   await page.waitForTimeout(500)
 }
 
+/** Dar ekranlarda asistan bölmesi kapalı/sekmeli gelir; soru kutusu görünene kadar açar. */
+async function openAssistant(page) {
+  const box = page.locator('#unified-question')
+  for (const name of ['Sor', 'Asistanı aç', 'Sohbet']) {
+    if (await box.isVisible().catch(() => false)) return
+    const b = page.getByRole('button', { name, exact: true }).or(page.getByRole('tab', { name, exact: true })).first()
+    if (await b.isVisible().catch(() => false)) { await b.click(); await page.waitForTimeout(600) }
+  }
+}
+
 async function login(browser) {
   const ctx = await browser.newContext({ viewport: ALL_SIZES.desktop })
   const page = await ctx.newPage()
@@ -104,12 +114,15 @@ function screens({ courseId, chats }) {
     {
       name: 'calisma-soru', hash: c && `#/dersler/${c}/calis`,
       prep: async (page) => {
+        await openAssistant(page)
         const box = page.locator('#unified-question')
         await box.fill('Bu dersin ana konularını kısaca özetler misin?')
         await page.locator('button.send-arrow').click()
-        const done = await page.locator('.turn, .assistant-turn, [data-turn], .answer, .claim-row')
-          .first().waitFor({ timeout: ASK_MS }).then(() => true, () => false)
-        if (!done) throw new Error(`soru gönderildi ama ${ASK_MS / 1000} sn içinde cevap gelmedi (yerel model/AI servisi yok olabilir)`)
+        await page.locator('button.send-arrow[aria-label="İnceleniyor…"]').waitFor({ timeout: 10000 }).catch(() => {})
+        const done = await page.locator('button.send-arrow:not([aria-label="İnceleniyor…"])').waitFor({ timeout: ASK_MS }).then(() => true, () => false)
+        if (!done) throw new Error(`soru gönderildi ama ${ASK_MS / 1000} sn içinde cevap gelmedi (yerel model/AI servisi yok ya da yavaş olabilir)`)
+        const err = await page.locator('[data-turn-error]').first().textContent({ timeout: 1000 }).catch(() => null)
+        if (err) throw new Error(`cevap yerine hata döndü: ${err.replace(/\s+/g, ' ').slice(0, 140)}`)
         await page.waitForTimeout(1500)
       },
     },
@@ -117,6 +130,7 @@ function screens({ courseId, chats }) {
       name: 'calisma-kayitli', hash: c && `#/dersler/${c}/calis`,
       prep: async (page) => {
         if (!chats.length) throw new Error('bu derste kayıtlı konuşma yok')
+        await openAssistant(page)
         await page.locator('summary[aria-label="Konuşma seçenekleri"]').click()
         await page.getByLabel('Konuşma geçmişi').selectOption(String(chats[0].id))
         await page.waitForTimeout(2500)
@@ -127,8 +141,11 @@ function screens({ courseId, chats }) {
       name: 'alistirma-soru', hash: c && `#/dersler/${c}/alistirma`,
       prep: async (page) => {
         await page.getByRole('button', { name: 'Alıştırma hazırla' }).click()
-        await page.locator('.quiz-question').first().waitFor({ timeout: ASK_MS })
-          .catch(() => { throw new Error(`alıştırma hazırlanamadı (${ASK_MS / 1000} sn; model/AI servisi ya da materyal yok olabilir)`) })
+        const ok = await page.locator('.quiz-question').first().waitFor({ timeout: ASK_MS }).then(() => true, () => false)
+        if (!ok) {
+          const why = await page.locator('.product-error, .product-note, [role=alert]').first().textContent({ timeout: 1000 }).catch(() => '')
+          throw new Error(`alıştırma hazırlanamadı (${ASK_MS / 1000} sn)${why ? `: ${why.replace(/\s+/g, ' ').slice(0, 160)}` : '; sayfada hata metni yok (model yavaş ya da materyal yok olabilir)'}`)
+        }
         await page.waitForTimeout(800)
       },
     },
