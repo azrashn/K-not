@@ -33,7 +33,8 @@ function previousHint(profile: ExamProfile): string {
 }
 
 describe('one past exam stays exactly as before', () => {
-  const single = buildExamProfile([
+  // Without `asks`: a style saved before the wording counts existed must give the same hint as then.
+  const { asks: _asks, ...single } = buildExamProfile([
     '1. Dijkstra algoritmasında kenar ağırlıkları için hangisi doğrudur?',
     'A) a', 'B) b', 'C) c',
     '2. Kırmızı-siyah ağaçta kök düğümün rengi siyahtır. Doğru mu yanlış mı?',

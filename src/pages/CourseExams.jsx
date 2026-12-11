@@ -6,7 +6,7 @@ import { PageFrame, Btn } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
 import { PageTitle, EmptyState } from "../components/ProductUI";
 import { videoErrorText } from "../lib/video";
-import { describeExamStyle, examStyleProblem } from "../lib/exam-style";
+import { describeExamAsks, describeExamStyle, examStyleProblem } from "../lib/exam-style";
 import { DIFFICULTY_CHOICES, DIFFICULTY_NOTE, HARD_NOTE } from "../lib/difficulty";
 import {
   EXAM_STYLES_MAX, KIND_LABELS, OPTION_LETTERS, SECTION_RULES, averageExamCount, examFormProblem, examSections, examStatusText, fileProblem,
@@ -359,6 +359,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
               <div key={s.id} className="resume-row">
                 <strong>{s.name}</strong>
                 <small>{describeExamStyle(s.profile)}</small>
+                {describeExamAsks(s.profile) && <small>{describeExamAsks(s.profile)}</small>}
                 <button type="button" className="product-link" onClick={() => removeStyle(s.id)}>
                   Stili sil
                 </button>
@@ -391,6 +392,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                         {describeExamStyle(s.profile, { withCount: false }) && (
                           <small className="exam-style-summary">{describeExamStyle(s.profile, { withCount: false })}</small>
                         )}
+                        {describeExamAsks(s.profile) && <small className="exam-style-summary">{describeExamAsks(s.profile)}</small>}
                       </span>
                       <span className="exam-style-count">{s.profile?.question_count ?? 0} soru</span>
                     </label>

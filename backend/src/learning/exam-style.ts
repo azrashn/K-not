@@ -5,7 +5,13 @@ export const EXAM_TEXT_MAX = 20000;
 export const EXAM_QUESTIONS_MAX = 60;
 
 export type ExamFormat = "MULTIPLE_CHOICE" | "TRUE_FALSE" | "CALCULATION" | "OPEN";
+/** What a question asks for, read from its wording. A question that matches no pattern is not counted. */
+export type ExamAsk = "COMPARISON" | "CALCULATION" | "REASONING" | "DEFINITION";
+export const EXAM_ASKS: ExamAsk[] = ["REASONING", "COMPARISON", "CALCULATION", "DEFINITION"];
+
 export type ExamProfile = {
+  /** Missing in styles saved before it existed (the exam text is not kept, so it cannot be recounted). */
+  asks?: Record<ExamAsk, number>;
   question_count: number;
   formats: Record<ExamFormat, number>;
   calculation_share: number;
@@ -140,6 +146,29 @@ function formatOf(q: { options: number; body: string }): ExamFormat {
   return "OPEN";
 }
 
+// Start of a word, also for Turkish letters (\b knows only ASCII).
+const word = (alternatives: string) => new RegExp(`(?<!\\p{L})(?:${alternatives})`, "u");
+// The first pattern that matches wins: "farkı nedir" is a comparison, not a definition.
+const ASK_PATTERNS: [ExamAsk, RegExp][] = [
+  ["COMPARISON", word("karşılaştır|kıyasla|farkı|farkları|farklar|fark nedir|benzerlik|compare|contrast|difference|differences|versus|vs\\.")],
+  ["CALCULATION", word("hesapla|calculate|compute")],
+  ["REASONING", word("neden(?!iyle)|niçin|niye|gerekçe|ne olur|why|what happens|justify")],
+  ["DEFINITION", word("nedir|tanımla|tanımını|ne demek|define|what is|what are|what does .{1,60} mean")],
+];
+const NUMERIC_QUESTION = word("kaç|how many|how much");
+
+export function askOf(text: string): ExamAsk | null {
+  // Turkish lower-casing turns an English "I" into "ı", so both forms are tried.
+  const forms = [text.toLocaleLowerCase("tr"), text.toLowerCase()];
+  const has = (re: RegExp) => forms.some((f) => re.test(f));
+  // "Kaç" alone also counts kinds ("kaç tür vardır"): a calculation needs numbers to work with.
+  const numeric = /\d/.test(text) && has(NUMERIC_QUESTION);
+  for (const [ask, re] of ASK_PATTERNS) {
+    if (has(re) || (ask === "CALCULATION" && numeric)) return ask;
+  }
+  return null;
+}
+
 export function buildExamProfile(text: string): ExamProfile {
   const clean = String(text || "").slice(0, EXAM_TEXT_MAX);
   const questions = parseQuestions(clean);
@@ -149,7 +178,10 @@ export function buildExamProfile(text: string): ExamProfile {
   const formats: Record<ExamFormat, number> = { MULTIPLE_CHOICE: 0, TRUE_FALSE: 0, CALCULATION: 0, OPEN: 0 };
   const counts = new Map<string, number>();
   let stemChars = 0;
+  const asks: Record<ExamAsk, number> = { REASONING: 0, COMPARISON: 0, CALCULATION: 0, DEFINITION: 0 };
   for (const q of questions) {
+    const ask = askOf(q.body);
+    if (ask) asks[ask] += 1;
     formats[formatOf(q)] += 1;
     stemChars += q.stem.length;
     for (const word of q.body.toLocaleLowerCase("tr").match(/\p{L}{5,}/gu) ?? []) {
@@ -163,6 +195,7 @@ export function buildExamProfile(text: string): ExamProfile {
   return {
     question_count: questions.length,
     formats,
+    asks,
     calculation_share: Number((formats.CALCULATION / questions.length).toFixed(2)),
     average_stem_chars: Math.round(stemChars / questions.length),
     sample_stems: questions.slice(0, 2).map((q) => q.stem.slice(0, 160)),
@@ -234,9 +267,15 @@ export function mergeExamProfiles(profiles: ExamProfile[]): MergedExamProfile {
       if (stem && !sample_stems.includes(stem)) sample_stems.push(stem);
     }
 
+  // Only when every selected exam was counted; a partial sum would misstate the share.
+  const asks = profiles.every((p) => p.asks)
+    ? (Object.fromEntries(EXAM_ASKS.map((a) => [a, profiles.reduce((n, p) => n + (p.asks![a] ?? 0), 0)])) as Record<ExamAsk, number>)
+    : undefined;
+
   return {
     question_count: questions,
     formats,
+    ...(asks ? { asks } : {}),
     calculation_share: questions ? Number((formats.CALCULATION / questions).toFixed(2)) : 0,
     average_stem_chars: questions ? Math.round(stemChars / questions) : 0,
     sample_stems,
@@ -244,6 +283,15 @@ export function mergeExamProfiles(profiles: ExamProfile[]): MergedExamProfile {
     exam_count: profiles.length,
     term_exams,
   };
+}
+
+const ASK_NAMES: Record<ExamAsk, string> = {
+  REASONING: "gerekçe", COMPARISON: "karşılaştırma", CALCULATION: "hesap", DEFINITION: "tanım",
+};
+
+function askHint(asks: ExamProfile["asks"]): string {
+  const parts = EXAM_ASKS.filter((a) => asks?.[a]).map((a) => `${ASK_NAMES[a]} ${asks![a]}`);
+  return parts.length ? `Sorularda istenen: ${parts.join(", ")}.` : "";
 }
 
 /** Server-built guidance for the question writer. It shapes phrasing and format only; facts still
@@ -260,6 +308,7 @@ export function examStyleHint(profile: ExamProfile & { exam_count?: number }): s
       : `Sınav stili (yalnız üslup ve biçim için): ${profile.question_count} soru;`,
     `çoktan seçmeli ${f.MULTIPLE_CHOICE}, doğru/yanlış ${f.TRUE_FALSE}, hesaplama ${f.CALCULATION}, açık uçlu ${f.OPEN};`,
     `ortalama soru uzunluğu yaklaşık ${profile.average_stem_chars} karakter.`,
+    askHint(profile.asks),
     terms.length ? `Sık geçen terimler: ${terms.join(", ")}.` : "",
   ].filter(Boolean);
   for (let k = stems.length; k >= 0; k--) {

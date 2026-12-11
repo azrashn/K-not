@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CourseExams from '../../src/pages/CourseExams'
 import { api } from '../../src/api/endpoints'
+import { describeExamAsks } from '../../src/lib/exam-style'
 import { ApiError } from '../../src/api/client'
 import { averageExamCount, examFormProblem, examStatusText, fileProblem, topicsFromText } from '../../src/lib/exam'
 
@@ -251,4 +252,11 @@ test('an easy exam asks for easy questions', async () => {
   await user.selectOptions(screen.getByLabelText('Zorluk'), 'easy')
   await user.click(screen.getByRole('button', { name: 'Sınavı hazırla' }))
   expect(api.createExam).toHaveBeenCalledWith('c', { exam_style_ids: [style.id], count: 4, difficulty: 'easy' })
+})
+
+test('a style shows what its questions ask only when that was counted', async () => {
+  api.examStyles.mockResolvedValue([{ ...style, profile: { ...profile, asks: { REASONING: 2, COMPARISON: 0, CALCULATION: 1, DEFINITION: 0 } } }])
+  render(<CourseExams courseId="c" />)
+  expect((await screen.findAllByText('Soru kalıbına göre: gerekçe 2 · hesap 1')).length).toBeGreaterThan(0)
+  expect(describeExamAsks(profile)).toBe('')
 })
