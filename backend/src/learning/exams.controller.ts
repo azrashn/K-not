@@ -4,7 +4,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Type } from "class-transformer";
 import {
-  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from "class-validator";
 import { CurrentUser } from "../auth/auth.decorators";
 import { AuthUser } from "../common/request-context";
@@ -12,6 +12,7 @@ import { UploadAccessGuard } from "../documents/upload-access.guard";
 import { KnowledgeScope } from "../knowledge/knowledge.controller";
 import { EXAM_STYLES_MAX } from "./exam-style";
 import { ExamsService } from "./exams.service";
+import { DIFFICULTIES, type Difficulty } from "./quiz-generator";
 
 class ExamFileBody {
   @IsOptional() @IsString() @MaxLength(120) name?: string;
@@ -27,6 +28,7 @@ class CreateExam {
   @IsOptional() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(200, { each: true }) topics?: string[];
   @IsOptional() @IsString() @MaxLength(160) title?: string;
   @IsOptional() @ValidateNested() @Type(() => KnowledgeScope) scope?: KnowledgeScope;
+  @IsOptional() @IsIn(DIFFICULTIES) difficulty?: Difficulty;
 }
 
 @Controller()

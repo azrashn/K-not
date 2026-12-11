@@ -140,6 +140,29 @@ export class DocumentsService {
     return documentDto(doc, { canDelete: true });
   }
 
+  /** Re-reads a READY document with the current extraction (e.g. after a PDF text repair). Chunks are
+   *  replaced delete-first by the ingest worker; the document is unavailable until the job finishes. */
+  async reindex(user: AuthUser, documentId: string) {
+    const { document } = await this.access.requireManageable(user, documentId);
+    if (document.activeJobId) throw new ApiError('JOB_ALREADY_RUNNING', 'The document is already being processed.');
+    if (document.status !== 'READY') {
+      throw new ApiError('NOT_REINDEXABLE', 'Only a ready document can be processed again; retry a failed one instead.');
+    }
+    const iv = await this.indexVersions.active();
+    if (!iv) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'No active index version is configured.');
+    let jobId: string;
+    try {
+      jobId = (await this.prisma.$transaction((tx) => this.jobs.createJobTx(tx, documentId, 'REINDEX', 1, iv))).id;
+    } catch (e) {
+      if (e instanceof JobConflict) throw new ApiError('JOB_ALREADY_RUNNING', 'The document is already being processed.');
+      throw e;
+    }
+    this.log.log({ event: 'document.reindex_requested', document_id: documentId });
+    this.kickDispatch(jobId);
+    const doc = await this.prisma.document.findUniqueOrThrow({ where: { id: documentId } });
+    return documentDto(doc, { canDelete: true });
+  }
+
   async remove(user: AuthUser, documentId: string) {
     await this.access.requireManageable(user, documentId);
     await this.jobs.softDelete(documentId);

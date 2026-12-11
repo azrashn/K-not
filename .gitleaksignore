@@ -30,3 +30,7 @@ e7c9a890fc78594919043d33b08f458b0abe2ab3:tests/scripts/doctor-core.test.js:db-ur
 e7c9a890fc78594919043d33b08f458b0abe2ab3:tests/scripts/doctor-core.test.js:db-url-with-password:26
 e7c9a890fc78594919043d33b08f458b0abe2ab3:tests/scripts/doctor-core.test.js:db-url-with-password:82
 e7c9a890fc78594919043d33b08f458b0abe2ab3:tests/scripts/doctor-core.test.js:db-url-with-password:9
+
+# Placeholder "<yalnızca burada>" in the Gemini setup notes (no key; the space keeps it out of the
+# <…> allowlist). Reviewed and approved by the PR owner.
+48f4e3203be2d981e1837ab671c340df27676435:docs/gemini-secenegi.md:knot-app-secret:33

@@ -16,6 +16,16 @@ export function describeExamStyle(profile, { withCount = true } = {}) {
     .join(' · ')
 }
 
+const ASK_LABELS = { REASONING: 'gerekçe', COMPARISON: 'karşılaştırma', CALCULATION: 'hesap', DEFINITION: 'tanım' }
+
+/** Counts read from the wording of the saved exam; empty for styles saved before they were counted. */
+export function describeExamAsks(profile) {
+  const parts = Object.entries(ASK_LABELS)
+    .filter(([key]) => profile?.asks?.[key])
+    .map(([key, label]) => `${label} ${profile.asks[key]}`)
+  return parts.length ? `Soru kalıbına göre: ${parts.join(' · ')}` : ''
+}
+
 export function examStyleProblem({ name, text }) {
   if (!name?.trim()) return 'Sınava bir ad verin.'
   if (name.trim().length > 120) return 'Sınav adı en fazla 120 karakter olabilir.'

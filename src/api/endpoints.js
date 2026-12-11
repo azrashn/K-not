@@ -36,6 +36,8 @@ export const api = {
   examKey: (course,id) => request('GET',`/courses/${enc(course)}/exams/${enc(id)}/key`),
   deleteExam: (course,id) => request('DELETE',`/courses/${enc(course)}/exams/${enc(id)}`),
   deleteExamStyle: (course,id) => request('DELETE',`/courses/${enc(course)}/exam-styles/${enc(id)}`),
+  deleteQuiz: (course,id) => request('DELETE',`/courses/${enc(course)}/quizzes/${enc(id)}`),
+  deleteQuizzes: (course,status) => request('DELETE',`/courses/${enc(course)}/quizzes?status=${enc(status)}`),
   quiz: (course,id) => request('GET',`/courses/${enc(course)}/quizzes/${enc(id)}`),
   answerQuiz: (course,id,response) => request('POST',`/courses/${enc(course)}/quizzes/${enc(id)}/answers`,{body:{response}}),
   knowledgeVisual: (course,id,page,signal) => request('GET',`/courses/${enc(course)}/knowledge/materials/${enc(id)}/visual/${page}`,{as:'blob',signal}),
@@ -55,7 +57,6 @@ export const api = {
   selfCheck: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check`, { body, signal }),
   selfCheckReadiness: (courseId, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/self-check/readiness`, { signal }),
   selfCheckPrepare: (courseId) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check/prepare`, { body: {} }),
-  selfCheckWeb: (courseId, claim, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check/web`, { body: { claim }, signal }),
   knowledgeGrade: (courseId, id, answer) => request('POST', `/courses/${enc(courseId)}/knowledge/practice/${enc(id)}/answers`, { body: { answer } }),
   knowledgeRemove: (courseId, id) => request('DELETE', `/courses/${enc(courseId)}/knowledge/materials/${enc(id)}`),
   knowledgeRename: (course,id,title) => request('PATCH',`/courses/${enc(course)}/knowledge/materials/${enc(id)}`,{body:{title}}),
@@ -93,6 +94,7 @@ export const api = {
     return request('POST', `/courses/${enc(courseId)}/documents`, { form })
   },
   retry: (documentId) => request('POST', `/documents/${enc(documentId)}/retry`),
+  reindex: (documentId) => request('POST', `/documents/${enc(documentId)}/reindex`),
   remove: (documentId) => request('DELETE', `/documents/${enc(documentId)}`),
   page: (documentId, page, indexingVersion, signal) =>
     request('GET', `/documents/${enc(documentId)}/pages/${enc(page)}${indexingVersion ? `?indexing_version=${enc(indexingVersion)}` : ''}`, { signal }),

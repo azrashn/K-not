@@ -188,3 +188,59 @@ test("model timeout and an ai-service with v2 switched off are reported plainly"
   const d = await h.http().post(base()).set(await h.as("ayse")).send({ topic: "Evaporation", kind: "OPEN" }).expect(503);
   expect(d.body.error.message).toContain("QUIZ_ENGINE=legacy");
 });
+
+test("practice questions are deleted one by one or by status; only the student's own, with their answers", async () => {
+  h.ai.on("POST", "/api/v1/knowledge/quiz", (r) => ({
+    status: 200, body: { engine: "v2", questions: [v2Question(0, r.body.items[0].kind)], failures: [], timing: {} },
+  }));
+  const ayse = await h.as("ayse");
+  const make = async () => (await h.http().post(base()).set(ayse).send({ topic: "Evaporation", kind: "MULTIPLE_CHOICE" }).expect(201)).body.id as string;
+  const answered = await make();
+  const waiting = await make();
+  const third = await make();
+  await h.http().post(`${base()}/${answered}/answers`).set(ayse).send({ response: "1" }).expect(200);
+
+  const list = async () => (await h.http().get(base()).set(ayse).expect(200)).body as any[];
+  expect((await list()).map((x) => x.status).sort()).toEqual(["ANSWERED", "UNANSWERED", "UNANSWERED"]);
+  expect((await list())[0].preview).toEqual(expect.any(String)); // the question text is listed
+
+  // another student cannot delete it
+  await h.http().delete(`${base()}/${waiting}`).set(await h.as("mehmet")).expect((r) => expect([403, 404]).toContain(r.status));
+  expect(await list()).toHaveLength(3);
+
+  await h.http().delete(`${base()}/${third}`).set(ayse).expect(200).expect({ deleted: 1 });
+  await h.http().delete(`${base()}/${third}`).set(ayse).expect(404);
+
+  // by status: the unanswered one goes, the answered one (and its answer) stays
+  await h.http().delete(`${base()}?status=unanswered`).set(ayse).expect(200).expect({ deleted: 1 });
+  expect((await list()).map((x) => x.id)).toEqual([answered]);
+  expect(await h.prisma.learningQuizAttempt.count({ where: { quizId: answered } })).toBe(1);
+
+  await h.http().delete(`${base()}?status=nonsense`).set(ayse).expect(422);
+  await h.http().delete(base()).set(ayse).expect(200).expect({ deleted: 1 });
+  expect(await list()).toEqual([]);
+  expect(await h.prisma.learningQuizAttempt.count({ where: { quizId: answered } })).toBe(0); // answers go with it
+});
+
+test("a question without a topic is written from the chosen sources; a set is named after that; watched-only needs a topic", async () => {
+  h.ai.on("POST", "/api/v1/knowledge/quiz", (r) => ({
+    status: 200, body: { engine: "v2", questions: [v2Question(0, r.body.items[0].kind)], failures: [], timing: {} },
+  }));
+  const ayse = await h.as("ayse");
+  for (const topic of [undefined, "", "   "]) {
+    const q = await h.http().post(base()).set(ayse).send({ ...(topic === undefined ? {} : { topic }), kind: "MULTIPLE_CHOICE" }).expect(201);
+    expect(q.body.kind).toBe("MULTIPLE_CHOICE");
+  }
+  const sent = h.ai.calls("POST", "/api/v1/knowledge/quiz")[0].body;
+  expect(sent.topic).toEqual(expect.any(String)); // the part's own label, never empty
+  expect(sent.topic.length).toBeGreaterThan(0);
+  expect(h.ai.calls("POST", "/api/v1/knowledge/search")).toHaveLength(0); // nothing is searched for
+
+  const set = await h.http().post(base()).set(ayse).send({ kind: "MULTIPLE_CHOICE", count: 2 }).expect(202);
+  expect(set.body.topic).toBe("Seçili kaynaktan karışık");
+
+  await h.http().post(base()).set(ayse).send({ kind: "MULTIPLE_CHOICE", watched_only: true }).expect(422);
+  // a topic written is still searched for, as before
+  await h.http().post(base()).set(ayse).send({ topic: "Evaporation", kind: "MULTIPLE_CHOICE" }).expect(201);
+  expect(h.ai.calls("POST", "/api/v1/knowledge/search").length).toBeGreaterThan(0);
+});

@@ -10,7 +10,7 @@ import { APP_CONFIG, AppConfig, QuizEngine } from "../config/config";
 import { LearningService } from "./learning.service";
 import { commonReason, EXAM_MAX_QUESTIONS, examTopics, groundTopics, planExamKinds } from "./exam-plan";
 import { EXAM_STYLES_MAX, ExamProfile, mergeExamProfiles } from "./exam-style";
-import { QuizGenerator } from "./quiz-generator";
+import { QuizGenerator, type Difficulty } from "./quiz-generator";
 import { loadSourceTexts } from "./source-texts";
 import { DOCUMENTS_ONLY_NOTE } from "./quiz-sources";
 import { ExamBuilder } from "./generation/exam-builder";
@@ -136,6 +136,7 @@ export class ExamsService implements OnModuleInit {
       topics?: string[];
       title?: string;
       scope?: any;
+      difficulty?: Difficulty;
     },
   ) {
     await this.access.requireMember(u, c);
@@ -146,6 +147,8 @@ export class ExamsService implements OnModuleInit {
         "VALIDATION_ERROR",
         "Birden fazla geçmiş sınav yalnız yeni soru motoruyla birlikte kullanılabilir. Tek bir sınav seçin.",
       );
+    if (!v2 && b.difficulty && b.difficulty !== "medium")
+      throw new ApiError("VALIDATION_ERROR", "Zorluk seçimi yalnız yeni soru motoruyla kullanılabilir.");
     const rows = await this.prisma.examStyle.findMany({
       where: { id: { in: ids }, courseId: c, ownerId: u.id },
     });
@@ -162,6 +165,7 @@ export class ExamsService implements OnModuleInit {
       await this.refuseWhileRunning(u, c);
       const row = await this.builder().create(u, c, {
         styleId: style.id, styleIds: ids, title, profile, count, topics: b.topics, scope: b.scope,
+        difficulty: b.difficulty,
       });
       return this.summary(row);
     }

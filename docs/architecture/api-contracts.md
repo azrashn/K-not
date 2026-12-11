@@ -55,6 +55,7 @@ Data shapes are defined in [document-contract.md](document-contract.md).
 | `GET /courses/:courseId/documents` | Member | — | `200 DocumentDto[]`: COURSE documents + own PRIVATE, excluding deleted | 404 |
 | `POST /courses/:courseId/documents` | Member; `visibility=COURSE` requires Instructor | `multipart/form-data`: `file` (PDF), `document_type`, `title?` (default: filename without extension), `visibility?` (default `PRIVATE`) | `201 DocumentDto` (`UPLOADED`), `notices` may contain `SAME_AS_COURSE_DOCUMENT` | 403 (COURSE without Instructor), 409 `DUPLICATE_DOCUMENT` (`details.existing_document_id`), 413 `PAYLOAD_TOO_LARGE` (> 30 MB), 415 `UNSUPPORTED_MEDIA_TYPE` (not `%PDF-`), 422 `VALIDATION_ERROR` |
 | `GET /documents/:documentId` | Can view (§5) | — | `200 DocumentDto` | 404 |
+| `POST /documents/:documentId/reindex` | Owner; or Instructor/Admin for COURSE | — | `202 DocumentDto` (new REINDEX job, `UPLOADED`; chunks replaced delete-first) | 409 `JOB_ALREADY_RUNNING`, 409 `NOT_REINDEXABLE` (status ≠ READY), 404 |
 | `POST /documents/:documentId/retry` | Owner; or Instructor/Admin for COURSE | — | `202 DocumentDto` (new job, `UPLOADED`) | 409 `JOB_ALREADY_RUNNING`, 409 `NOT_RETRYABLE` (status ≠ FAILED, or error not retryable → upload a new file), 404 |
 | `DELETE /documents/:documentId` | Owner; or Instructor/Admin for COURSE | — | `202` `{ "id": "...", "state": "DELETING" }` | 404 |
 
@@ -185,7 +186,7 @@ NestJS calls `GET /ready` at startup and every 60 s, and compares it with the `A
 ## 7. Error codes
 
 **Public (NestJS) codes:** `VALIDATION_ERROR` 422 · `UNAUTHENTICATED` 401 · `FORBIDDEN` 403 ·
-`NOT_FOUND` 404 · `DUPLICATE_DOCUMENT` 409 · `JOB_ALREADY_RUNNING` 409 · `NOT_RETRYABLE` 409 ·
+`NOT_FOUND` 404 · `DUPLICATE_DOCUMENT` 409 · `JOB_ALREADY_RUNNING` 409 · `NOT_RETRYABLE` 409 · `NOT_REINDEXABLE` 409 ·
 `NO_READY_DOCUMENTS` 409 · `DOCUMENT_NOT_READY` 409 · `PAYLOAD_TOO_LARGE` 413 ·
 `UNSUPPORTED_MEDIA_TYPE` 415 · `RATE_LIMITED` 429 · `INTERNAL_ERROR` 500 ·
 `GENERATION_FAILED` 502 · `AI_SERVICE_UNAVAILABLE` 503 · `INDEX_VERSION_MISMATCH` 503 ·

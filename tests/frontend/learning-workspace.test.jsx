@@ -458,6 +458,19 @@ test("with a ready video the slide's link opens the video at that moment and say
   expect(await screen.findByText("Hafta 3 dersi açıldı")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Belgeye dön" })).toBeInTheDocument();
 });
+test("a video opened while still processing shows its player once the list says it is ready", async () => {
+  const user = userEvent.setup();
+  const processing = { ...video, status: "PROCESSING" };
+  api.knowledgeMaterials
+    .mockResolvedValueOnce({ materials: [m, processing] })
+    .mockResolvedValue({ materials: [m, video] });
+  api.knowledgePreview.mockResolvedValue({ material: processing, segments: [] });
+  api.videoFile.mockResolvedValue(new Blob(["v"]));
+  render(<LearningWorkspace courseId="course" />);
+  await user.click((await screen.findAllByRole("button", { name: /Hafta 3 dersi/ }))[0]);
+  expect(screen.queryByLabelText("Ortak ders videosu")).toBeNull();
+  expect(await screen.findByLabelText("Ortak ders videosu", {}, { timeout: 8000 })).toBeInTheDocument();
+}, 12000);
 test("çalışma alanından Kapsam haritasına gidilir", async () => {
   const user = userEvent.setup();
   render(<LearningWorkspace courseId="course" />);

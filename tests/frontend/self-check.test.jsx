@@ -285,3 +285,47 @@ test("a direction the source does not state is explained, not shown as found", a
   expect(await screen.findByText(/kimden kime olduğu \(yön\) kaynakta açıkça yazmıyor/)).toBeInTheDocument();
   expect(screen.getByText("Kısmen", { selector: ".board-badge" })).toBeInTheDocument();
 });
+
+test("with a source open, the check is limited to it by default; the student can widen it to the course", async () => {
+  const user = userEvent.setup();
+  api.selfCheck.mockResolvedValue(result);
+  render(<SelfCheck courseId="course" onOpenSource={vi.fn()} openSource={{ id: "pdf_net", title: "Chapter_3" }} />);
+  expect(screen.getByRole("radio", { name: /Açık kaynaktan aklımda kalanlar/ })).toBeChecked();
+  await user.type(screen.getByLabelText("Konuyu kendi cümlelerinle yaz"), "TCP üç yollu el sıkışma kullanır.");
+  await user.click(screen.getByRole("button", { name: "Kontrol et" }));
+  expect(api.selfCheck).toHaveBeenLastCalledWith(
+    "course", { text: "TCP üç yollu el sıkışma kullanır.", material_ids: ["pdf_net"] }, expect.any(AbortSignal));
+  expect(await screen.findByText(/Kapsam:/)).toHaveTextContent("Chapter_3");
+
+  await user.click(screen.getByRole("radio", { name: "Tüm ders kaynakları" }));
+  await user.click(screen.getByRole("button", { name: "Kontrol et" }));
+  expect(api.selfCheck).toHaveBeenLastCalledWith(
+    "course", { text: "TCP üç yollu el sıkışma kullanır." }, expect.any(AbortSignal));
+});
+
+test("without an open source the open-source choice is disabled and the whole course is checked", async () => {
+  render(<SelfCheck courseId="course" onOpenSource={vi.fn()} />);
+  const [open, course] = screen.getAllByRole("radio");
+  expect(open).toBeDisabled();
+  expect(course).toBeChecked();
+});
+
+test("a claim not found shows the closest source sentence as something to compare with, not as support, and offers no web search", async () => {
+  const user = userEvent.setup();
+  api.selfCheck.mockResolvedValue({
+    ...result,
+    claims: [{
+      text: "Zaman aşımında cwnd yarıya indirilir.", label: "NOT_IN_SOURCE", related_only: true,
+      sources: [source({ quote: "sets cwnd to 1 MSS" })], missing_terms: [], unmatched_numbers: [], conflict: null,
+    }],
+    skipped: [], summary: { IN_SOURCE: 0, NOT_IN_SOURCE: 1, CONFLICTS: 0, PARTIAL: 0, UNCHECKED: 0, total: 1 },
+  });
+  render(<SelfCheck courseId="course" onOpenSource={vi.fn()} />);
+  await user.type(screen.getByLabelText("Konuyu kendi cümlelerinle yaz"), "Zaman aşımında cwnd yarıya indirilir.");
+  await user.click(screen.getByRole("button", { name: "Kontrol et" }));
+  expect(await screen.findByText(/en yakın cümlesi aşağıda/)).toBeInTheDocument();
+  expect(screen.getByText("Kaynakta yok")).toBeInTheDocument();
+  expect(screen.getByText(/sets cwnd to 1 MSS/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Web'de ara" })).toBeNull();
+  expect(screen.getByRole("button", { name: /Kaynağa git/ })).toBeInTheDocument();
+});

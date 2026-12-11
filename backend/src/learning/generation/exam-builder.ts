@@ -11,11 +11,11 @@ import type { QuizTranscriptPolicy } from "../../config/config";
 import type { KnowledgeService } from "../../knowledge/knowledge.service";
 import type { PrismaService } from "../../prisma/prisma.service";
 import { examStyleHint, type MergedExamProfile } from "../exam-style";
-import type { QuizGenerator } from "../quiz-generator";
+import type { QuizGenerator, Difficulty } from "../quiz-generator";
 import { examItems, planQuestions } from "./question-plan";
 import { RepeatGuard } from "./repeat-guard";
 import { runInBackground, startNote } from "./set-runner";
-import { loadPool, type SourcePool } from "./source-pool";
+import { loadPool, onePoolLanguage, type SourcePool } from "./source-pool";
 import { examTopics, rankParts, TOPIC_NOT_IN_DOCUMENTS, TOPIC_NOT_IN_SOURCES, type PlannedTopic } from "./topic-planner";
 
 export { UNEXPECTED } from "./set-runner";
@@ -30,6 +30,7 @@ export type ExamInput = {
   /** Topics the student wrote: used as written, each bound to the parts that hold it. */
   topics?: string[];
   scope?: any;
+  difficulty?: Difficulty;
 };
 
 /** Topics the student wrote, as written and without repeats, each with the parts that are about it. */
@@ -55,7 +56,7 @@ export class ExamBuilder {
 
   /** Plans the exam and saves it as GENERATING; the questions are written in the background. */
   async create(u: AuthUser, c: string, input: ExamInput) {
-    const pool = await loadPool(this.knowledge, u, c, { scope: input.scope }, this.policy);
+    const pool = onePoolLanguage(await loadPool(this.knowledge, u, c, { scope: input.scope }, this.policy));
     const topics = writtenTopics(input.topics, pool) ?? examTopics(input.profile.topic_terms, pool, input.profile.term_exams);
     const plan = planQuestions(examItems(input.profile, input.count), topics);
     if (!plan.slots.length) throw new ApiError("VALIDATION_ERROR", NOTHING_TO_ASK);
@@ -80,7 +81,7 @@ export class ExamBuilder {
       prisma: this.prisma, id: row.id, plan, pool,
       run: {
         generator: this.generator, user: u, course: c, scope: input.scope,
-        styleHint: examStyleHint(input.profile), guard: new RepeatGuard(), purpose: "EXAM",
+        styleHint: examStyleHint(input.profile), difficulty: input.difficulty, guard: new RepeatGuard(), purpose: "EXAM",
       },
     });
     return row;

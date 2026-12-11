@@ -1316,6 +1316,7 @@ export class KnowledgeService {
     const gate = applyWatchGate(evidence, learning, {
       explainNow: Boolean(body.explain_now),
       videoTarget,
+      question: body.question,
     });
     evidence = gate.evidence;
     const guidance = Boolean(gate.guidance);

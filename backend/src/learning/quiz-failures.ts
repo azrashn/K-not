@@ -20,6 +20,8 @@ export const FAILURE_MESSAGES: Record<string, string> = {
   CALC_DATA_MISSING: "Hesaplama için gereken sayılar soruda verilmemişti.",
   DUPLICATE_STEM: "Soru, daha önce sorulmuş bir soruyla neredeyse aynıydı.",
   DUPLICATE_QUOTE: "Soru, başka bir sorunun dayandığı kaynak cümlesine dayanıyordu.",
+  SECOND_CORRECT_OPTION: "Yanlış seçeneklerden biri de kaynağa göre doğruydu; sorunun iki doğru cevabı olurdu.",
+  OFF_TOPIC: "Sorunun dayandığı kaynak cümlesi istenen konuyla değil, aynı metindeki başka bir konuyla ilgiliydi.",
   BUDGET_EXHAUSTED: "Yerel model için ayrılan süre bu soruya yetmedi.",
   TRUNCATED: "Modelin yanıtı izin verilen uzunluğa ulaştığı için yarıda kesildi.",
   NOT_SELF_CONTAINED: "Soru, görülmeyen bir önceki cümleye bağlı başlıyordu (ör. \"Bu\", \"Ardından\"); tek başına anlaşılmıyordu.",

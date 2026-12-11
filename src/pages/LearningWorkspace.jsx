@@ -394,6 +394,8 @@ export default function LearningWorkspace({ courseId }) {
       if (!signal?.aborted) {
         setCourse(c);
         setMaterials(m.materials);
+        // The open source follows the list: a video opened while "İşleniyor" shows its player once ready.
+        setSelected((s) => (s ? (m.materials.find((x) => x.id === s.id) ?? s) : s));
         setLoading(false);
       }
     },
@@ -950,6 +952,7 @@ export default function LearningWorkspace({ courseId }) {
         </p>
         <SelfCheck
           courseId={courseId}
+          openSource={selected?.status === "READY" ? { id: selected.id, title: selected.title } : null}
           onOpenSource={(e) => {
             // Metin ve sonuç korunur; panel kapanır ki açılan kaynak görünsün.
             setSelfCheckOpen(false);

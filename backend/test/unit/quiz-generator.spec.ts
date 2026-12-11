@@ -216,3 +216,17 @@ describe('failure texts and quality labels', () => {
     expect(qualityState(undefined)).toBe('LEGACY_NOT_REVIEWED');
   });
 });
+
+describe('difficulty', () => {
+  test.each(['easy', 'hard'])('%s is sent to the ai-service', async (difficulty) => {
+    const { generator, ai } = setup(ok([mcq()]));
+    await generator.generate(USER, 'c', request([{ kind: 'MULTIPLE_CHOICE' }], { difficulty }));
+    expect(ai.call.mock.calls[0][2].body.difficulty).toBe(difficulty);
+  });
+
+  test.each([undefined, 'medium'])('%s leaves the request as it was', async (difficulty) => {
+    const { generator, ai } = setup(ok([mcq()]));
+    await generator.generate(USER, 'c', request([{ kind: 'MULTIPLE_CHOICE' }], { difficulty }));
+    expect(ai.call.mock.calls[0][2].body).not.toHaveProperty('difficulty');
+  });
+});

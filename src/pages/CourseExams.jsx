@@ -6,56 +6,83 @@ import { PageFrame, Btn } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
 import { PageTitle, EmptyState } from "../components/ProductUI";
 import { videoErrorText } from "../lib/video";
-import { describeExamStyle, examStyleProblem } from "../lib/exam-style";
+import { describeExamAsks, describeExamStyle, examStyleProblem } from "../lib/exam-style";
+import { DIFFICULTY_CHOICES, DIFFICULTY_NOTE, HARD_NOTE } from "../lib/difficulty";
 import {
-  EXAM_STYLES_MAX, KIND_LABELS, OPTION_LETTERS, averageExamCount, examFormProblem, examStatusText, fileProblem,
+  EXAM_STYLES_MAX, KIND_LABELS, OPTION_LETTERS, SECTION_RULES, averageExamCount, examFormProblem, examSections, examStatusText, fileProblem,
   topicsFromText,
 } from "../lib/exam";
 
 // The exam as printed paper. The same component is shown on screen and, while printing, as a copy
 // outside the app shell (the shell clips content to the window, which would cut the paper).
 function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
+  const sections = examSections(exam.questions);
+  // The key follows the paper's order, not the order the questions were written in.
+  const order = new Map(sections.flatMap((sec) => sec.items).map((q, i) => [q.id, i]));
+  const keyRows = answerKey ? [...answerKey.key].sort((x, y) => (order.get(x.quiz_id) ?? 999) - (order.get(y.quiz_id) ?? 999)) : [];
   return (
     <div className={printOnly ? "exam-print-sheet" : "exam-sheet"}>
       <h1 className="exam-sheet-title">{exam.title}</h1>
-      <p className="exam-sheet-meta">Ad Soyad: ______________________ Tarih: ____________</p>
-      <ol className="exam-questions">
-        {(exam.questions || []).map((q) => (
-          <li key={q.id}>
-            {q.available === false ? (
-              !printOnly && <p className="product-note">Bu sorunun kaynağı kaldırıldı veya değişti; soru gösterilmiyor.</p>
-            ) : (
-              <>
-                <p className="exam-stem">{q.question}</p>
-                {q.options?.length > 0 && (
-                  <ul className="exam-options">
-                    {q.options.map((o, i) => (
-                      <li key={i}>{OPTION_LETTERS[i]}) {o}</li>
-                    ))}
-                  </ul>
+      <dl className="exam-sheet-meta">
+        <div><dt>Ad Soyad</dt><dd /></div>
+        <div><dt>Öğrenci No</dt><dd /></div>
+        <div><dt>Tarih</dt><dd /></div>
+        <div><dt>Süre</dt><dd /></div>
+        <div><dt>Puan</dt><dd /></div>
+      </dl>
+      <p className="exam-sheet-rules">
+        {exam.questions?.length || 0} soru. Her bölümün başındaki yönergeyi okuyun; cevapları kâğıdın üzerine yazın.
+      </p>
+      {sections.map((sec, n) => (
+        <section key={sec.kind} className="exam-section" aria-label={SECTION_RULES[sec.kind]?.[0] || "Diğer sorular"}>
+          {SECTION_RULES[sec.kind] && (
+            <header className="exam-section-head">
+              <h2>Bölüm {n + 1} · {SECTION_RULES[sec.kind][0]}</h2>
+              <p>{SECTION_RULES[sec.kind][1]}</p>
+            </header>
+          )}
+          <ol className="exam-questions">
+            {sec.items.map((q) => (
+              <li key={q.id}>
+                {q.available === false ? (
+                  !printOnly && <p className="product-note">Bu sorunun kaynağı kaldırıldı veya değişti; soru gösterilmiyor.</p>
+                ) : (
+                  <>
+                    <p className="exam-stem">
+                      {q.question}
+                      <span className="exam-points" aria-hidden="true">( ___ puan)</span>
+                    </p>
+                    {q.options?.length > 0 && (
+                      <ul className="exam-options">
+                        {q.options.map((o, i) => (
+                          <li key={i}>{OPTION_LETTERS[i]}) {o}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {!q.options?.length && (
+                      <div className="exam-lines" aria-hidden="true"><i /><i /></div>
+                    )}
+                    {!printOnly && (
+                      <p className="exam-meta">
+                        <span className="source-badge">{KIND_LABELS[q.kind] || q.kind}</span>
+                        {q.source?.title && <span className="source-badge"> · {q.source.title}</span>}
+                        <button type="button" className="product-link" onClick={() => navigate(`/dersler/${courseId}/quiz`, { quizId: q.id })}>
+                          Bu soruyu çöz
+                        </button>
+                      </p>
+                    )}
+                  </>
                 )}
-                {!q.options?.length && (
-                  <div className="exam-lines" aria-hidden="true"><i /><i /></div>
-                )}
-                {!printOnly && (
-                  <p className="exam-meta">
-                    <span className="source-badge">{KIND_LABELS[q.kind] || q.kind}</span>
-                    {q.source?.title && <span className="source-badge"> · {q.source.title}</span>}
-                    <button type="button" className="product-link" onClick={() => navigate(`/dersler/${courseId}/quiz`, { quizId: q.id })}>
-                      Bu soruyu çöz
-                    </button>
-                  </p>
-                )}
-              </>
-            )}
-          </li>
-        ))}
-      </ol>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
       {answerKey && (
         <section className="exam-key" {...(printOnly ? {} : { "aria-label": "Cevap anahtarı" })}>
           <h2>Cevap anahtarı</h2>
           <ol>
-            {answerKey.key.map((k) => (
+            {keyRows.map((k) => (
               <li key={k.quiz_id}>
                 {k.available === false ? (
                   "Kaynak kaldırıldı"
@@ -95,7 +122,8 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
     [count, setCount] = useState(5),
     // Until the student types a size, it follows the average of the selected exams.
     [countTouched, setCountTouched] = useState(false),
-    [topicsText, setTopicsText] = useState("");
+    [topicsText, setTopicsText] = useState(""),
+    [difficulty, setDifficulty] = useState("medium");
   const alive = useRef(true);
   const selected = styles.filter((s) => styleIds.includes(s.id));
 
@@ -226,6 +254,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
         exam_style_ids: styleIds,
         count: Number(count),
         ...(topics.length ? { topics } : {}),
+        ...(difficulty !== "medium" ? { difficulty } : {}),
       });
       setExams((list) => [created, ...list]);
       setExam({ ...created, questions: [] });
@@ -330,6 +359,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
               <div key={s.id} className="resume-row">
                 <strong>{s.name}</strong>
                 <small>{describeExamStyle(s.profile)}</small>
+                {describeExamAsks(s.profile) && <small>{describeExamAsks(s.profile)}</small>}
                 <button type="button" className="product-link" onClick={() => removeStyle(s.id)}>
                   Stili sil
                 </button>
@@ -362,6 +392,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                         {describeExamStyle(s.profile, { withCount: false }) && (
                           <small className="exam-style-summary">{describeExamStyle(s.profile, { withCount: false })}</small>
                         )}
+                        {describeExamAsks(s.profile) && <small className="exam-style-summary">{describeExamAsks(s.profile)}</small>}
                       </span>
                       <span className="exam-style-count">{s.profile?.question_count ?? 0} soru</span>
                     </label>
@@ -389,6 +420,22 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                 }}
               />
             </label>
+            <label>
+              Zorluk
+              <select
+                aria-label="Zorluk"
+                disabled={busy}
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value)}
+              >
+                {Object.entries(DIFFICULTY_CHOICES).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {difficulty !== "medium" && <p className="product-note">{DIFFICULTY_NOTE}{difficulty === "hard" && ` ${HARD_NOTE}`}</p>}
             <label>
               Konular (satır başına bir konu, isteğe bağlı)
               <textarea aria-label="Konular" rows={3} value={topicsText} disabled={busy} placeholder="Boş bırakırsan sınavdaki sık terimler kullanılır" onChange={(e) => setTopicsText(e.target.value)} />

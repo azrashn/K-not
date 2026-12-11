@@ -63,3 +63,35 @@ test("explain now uses all evidence", () => {
   const r = applyWatchGate(ev, [learn("w", "WATCHED"), learn("later", "UNWATCHED")], { explainNow: true, videoTarget: true });
   expect(r).toEqual({ evidence: ev, withheld: [], guidance: null });
 });
+
+const spoken = (id: string, start: number, text: string) => ({ ...video(id, start), text });
+const intro = spoken("intro", 20000, "Hepsinde sorunun kralı var. Sorunu nasıl güzelteceğim, değişken değiştireceksiniz.");
+const second = spoken("second", 202000, "Türevine yedi, yedi yok. Yediye çarptım, yediye de böldüm.");
+
+test("V1: a question about an unwatched section is guided, not answered from the intro", () => {
+  const r = applyWatchGate([intro, second], [learn("intro", "WATCHED"), learn("second", "UNWATCHED")],
+    { explainNow: false, videoTarget: true, question: "İkinci soruda hoca neden 7 ile çarpıp bölüyor?" });
+  expect(r.guidance).toEqual({ state: "UNWATCHED", message: LEARNING_GUIDANCE.UNWATCHED });
+  expect(r.withheld.map((w) => w.source_id)).toEqual(["second"]);
+});
+
+test("VY1 stays fixed: a question about the watched section is answered", () => {
+  const r = applyWatchGate([intro, second], [learn("intro", "WATCHED"), learn("second", "UNWATCHED")],
+    { explainNow: false, videoTarget: true, question: "Hoca sorunun kralı var derken ne demek istiyor?" });
+  expect(r.guidance).toBeNull();
+  expect(r.evidence.map((e) => e.id)).toEqual(["intro"]);
+});
+
+test("one stray unwatched word does not outweigh the watched ones", () => {
+  const later = spoken("later", 90000, "Bu sorunu düzelteceksiniz, değişken değiştirme.");
+  const r = applyWatchGate([intro, later], [learn("intro", "WATCHED"), learn("later", "PARTIALLY_WATCHED")],
+    { explainNow: false, videoTarget: true, question: "Sorunun kralı ne, nasıl düzeltiyoruz?" });
+  expect(r.guidance).toBeNull();
+});
+
+test("explain now still answers a question about an unwatched section", () => {
+  const r = applyWatchGate([intro, second], [learn("intro", "WATCHED"), learn("second", "UNWATCHED")],
+    { explainNow: true, videoTarget: true, question: "Hoca neden 7 ile çarpıp bölüyor?" });
+  expect(r.guidance).toBeNull();
+  expect(r.evidence).toHaveLength(2);
+});

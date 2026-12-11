@@ -85,15 +85,19 @@ function score(topicWords: string[], part: SourcePart): { found: number; hits: n
 export function rankParts(topic: string, parts: SourcePart[], retrieved: string[] = []): SourcePart[] {
   const topicWords = contentWords(topic);
   const rank = new Map(retrieved.map((id, i) => [id, i]));
-  return parts
-    .map((p) => {
-      const s = score(topicWords, p);
-      const r = rank.get(p.id);
-      // Share of the topic's words found, plus up to 0.5 for the search rank.
-      const value = (topicWords.length ? s.found / topicWords.length : 0) + (r === undefined ? 0 : 0.5 * (1 - r / (rank.size + 1)));
-      return { p, value, hits: s.hits };
-    })
-    .filter((x) => x.value > 0)
+  const ranked = parts.map((p) => {
+    const s = score(topicWords, p);
+    const r = rank.get(p.id);
+    // Share of the topic's words found, plus up to 0.5 for the search rank.
+    const value = (topicWords.length ? s.found / topicWords.length : 0) + (r === undefined ? 0 : 0.5 * (1 - r / (rank.size + 1)));
+    return { p, value, hits: s.hits, found: s.found };
+  });
+  // When some part names the topic, a part the search returned without naming it is another subject
+  // (retest Y1: the AVL "Karmaşıklık Özeti" slide was retrieved for "karma tabloları" and gave a
+  // "Kümeleme analizi" question). The search alone counts only when no part names the topic.
+  const named = ranked.some((x) => x.found > 0);
+  return ranked
+    .filter((x) => x.value > 0 && (!named || x.found > 0))
     .sort((a, b) => b.value - a.value || b.hits - a.hits || a.p.order - b.p.order)
     .map((x) => x.p);
 }
@@ -105,6 +109,31 @@ export function quizTopic(topic: string, pool: SourcePool, retrieved: string[] =
   if (!parts.length)
     throw new ApiError("VALIDATION_ERROR", pool.transcriptsLeftOut ? TOPIC_NOT_IN_DOCUMENTS : TOPIC_NOT_IN_SOURCES);
   return { label, parts };
+}
+
+/** A pair of numbers with no common factor: stepping through n positions by `stride` visits each exactly once. */
+function coprimeStride(n: number): number {
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  for (let s = Math.max(1, Math.round(n * 0.618)); s < n * 2; s++) if (gcd(s, n) === 1) return s;
+  return 1;
+}
+
+/**
+ * Topics for a quiz whose topic was left empty: every part of the pool (headings first, as for an exam), in an
+ * order that spreads the first questions over the whole material instead of taking them from its first pages.
+ * The starting point is random, so asking twice does not give the same questions.
+ */
+export function mixedTopics(pool: SourcePool, random: () => number = Math.random): PlannedTopic[] {
+  const topics = examTopics([], pool);
+  const n = topics.length;
+  if (n < 3) return topics;
+  return spreadOrder(n, Math.floor(random() * n)).map((i) => topics[i]);
+}
+
+/** Every index 0..n-1 once, starting at `start`, in steps that spread the first few over the whole range. */
+export function spreadOrder(n: number, start = 0): number[] {
+  const stride = coprimeStride(n);
+  return Array.from({ length: n }, (_, i) => (start + i * stride) % n);
 }
 
 /** Round-robin over materials, so one long document does not provide every topic first. */

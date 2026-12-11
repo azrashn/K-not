@@ -9,7 +9,7 @@ import type { ExamProfile } from "../exam-style";
 import type { SourcePart } from "./source-pool";
 import type { PlannedTopic } from "./topic-planner";
 
-export type PlanItem = { kind: QuestionKind | "CLOZE"; variant?: "CALCULATION" };
+export type PlanItem = { kind: QuestionKind | "CLOZE" | "MATCHING"; variant?: "CALCULATION" };
 export type PlannedSlot = { slot: number; kind: PlanItem["kind"]; variant?: "CALCULATION"; topic: string; part: SourcePart };
 export type QuestionPlan = {
   slots: PlannedSlot[];
@@ -22,7 +22,9 @@ export type QuestionPlan = {
 
 export const QUIZ_COUNT_MIN = 1;
 export const QUIZ_COUNT_MAX = 15;
-export const QUIZ_KINDS = ["MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN"] as const;
+export const QUIZ_KINDS = ["MULTIPLE_CHOICE", "TRUE_FALSE", "CLOZE", "SHORT_ANSWER", "OPEN", "MATCHING"] as const;
+/** A matching question takes four sentences: it needs a part with room for two questions, and uses all of it. */
+export const MATCHING_MIN_SENTENCES = 6;
 export type QuizKindChoice = (typeof QUIZ_KINDS)[number] | "MIXED";
 /** "Karışık": the kinds in turn, starting with the quickest to answer. */
 export const MIXED_ORDER: PlanItem["kind"][] = ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "OPEN", "CLOZE"];
@@ -62,7 +64,9 @@ export function planQuestions(items: PlanItem[], topics: PlannedTopic[], forTopi
   let cursor = 0;
 
   const pick = (item: PlanItem): { t: number; part: SourcePart } | null => {
-    const tries = item.variant === "CALCULATION" ? [(p: SourcePart) => hasNumbers(p.text), () => true] : [() => true];
+    const tries = item.variant === "CALCULATION" ? [(p: SourcePart) => hasNumbers(p.text), () => true]
+      : item.kind === "MATCHING" ? [(p: SourcePart) => p.sentences >= MATCHING_MIN_SENTENCES && !used.has(p.key)]
+      : [() => true];
     for (const fits of tries)
       for (const round of [1, 2])
         for (let i = 0; i < topics.length; i++) {
@@ -76,7 +80,7 @@ export function planQuestions(items: PlanItem[], topics: PlannedTopic[], forTopi
   for (const item of items) {
     const found = pick(item);
     if (!found) break; // nothing left: every later item would fail the same way
-    used.set(found.part.key, (used.get(found.part.key) ?? 0) + 1);
+    used.set(found.part.key, item.kind === "MATCHING" ? found.part.capacity : (used.get(found.part.key) ?? 0) + 1);
     cursor = found.t + 1;
     slots.push({ slot: slots.length, kind: item.kind, ...(item.variant ? { variant: item.variant } : {}), topic: topics[found.t].label, part: found.part });
   }

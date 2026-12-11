@@ -16,7 +16,8 @@ test('a quiz option radio is not stretched by the generic form input rule', () =
 
 test('exam questions are numbered by a counter, because the grid layout drops the list numbers', () => {
   const list = css.match(/\.exam-questions \{([^}]*)\}/)[1]
-  expect(list).toMatch(/counter-reset: exam-q/)
+  // one counter per paper, so the numbers continue across the sections
+  expect(css.match(/\.exam-sheet,\s*\.exam-print-sheet \{([^}]*)\}/)[1]).toMatch(/counter-reset: exam-q/)
   expect(list).toMatch(/list-style: none/)
   expect(css).toMatch(/\.exam-questions > li \{[^}]*counter-increment: exam-q/)
   expect(css).toMatch(/\.exam-questions > li::before \{[^}]*content: counter\(exam-q\) "\."/)
