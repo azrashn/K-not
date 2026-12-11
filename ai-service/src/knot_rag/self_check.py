@@ -22,6 +22,7 @@ from pydantic import Field
 from knot_rag.claim_check import LIGHT_WORDS, MIN_TERMS, check_claim
 from knot_rag.text import NEGATION_WORDS, STOPWORDS, content_tokens, fold, has_negation, normalize_text, numbers, stem, stem_in, stem_set
 from knot_rag import self_check_glossary as glossary
+from knot_rag.self_check_denial import compounds, explicit_conflict
 from knot_rag.self_check_judge import judge, judge_enabled
 from knot_rag.self_check_rules import RULE_KINDS, direction_confirmed, roles as claim_roles, rule_conflict
 from knot_rag.self_check_norm import canon, is_readable, polar_word_present, polar_words, repair_ocr, slide_units as _sentences
@@ -49,6 +50,8 @@ PARTIAL_MIN_COVERAGE = 0.6
 PARTIAL_MAX_MISSING = 2
 
 _GOOD = ("SUPPORTED", "ANCHORED")
+# "always" and "only" turn a statement into a stronger one: they are never forgiven as rephrasing.
+_ABSOLUTE = re.compile(r"(?<![a-z])(?:always|only|her zaman|daima|yalnizca|sadece)(?![a-z])")
 _ACRONYM_RE = re.compile(r"(?<![A-Za-z])[A-Z][A-Z0-9]{1,9}(?![A-Za-z])")
 _FOLD = str.maketrans("çğıöşüâîûÇĞİÖŞÜ", "cgiosuaiuCGIOSU")
 _BULLET = re.compile(r"^\s*(?:[-–—•*▪●◦·]|\d{1,2}[.)])\s+")
@@ -144,10 +147,14 @@ def _windows(passage: str) -> list[tuple[str, int]]:
 
 def _best_in(claim: str, lines: list[str]) -> str:
     """The unit of `lines` that shares the most words with the claim."""
-    claim_stems = {stem(t) for t in _claim_words(claim)}
-    best, score = "", (-1, 0)
+    words = _claim_words(claim)
+    claim_stems = {stem(t) for t in words}
+    # a line about the opposite ("unreliable ..." for "reliable") is the worst quote for the claim
+    opposites = [prefix + w for w in words if len(w) >= 5 for prefix in ("un", "non")]
+    best, score = "", (-10, 0)
     for line in lines:
-        overlap = len(claim_stems & stem_set(line))
+        folded = fold(line)
+        overlap = len(claim_stems & stem_set(line)) - (3 if any(o in folded for o in opposites) else 0)
         # equal overlap: prefer a real sentence/bullet over a bare heading ("TCP 3-way handshake")
         key = (overlap, min(len(line.split()), 8))
         if key > score:
@@ -328,6 +335,11 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
     if not evidence:
         return {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None}
     claim = canon(claim)  # compared in the same form as the source: number words become digits
+    stated = explicit_conflict(claim, evidence)
+    if stated:
+        conflict, quote, e = stated
+        return {"label": "CONFLICTS", "sources": [{**_source(e, quote, claim), "quote": _short(quote, QUOTE_CHARS)}],
+                "missing_terms": [], "unmatched_numbers": [], "conflict": conflict}
     vocabulary = {w.translate(_FOLD).lower() for w in re.findall(r"[^\W\d_]{3,}", claim)}
     vocabulary |= {w[:-4] for w in vocabulary if w.endswith("less") and len(w) >= 8}  # "connection" for "connectionless"
     all_numbers: set[str] = set()
@@ -366,7 +378,11 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
                     continue
                 support = {"label": "SUPPORTED", "reason": "WORDS_FOUND_IN_SOURCE", "coverage": 1.0,
                            "missing_terms": [], "unmatched_numbers": [], "negation_mismatch": False}
-            missing_quantity = sorted(_complexities(claim) - _complexities(window))
+            absolute = [w for w in _ABSOLUTE.findall(fold(claim)) if size == 0 or w not in fold(window)]
+            if support["label"] in _GOOD and absolute:
+                support = {**support, "label": "PARTIAL", "reason": "ABSOLUTE_NOT_IN_SOURCE",
+                           "missing_terms": [*support.get("missing_terms", []), *absolute]}
+            missing_quantity = sorted((_complexities(claim) | compounds(claim)) - (_complexities(window) | compounds(window)))
             if support["label"] in _GOOD and missing_quantity:
                 support = {**support, "label": "PARTIAL", "reason": "NUMBER_NOT_IN_SOURCE",
                            "unmatched_numbers": [*support.get("unmatched_numbers", []), *missing_quantity]}
