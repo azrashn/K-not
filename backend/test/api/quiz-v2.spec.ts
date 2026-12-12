@@ -280,7 +280,15 @@ test("every body the practice screen can send passes validation (no 'The request
   const sent = h.ai.calls("POST", "/api/v1/knowledge/quiz").map((c) => c.body.difficulty);
   expect(sent.slice(0, 3)).toEqual([undefined, "easy", "hard"]);
   // A set with a difficulty is accepted too (202).
-  await h.http().post(base()).set(ayse).send(screenBody({ kind: "MIXED", count: 2, difficulty: "hard" })).expect(202);
+  const started = await h.http().post(base()).set(ayse).send(screenBody({ kind: "MIXED", count: 2, difficulty: "hard" })).expect(202);
+  // It is written in the background: wait for it, or it outlives the test and its database pool keeps Jest open.
+  let set: any;
+  for (let i = 0; i < 60; i++) {
+    set = (await h.http().get(`/courses/${h.world.courses.vy}/quiz-sets/${started.body.id}`).set(ayse).expect(200)).body;
+    if (set.status !== "GENERATING") break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  expect(set.status).toBe("READY");
   // The pipe still refuses what the screen never sends, naming the field.
   const bad = await h.http().post(base()).set(ayse).send({ ...screenBody(), difficulty: "extreme", level: 3 }).expect(422);
   expect(bad.body.error.code).toBe("VALIDATION_ERROR");
