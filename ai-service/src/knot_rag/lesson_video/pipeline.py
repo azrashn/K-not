@@ -92,6 +92,8 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
 
         chapters = timeline.chapters
         page_chapters = [c for c in chapters if c["kind"] == "page"]
+        for chapter, beat in zip(page_chapters, script.beats, strict=True):
+            chapter["title"] = beat.say   # the narrated sentence itself, never a heading of its own
         meta = {
             "duration_ms": timeline.duration_ms, "beats": len(script.beats), "dropped": len(script.dropped),
             "dropped_detail": script.dropped, "lang": script.requested_lang, "voice_lang": script.voice_lang,
