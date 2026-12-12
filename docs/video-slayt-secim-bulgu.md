@@ -18,7 +18,7 @@ Yollar: `LV` = `ai-service/src/knot_rag/lesson_video`, `RAG` = `ai-service/src/k
 
 ## 2. Prototip sonuçları
 
-Kural: bölgenin **kendi** metni cümleyi taşımalı ve kutu yeniden okununca aynı metin çıkmalı. Yoksa tam sayfa + satır işareti; sayfa da desteklemiyorsa sahne yok. Puan üretilmez. Görüntüler: `ai-service/evaluation/prototypes/slide_region/output/`.
+Kural: bölgenin **kendi** metni cümleyi taşımalı ve kutu yeniden okununca aynı metin çıkmalı. Yoksa tam sayfa + satır işareti; sayfa da desteklemiyorsa sahne yok. Puan üretilmez. Görüntüler: `ai-service/evaluation/prototypes/slide_region/output/`. Bunların üretildiği `sample/slides.pdf` proje kuralı gereği repoda yoktur; `make_slides.py` ile (Docker + `knot-office-renderer`) üretilir.
 
 | Slayt | Bölge doğrulandı | Tam sayfaya düştü | Sahne yok |
 |---|---|---|---|

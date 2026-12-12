@@ -24,7 +24,14 @@ def poppler_reads_the_sample() -> bool:
         return False
 
 
-needs_poppler = pytest.mark.skipif(not poppler_reads_the_sample(), reason="Poppler not installed")
+def why_no_sample() -> str | None:
+    if not PDF.is_file():   # project rule: no PDF is committed outside tests/ingest/fixtures
+        return "sample/slides.pdf repoda yok; make_slides.py ile üretilir"
+    return None if poppler_reads_the_sample() else "Poppler not installed"
+
+
+NO_SAMPLE = why_no_sample()
+needs_sample = pytest.mark.skipif(NO_SAMPLE is not None, reason=NO_SAMPLE or "")
 
 
 def page(*rows) -> "sr.PageText":
@@ -103,7 +110,7 @@ def test_the_result_holds_no_score():
     assert len(json.loads(text)["sahneler"]) == len(sr.SCENES)
 
 
-@needs_poppler
+@needs_sample
 @pytest.mark.parametrize("name, expected", [
     ("a1-tek-satir", sr.REGION), ("a2-iki-satira-bolunen", sr.REGION), ("a3-iki-yerde", sr.FALLBACK), ("a4-ayri-maddelerden", sr.FALLBACK),
     ("a5-kaynakta-yok", sr.NO_SCENE), ("b1-tablo-satiri", sr.REGION), ("b2-sekil-kutusu", sr.REGION), ("b3-yanlis-satir-karisimi", sr.FALLBACK)])
@@ -116,20 +123,20 @@ def test_sample_slides_with_a_text_layer(tmp_path, name, expected):
     assert (tmp_path / "x.png").is_file() == (expected != sr.NO_SCENE)
 
 
-@needs_poppler
+@needs_sample
 def test_a_scanned_slide_without_ocr_gives_no_scene_and_says_why():
     result, _ = sr.decide("Son eklenen eleman ilk çıkar.", PDF, 3, SETTINGS, None)
     assert result["sonuc"] == sr.NO_SCENE and "OCR" in result["neden"]
 
 
-@needs_poppler
 @pytest.mark.skipif(sr.ocr_engine() is None, reason="Tesseract / RapidOCR not installed")
+@needs_sample
 def test_a_scanned_slide_with_ocr_gives_a_checked_region():
     result, _ = sr.decide("Son eklenen eleman ilk çıkar.", PDF, 3, SETTINGS, sr.ocr_engine())
     assert result["sonuc"] == sr.REGION and result["metin_kaynagi"].startswith("ocr:")
 
 
-@needs_poppler
+@needs_sample
 def test_a_rotated_page_is_caught_by_the_scale_check(tmp_path):
     from pypdf import PdfWriter
 

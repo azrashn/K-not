@@ -26,6 +26,8 @@ Depodaki `output/` RapidOCR 3.10.1 ile üretildi. Tesseract yolu (TSV kutuları)
 
 `make_slides.py` üretir (üçüncü taraf materyal yok): 1 metin ağırlıklı, 2 tablo + şekil, 3 görüntü olarak gömülü eğik ve
 lekeli metin. `sample/slides.pdf`, ürünün kendi dönüştürme yoluyla (`visuals.source_pdf`) yazılmıştır.
+Proje kuralı gereği bu PDF repoda yoktur; `make_slides.py` ile (Docker + `knot-office-renderer`) üretilir. `output/`
+görüntüleri bu PDF'ten üretildi.
 Cümleler `slide_region.py` içindeki `SCENES` listesinde elle yazılıdır; model çağrılmaz.
 
 ## Sonuçlar (`output/sonuc.json`)
