@@ -244,3 +244,45 @@ test("a question without a topic is written from the chosen sources; a set is na
   await h.http().post(base()).set(ayse).send({ topic: "Evaporation", kind: "MULTIPLE_CHOICE" }).expect(201);
   expect(h.ai.calls("POST", "/api/v1/knowledge/search").length).toBeGreaterThan(0);
 });
+
+/** The body CourseQuiz.jsx start() sends, built the same way (src/pages/CourseQuiz.jsx). */
+const screenBody = (o: { topic?: string; kind?: string; scope?: any; count?: number; examStyleId?: string; difficulty?: string } = {}) => ({
+  topic: (o.topic ?? "").trim(),
+  kind: o.kind ?? "MULTIPLE_CHOICE",
+  scope: o.scope ?? { mode: "course" },
+  watched_only: false,
+  ...((o.count ?? 1) > 1 ? { count: o.count } : {}),
+  ...(o.examStyleId ? { exam_style_id: o.examStyleId } : {}),
+  ...((o.difficulty ?? "medium") !== "medium" ? { difficulty: o.difficulty } : {}),
+});
+
+test("every body the practice screen can send passes validation (no 'The request is invalid.')", async () => {
+  h.ai.on("POST", "/api/v1/knowledge/quiz", (r) => ({
+    status: 200, body: { engine: "v2", questions: r.body.items.map((it: any, slot: number) => v2Question(slot, it.kind)), failures: [], timing: {} },
+  }));
+  const ayse = await h.as("ayse");
+  const style = await h.http().post(`/courses/${h.world.courses.vy}/exam-styles`).set(ayse)
+    .send({ name: "Vize", text: "1. Which process changes water to vapour? Explain." }).expect(201);
+  const bodies = [
+    screenBody(),
+    screenBody({ difficulty: "easy" }),
+    screenBody({ difficulty: "hard" }),
+    screenBody({ topic: "  Evaporation  ", difficulty: "hard" }),
+    screenBody({ scope: { mode: "selected", material_ids: ["file_water-notes"] }, difficulty: "easy" }),
+    screenBody({ examStyleId: style.body.id, difficulty: "easy" }),
+    screenBody({ topic: "e".repeat(200) }),
+  ];
+  for (const body of bodies) {
+    const r = await h.http().post(base()).set(ayse).send(body);
+    expect({ body, status: r.status, errors: r.body?.error?.details?.errors }).toEqual({ body, status: 201, errors: undefined });
+  }
+  // The chosen difficulty reaches the model; "medium" is the default and is not sent.
+  const sent = h.ai.calls("POST", "/api/v1/knowledge/quiz").map((c) => c.body.difficulty);
+  expect(sent.slice(0, 3)).toEqual([undefined, "easy", "hard"]);
+  // A set with a difficulty is accepted too (202).
+  await h.http().post(base()).set(ayse).send(screenBody({ kind: "MIXED", count: 2, difficulty: "hard" })).expect(202);
+  // The pipe still refuses what the screen never sends, naming the field.
+  const bad = await h.http().post(base()).set(ayse).send({ ...screenBody(), difficulty: "extreme", level: 3 }).expect(422);
+  expect(bad.body.error.code).toBe("VALIDATION_ERROR");
+  expect(bad.body.error.details.errors).toEqual(expect.arrayContaining(["property level should not exist", expect.stringContaining("difficulty")]));
+});
