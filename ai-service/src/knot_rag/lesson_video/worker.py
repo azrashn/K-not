@@ -102,8 +102,10 @@ class Worker:
         """One video. A failing external voice either fails the job or, when LESSON_VIDEO_TTS_FALLBACK=piper,
         redoes the whole video with Piper (one voice per video) and records why in the result."""
         job = self.store.get(job_id)
+        choice = job["request"].get("voice", "standard")   # V1d; jobs from before it have no voice: standard
         try:
-            return produce(job, self.s, self.factory(), self.store, progress)
+            services = self.factory() if choice == "standard" else self.factory(choice=choice)
+            return produce(job, self.s, services, self.store, progress)
         except VoiceProviderError as exc:
             if self.voice.fallback != "piper" or not self.voice.is_external:
                 raise

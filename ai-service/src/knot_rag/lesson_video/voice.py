@@ -22,14 +22,15 @@ import logging
 import os
 import threading
 import wave
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 import httpx
 
 from knot_rag.config import LLMSettings
 from knot_rag.generation.providers.policy import ExternalCallsNotApproved
-from knot_rag.tts.cache import AudioCache, wav_duration_ms
+from knot_rag.tts.ahenk_voice import AHENK_VOICE
+from knot_rag.tts.cache import AudioCache, CachedAudio, wav_duration_ms
 from knot_rag.tts.engine import RoutingSynthesizer
 from knot_rag.tts.piper_voice import TtsUnavailable
 from knot_rag.tts.settings import TtsSettings
@@ -117,6 +118,26 @@ def external_blockers(voice: VoiceSettings, llm: LLMSettings | None = None) -> l
     if not api_key():
         out.append("GEMINI_KEY_MISSING")
     return out
+
+
+# --- Voice choice per video (V1d) -----------------------------------------------------------------------
+
+# "standard": the voice this installation is set up with (LESSON_VIDEO_TTS_PROVIDER / TTS_VOICE_TR).
+# "ahenk-cep": the local Ahenk Cep voice for Turkish speech; English speech stays on the Piper English voice.
+VOICE_CHOICES = ("standard", AHENK_VOICE)
+AHENK_CREDIT = "Ahenk Cep, Ahenk, CC BY 4.0"
+# About five seconds of speech, so a student can hear a voice before asking for a video.
+PREVIEW_TEXT = {
+    "tr": "Merhaba. Ders videolarındaki anlatımı bu ses okuyacak. Dinleyip seçebilirsin.",
+    "en": "Hello. This voice will read the narration of your lesson videos.",
+}
+
+
+def settings_for_choice(choice: str, voice: VoiceSettings, tts: TtsSettings) -> tuple[VoiceSettings, TtsSettings]:
+    """The voice and TTS settings one video uses. Ahenk is local: no external provider, no fallback."""
+    if choice == AHENK_VOICE:
+        return replace(voice, provider="piper", fallback="none"), replace(tts, voice_tr=AHENK_VOICE)
+    return voice, tts
 
 
 # --- Piper ---------------------------------------------------------------------------------------------
@@ -275,6 +296,10 @@ class CachedNarrator:
         return {"provider": self.provider.name, "voice": self.provider.voice_id(lang)}
 
     def clip(self, text: str, lang: str) -> bytes:
+        return self.cached(text, lang).path.read_bytes()
+
+    def cached(self, text: str, lang: str) -> CachedAudio:
+        """The cached clip itself (its key is what a signed audio URL points at)."""
         if not self.cfg.configured:
             raise TtsUnavailable("TTS_KEY_SECRET is not configured")
         if self._cache is None:
@@ -288,11 +313,15 @@ class CachedNarrator:
         spoken = speakable(text, lang)
         voice = self.provider.voice_id(lang)
         # The key already holds provider + model + voice for Gemini; Piper keeps its bare voice name.
-        return self._cache.get_or_create(spoken, voice, _Adapter()).path.read_bytes()
+        return self._cache.get_or_create(spoken, voice, _Adapter())
 
 
 def make_narrator(voice: VoiceSettings, tts: TtsSettings | None = None, provider: str | None = None,
-                  llm: LLMSettings | None = None, client: httpx.Client | None = None) -> CachedNarrator:
+                  llm: LLMSettings | None = None, client: httpx.Client | None = None,
+                  choice: str = "standard") -> CachedNarrator:
+    if choice == AHENK_VOICE:
+        base = tts or TtsSettings()
+        return CachedNarrator(PiperProvider(replace(base, voice_tr=AHENK_VOICE)), base)
     chosen = provider or voice.provider
     if chosen == "piper":
         return CachedNarrator(PiperProvider(tts), tts)
