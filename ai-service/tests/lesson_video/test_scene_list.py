@@ -27,7 +27,7 @@ FIXTURE = json.loads((TESTS / "contract" / "lesson_video_chapters_response.json"
 PAGES = FIXTURE["input"]["pages"]
 KEY = "c" * 64
 FIELDS = {"scene", "kind", "material_id", "page", "label", "start_ms", "end_ms", "line_text"}
-NEW_FIELDS = {"title", "support_label", "support_reason"}   # page scenes only
+NEW_FIELDS = {"title", "support_label", "support_reason", "region"}   # page scenes only
 
 
 class Narrator:
@@ -67,6 +67,10 @@ def sample(tmp_path, monkeypatch):
         Image.new("RGB", (600, 800), "white").save(out)
         return out, PageView(0.0, 0.0, 1.0)
 
+    def reread(pdf, page, boxes):   # what Poppler would read inside the rectangles
+        return " ".join(l.text for x0, y0, x1, y1 in boxes for l in lines[page].lines if x0 <= l.x0 and y0 <= l.y0 and l.y1 <= y1)
+
+    monkeypatch.setattr(pipeline.region, "poppler_reread", lambda tool: reread)
     monkeypatch.setattr(pipeline, "extract_page_lines", lambda pdf, page, tool: lines[page])
     monkeypatch.setattr(pipeline, "render_page_png", image)
     monkeypatch.setattr(pipeline, "encode", lambda timeline, workdir, out, settings: out.write_bytes(b"video"))

@@ -139,6 +139,7 @@ export class LessonVideosService {
         scene: c.scene, kind: c.kind, materialId: c.material_id ?? null, page: c.page ?? null, label: c.label ?? '', title: c.title ?? null,
         startMs: c.start_ms, endMs: c.end_ms, lineText: c.line_text ?? null,
         supportLabel: c.support_label ?? null, supportReason: c.support_reason ?? null,
+        region: c.region ?? null,
       })),
     };
   }

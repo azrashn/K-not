@@ -42,6 +42,7 @@ class Beat:
     line_index: int | None = None      # index into that page's lines, None = about the page as a whole
     support: str = ""                  # claim_check label, kept for the report
     support_reason: str = ""           # claim_check reason behind that label
+    compared: str = ""                 # the translation that was compared with the page; "" = `say` itself
 
     @property
     def support_label(self) -> str:
@@ -202,7 +203,7 @@ def verify(items: list[Beat], pages: list[PageLines],
         line_index = None   # no highlight on a page the model did not point at
         if beat.line_index is not None and page_index == beat.page_index:   # the neighbouring line that really carries it, else none
             line_index = _aimed_line(compared, pages[page_index], beat.line_index)
-        kept.append(Beat(beat.say, page_index, line_index, support["label"] + via, support["reason"]))
+        kept.append(Beat(beat.say, page_index, line_index, support["label"] + via, support["reason"], compared if via else ""))
     return kept, dropped
 
 

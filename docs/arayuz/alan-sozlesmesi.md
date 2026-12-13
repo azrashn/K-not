@@ -118,7 +118,7 @@ Kaynaktaki tek bir sayfanın taşımadığı cümle videoya girmez; kaç cümlen
 - Çıkarılan cümle sayıları: `GET /courses/:courseId/lesson-videos/:jobId` yanıtındaki `result`.
 - Örnek yanıt: [`ai-service/tests/contract/lesson_video_chapters_response.json`](../../ai-service/tests/contract/lesson_video_chapters_response.json).
   Arayüz sahneler için `response`, sayılar için `job_result.response` bölümünü alır; `old_video.response` eski bir videonun yanıtıdır. Öteki bölümler testler içindir. Veriler uydurmadır.
-- Yeni alanlar: sahnede `title`, `supportLabel`, `supportReason`; iş yanıtında `result.droppedReasons`. Öteki alanlar ve anlamları değişmedi.
+- Yeni alanlar: sahnede `title`, `supportLabel`, `supportReason`, `region`; iş yanıtında `result.droppedReasons`. Öteki alanlar ve anlamları değişmedi.
 
 ### `chapters` (liste)
 
@@ -133,9 +133,10 @@ Sahneler videodaki sırayla gelir.
 | `page` | tam sayı ya da `null` | Kaynak sayfa; sunumda slayt numarası. Yalnızca `page` sahnesinde dolu. |
 | `label` | metin | Kaynağın adı ve sayfası: "Örnek ağlar notu · s.4". Girişte boş metin; kapanışta bütün kaynaklar. |
 | `startMs`, `endMs` | tam sayı | Sahnenin videodaki yeri, milisaniye. Üretilen sesin gerçek uzunluğundan ölçülür, tahmin değildir. |
-| `lineText` | metin ya da `null` | Sayfada vurgulanan satırın kendisi. `null`: bu sahnede satır vurgulanmadı. |
+| `lineText` | metin ya da `null` | Anlatımın işaret ettiği kaynak satırın kendisi. `null`: satır seçilmedi. Videoda çerçevelenen alan `region` alanındadır. |
 | `supportLabel` **(yeni)** | metin ya da `null` | Cümlenin `page` sayfasıyla karşılaştırma sonucu: `SUPPORTED` ya da `ANCHORED`. Yalnızca `page` sahnesinde dolu. |
 | `supportReason` **(yeni)** | metin ya da `null` | Etiketin nedeni: `WORDS_FOUND_IN_SOURCE` ya da `TERMS_FOUND_TRANSLATED`. Yalnızca `page` sahnesinde dolu. |
+| `region` **(yeni)** | nesne ya da `null` | Sayfanın videoda çerçevelenen yeri (aşağıda). Yalnızca `page` sahnesinde dolu. |
 
 Bir sahnenin `endMs` değeri sonrakinin `startMs` değerine eşittir. Son sahne, iş yanıtındaki `result.durationMs` anında biter.
 
@@ -151,6 +152,30 @@ Bir sahnenin `endMs` değeri sonrakinin `startMs` değerine eşittir. Son sahne,
 - Cümle her sayfayla ayrı ayrı karşılaştırılır; `page`, `materialId` ve `label` onu tek başına taşıyan sayfadır.
 - Farklı dildeki cümle gerekirse sayfanın diline çevrilip karşılaştırılır. O zaman `SUPPORTED` çevirinin sonucudur; okunan cümle özgün hâlidir.
 
+### Slayt bölgesi (`region`)
+
+```json
+{ "kind": "REGION", "boxes": [[47.0, 97.0, 603.0, 123.0]], "reason": null }
+```
+
+- `kind`: `REGION` (cümleyi tek başına taşıyan yer bulundu ve kutu yeniden okunarak denetlendi) ya da `FULL_PAGE` (böyle bir yer gösterilemedi; sayfa gösterilir).
+- `boxes`: videoda çerçevelenen dikdörtgenler, `[x0, y0, x1, y1]`, PDF noktası (sol üst köşeden), 2 ondalık. Tablo satırında başlık ve satır iki ayrı kutudur.
+  `FULL_PAGE` sahnesinde anlatımın işaret ettiği satır ya da eşit iki yer bulunur; hiçbiri yoksa `[]`.
+- `reason`: `REGION` için `null`. `FULL_PAGE` için:
+
+| `reason` | Anlamı |
+|---|---|
+| `NO_CARRYING_REGION` | Hiçbir satır, komşu satır grubu ya da tablo satırı cümleyi tek başına taşımıyor. |
+| `AMBIGUOUS_REGION` | Aynı bilgi birden çok yerde; hepsi çerçevelenir. |
+| `REREAD_MISMATCH` | Kutu yeniden okununca aynı metin çıkmadı. |
+| `REREAD_FAILED` | Kutu yeniden okunamadı. |
+| `SCALE_MISMATCH` | Sayfa görüntüsünün ölçüsü koordinatlarla uyuşmuyor (ör. döndürülmüş sayfa); çerçeve çizilmez, `boxes` boştur. |
+
+- **Tablolu sayfada** (en az 3 sütun, 3 satır) bölgesi denetlenemeyen cümle videoya **girmez**; `TABLE_REGION_NOT_FOUND` nedeniyle `dropped` sayısına eklenir.
+  Bu neden `region.reason` içinde görünmez. Ölçek uyuşmazlığı ayrıdır: metin denetlenmiş ama çizilemiyorsa sahne `SCALE_MISMATCH` ile gösterilir.
+- **OCR kapalı.** Bölge yalnızca sayfanın metin katmanından bulunur; taranmış sayfada ve şekil/görsel içinde bölge seçilmez.
+- `region` doğruluk kanıtı değildir: sözcüklerin sayfanın neresinde bulunduğunu gösterir. Puan ya da güven değeri yoktur.
+
 ### Çıkarılan cümleler (iş yanıtı, `result`)
 
 | Alan | Tip | Anlamı |
@@ -162,11 +187,12 @@ Bir sahnenin `endMs` değeri sonrakinin `startMs` değerine eşittir. Son sahne,
 
 | Grup | Nedenler | Ekranda |
 |---|---|---|
-| Doğrulama (toplamı `dropped`) | `WORDS_IN_SEPARATE_SENTENCES`, `TERMS_NOT_IN_SOURCE`, `NUMBER_NOT_IN_SOURCE`, `LOW_COVERAGE`, `NEGATION_MISMATCH`, `TOO_SHORT_TO_CHECK`, `DIFFERENT_LANGUAGE` | "N cümle kaynakla doğrulanamadığı için çıkarıldı." N = `dropped` |
+| Doğrulama (toplamı `dropped`) | `WORDS_IN_SEPARATE_SENTENCES`, `TERMS_NOT_IN_SOURCE`, `NUMBER_NOT_IN_SOURCE`, `LOW_COVERAGE`, `NEGATION_MISMATCH`, `TOO_SHORT_TO_CHECK`, `DIFFERENT_LANGUAGE`, `TABLE_REGION_NOT_FOUND` | "N cümle kaynakla doğrulanamadığı için çıkarıldı." N = `dropped` |
 | Uzunluk (`dropped` içinde değil) | `SENTENCE_TOO_SHORT` (8 karakterden kısa), `SENTENCE_TOO_LONG` (320 karakterden uzun) | "M cümle uzunluk sınırı dışında kaldığı için kullanılmadı." M = bu iki nedenin toplamı |
 
 - `TOO_SHORT_TO_CHECK` bir doğrulama kararıdır: cümlede karşılaştırmaya yetecek kadar sözcük yok. `SENTENCE_TOO_SHORT` ile karıştırılmaz.
 - `WORDS_IN_SEPARATE_SENTENCES`: sözcükler kaynakta var, ama tek bir cümlede ya da tek bir sayfada değil.
+- `TABLE_REGION_NOT_FOUND`: cümle sayfada bulundu, ama tablolu sayfada tek bir bölgede denetlenemedi.
 - Cümle bir satıra işaret ediyorsa neden o sayfaya göredir; `TERMS_NOT_IN_SOURCE` sözcüğün başka bir sayfada bulunmadığı anlamına gelmez.
 - Çıkarılan cümlenin metni gönderilmez: doğrulanmamış model metnidir.
 
@@ -179,7 +205,8 @@ Aynı sayfadan gelen sahnelerde `label` aynıdır, sahneleri birbirinden ayırma
 |---|---|
 | Bu özellikten önce üretilmiş video | `title`, `supportLabel` ve `supportReason` her sahnede `null`, `droppedReasons` `null`; öteki alanlar dolu. Başlık yerine `label` gösterilir, etiket gösterilmez. |
 | `title` dolu, etiketler `null` | V1b'den önce üretilmiş video. Etiket gösterilmez. |
-| Giriş ve kapanış kartı | `title`, `materialId`, `page`, `lineText`, `supportLabel` ve `supportReason` `null`. Listeye alınmaz. |
+| Bölge seçiminden önce üretilmiş video | `region` her sahnede `null`; öteki alanlar dolu. |
+| Giriş ve kapanış kartı | `title`, `materialId`, `page`, `lineText`, `supportLabel`, `supportReason` ve `region` `null`. Listeye alınmaz. |
 | Video hazır değil, yok ya da başkasının | 404 `NOT_FOUND` |
 | Video servisi (ai-service) kapalı ya da yanıt vermiyor | 503 `AI_SERVICE_UNAVAILABLE`, Türkçe `error.message`, `error.retryable: true` |
 
@@ -202,3 +229,6 @@ Aynı sayfadan gelen sahnelerde `label` aynıdır, sahneleri birbirinden ayırma
   istenen ilk sayfayı gösterebilir. Yeni videolarda düzeltildi; aynı istek yeniden yapılırsa video yeniden üretilir.
 - Aynı terim birden çok sayfada geçiyorsa `ANCHORED` sahne bunların ilkine bağlanır.
 - Kapanış kartı bir sayfaya bağlı değildir ve etiket taşımaz; cümlesi kaynakta bulunamazsa hazır bir kapanış okunur.
+- Bölge seçimi gerçek ders slaytı ve model anlatımıyla ölçülmedi.
+- Bilgisi ayrı hücrelere bölünmüş tablo satırı, bölge aramasından önceki sözcük karşılaştırmasında elenebilir (`WORDS_IN_SEPARATE_SENTENCES` ya da `NUMBER_NOT_IN_SOURCE`).
+- İki sütunlu tablo tablo sayılmaz; üç sütunlu düz metin tablo sanılabilir.
