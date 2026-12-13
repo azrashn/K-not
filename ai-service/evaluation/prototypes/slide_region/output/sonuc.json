@@ -1,0 +1,382 @@
+{
+ "araclar": {
+  "pdftotext": true,
+  "pdftoppm": true,
+  "ocr": "rapidocr"
+ },
+ "sahneler": [
+  {
+   "sahne": "a1-tek-satir",
+   "cumle": "DNS sorguları çoğunlukla UDP üzerinden taşınır.",
+   "sayfa": 1,
+   "sonuc": "BOLGE",
+   "neden": "Bölgenin kendi metni cümleyi taşıyor.",
+   "metin_kaynagi": "metin katmani",
+   "bolge": {
+    "tur": "satir",
+    "metin": [
+     "DNS sorguları çoğunlukla UDP üzerinden taşınır."
+    ],
+    "kutular_pt": [
+     [
+      54.5,
+      316.4,
+      587.4,
+      348.0
+     ]
+    ],
+    "sekil": {
+     "ad": "TextBox 2",
+     "kutu_pt": [
+      50.4,
+      108.0,
+      878.4,
+      424.8
+     ]
+    }
+   },
+   "isaretli_satirlar": [],
+   "dogrulama": {
+    "gecti": true,
+    "aciklama": "Kutu yeniden okundu: seçilen metnin tamamı içinde ve cümleyi destekliyor."
+   },
+   "goruntu": "a1-tek-satir.png",
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "a2-iki-satira-bolunen",
+   "cumle": "TCP tıkanıklık denetimi ile ağ yoğunlaştığında gönderim hızını düşürür, kayıp azalınca pencereyi büyütür.",
+   "sayfa": 1,
+   "sonuc": "BOLGE",
+   "neden": "Bölgenin kendi metni cümleyi taşıyor.",
+   "metin_kaynagi": "metin katmani",
+   "bolge": {
+    "tur": "satirlar",
+    "metin": [
+     "TCP tıkanıklık denetimi uygular: gönderici, ağ yoğunlaştığında gönderim",
+     "hızını düşürür ve kayıp azalınca pencereyi yeniden büyütür."
+    ],
+    "kutular_pt": [
+     [
+      54.5,
+      213.3,
+      852.4,
+      271.2
+     ]
+    ],
+    "sekil": {
+     "ad": "TextBox 2",
+     "kutu_pt": [
+      50.4,
+      108.0,
+      878.4,
+      424.8
+     ]
+    }
+   },
+   "isaretli_satirlar": [],
+   "dogrulama": {
+    "gecti": true,
+    "aciklama": "Kutu yeniden okundu: seçilen metnin tamamı içinde ve cümleyi destekliyor."
+   },
+   "goruntu": "a2-iki-satira-bolunen.png",
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "a3-iki-yerde",
+   "cumle": "Akış denetimi alıcının arabelleğinin taşmasını önler.",
+   "sayfa": 1,
+   "sonuc": "TAM_SAYFA_SATIR",
+   "neden": "Aynı bilgi 2 ayrı yerde bulundu; hangisinin anlatıldığı belirsiz.",
+   "metin_kaynagi": "metin katmani",
+   "bolge": null,
+   "isaretli_satirlar": [
+    {
+     "metin": "Akış denetimi alıcının arabelleğinin taşmasını önler.",
+     "kutu_pt": [
+      54.5,
+      278.0,
+      625.4,
+      309.6
+     ]
+    },
+    {
+     "metin": "Özet: Akış denetimi alıcının arabelleğinin taşmasını önler.",
+     "kutu_pt": [
+      54.5,
+      462.6,
+      576.6,
+      489.5
+     ]
+    }
+   ],
+   "dogrulama": null,
+   "goruntu": "a3-iki-yerde.png",
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "a4-ayri-maddelerden",
+   "cumle": "UDP kaybolan paketleri yeniden göndermez, TCP ise önce üçlü el sıkışma yapar.",
+   "sayfa": 1,
+   "sonuc": "TAM_SAYFA_SATIR",
+   "neden": "Cümleyi tek başına taşıyan bir bölge yok; sözcükleri sayfanın ayrı yerlerinde.",
+   "metin_kaynagi": "metin katmani",
+   "bolge": null,
+   "isaretli_satirlar": [
+    {
+     "metin": "TCP ve UDP karşılaştırması",
+     "kutu_pt": [
+      54.5,
+      31.9,
+      541.0,
+      79.8
+     ]
+    },
+    {
+     "metin": "TCP bağlantı kurulmadan veri göndermez; önce üçlü el sıkışma yapılır.",
+     "kutu_pt": [
+      54.5,
+      110.1,
+      831.3,
+      141.7
+     ]
+    },
+    {
+     "metin": "UDP bağlantı kurmadan gönderir ve kaybolan paketleri yeniden",
+     "kutu_pt": [
+      54.5,
+      148.5,
+      758.8,
+      180.1
+     ]
+    },
+    {
+     "metin": "TCP tıkanıklık denetimi uygular: gönderici, ağ yoğunlaştığında gönderim",
+     "kutu_pt": [
+      54.5,
+      213.3,
+      852.4,
+      244.8
+     ]
+    }
+   ],
+   "dogrulama": null,
+   "goruntu": "a4-ayri-maddelerden.png",
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "a5-kaynakta-yok",
+   "cumle": "QUIC protokolü şifrelemeyi Google sunucularında zorunlu tutar.",
+   "sayfa": 1,
+   "sonuc": "SAHNE_YOK",
+   "neden": "Cümlenin kaynakta karşılığı yok. Kaynakta bulunmayan: QUIC, protokolü, şifrelemeyi, Google, sunucularında, zorunlu.",
+   "metin_kaynagi": "metin katmani",
+   "bolge": null,
+   "isaretli_satirlar": [],
+   "dogrulama": null,
+   "goruntu": null,
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "b1-tablo-satiri",
+   "cumle": "SMTP protokolü TCP taşıma ve 25 port ile e-posta gönderme görevini yapar.",
+   "sayfa": 2,
+   "sonuc": "BOLGE",
+   "neden": "Bölgenin kendi metni cümleyi taşıyor.",
+   "metin_kaynagi": "metin katmani",
+   "bolge": {
+    "tur": "tablo_satiri+baslik",
+    "metin": [
+     "Protokol",
+     "Taşıma",
+     "Port",
+     "Görev",
+     "SMTP",
+     "TCP",
+     "25",
+     "E-posta gönderme"
+    ],
+    "kutular_pt": [
+     [
+      54.6,
+      108.6,
+      741.3,
+      137.9
+     ],
+     [
+      54.6,
+      227.4,
+      865.7,
+      256.7
+     ]
+    ],
+    "sekil": null
+   },
+   "isaretli_satirlar": [],
+   "dogrulama": {
+    "gecti": true,
+    "aciklama": "Kutu yeniden okundu: seçilen metnin tamamı içinde ve cümleyi destekliyor."
+   },
+   "goruntu": "b1-tablo-satiri.png",
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "b4-tablo-baglac-sozcukleri",
+   "cumle": "SMTP, TCP taşıma protokolü ile 25 numaralı port üzerinden e-posta gönderir.",
+   "sayfa": 2,
+   "sonuc": "SAHNE_YOK",
+   "neden": "Cümlenin kaynakta karşılığı yok. Kaynakta bulunmayan: numaralı, üzerinden.",
+   "metin_kaynagi": "metin katmani",
+   "bolge": null,
+   "isaretli_satirlar": [],
+   "dogrulama": null,
+   "goruntu": null,
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "b2-sekil-kutusu",
+   "cumle": "Sunucu, SYN-ACK segmenti ile istemciye yanıt verir.",
+   "sayfa": 2,
+   "sonuc": "BOLGE",
+   "neden": "Bölgenin kendi metni cümleyi taşıyor.",
+   "metin_kaynagi": "metin katmani",
+   "bolge": {
+    "tur": "satir",
+    "metin": [
+     "Sunucu SYN-ACK"
+    ],
+    "kutular_pt": [
+     [
+      356.9,
+      379.9,
+      513.8,
+      406.8
+     ]
+    ],
+    "sekil": {
+     "ad": "Rectangle 4",
+     "kutu_pt": [
+      352.8,
+      352.8,
+      576.0,
+      453.6
+     ]
+    }
+   },
+   "isaretli_satirlar": [],
+   "dogrulama": {
+    "gecti": true,
+    "aciklama": "Kutu yeniden okundu: seçilen metnin tamamı içinde ve cümleyi destekliyor."
+   },
+   "goruntu": "b2-sekil-kutusu.png",
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "b3-yanlis-satir-karisimi",
+   "cumle": "DNS, TCP taşıma protokolü ile 80 portundan web sayfası gönderir.",
+   "sayfa": 2,
+   "sonuc": "TAM_SAYFA_SATIR",
+   "neden": "Cümleyi tek başına taşıyan bir bölge yok; sözcükleri sayfanın ayrı yerlerinde.",
+   "metin_kaynagi": "metin katmani",
+   "bolge": null,
+   "isaretli_satirlar": [
+    {
+     "metin": "Web sayfası",
+     "kutu_pt": [
+      675.6,
+      148.2,
+      801.4,
+      177.5
+     ]
+    }
+   ],
+   "dogrulama": null,
+   "goruntu": "b3-yanlis-satir-karisimi.png",
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "c1-taranmis-iki-ek-sozcuk",
+   "cumle": "Yığında push işlemi en üste yeni eleman ekler.",
+   "sayfa": 3,
+   "sonuc": "TAM_SAYFA_SATIR",
+   "neden": "Cümleyi tek başına taşıyan bir bölge yok; sözcükleri sayfanın ayrı yerlerinde.",
+   "metin_kaynagi": "ocr:rapidocr",
+   "bolge": null,
+   "isaretli_satirlar": [
+    {
+     "metin": "push işlemi en üste eleman ekler.",
+     "kutu_pt": [
+      71.0,
+      225.5,
+      485.0,
+      274.4
+     ]
+    },
+    {
+     "metin": "pop işlemi en üstteki elemanı çıkarır",
+     "kutu_pt": [
+      71.0,
+      302.7,
+      526.6,
+      353.5
+     ]
+    },
+    {
+     "metin": "Boş yığında pop işlemi hata verir.",
+     "kutu_pt": [
+      72.5,
+      381.8,
+      486.0,
+      431.6
+     ]
+    }
+   ],
+   "dogrulama": null,
+   "goruntu": "c1-taranmis-iki-ek-sozcuk.png",
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "c2-taranmis-bolge",
+   "cumle": "Son eklenen eleman ilk çıkar.",
+   "sayfa": 3,
+   "sonuc": "BOLGE",
+   "neden": "Bölgenin kendi metni cümleyi taşıyor.",
+   "metin_kaynagi": "ocr:rapidocr",
+   "bolge": {
+    "tur": "satir",
+    "metin": [
+     "Son eklenen eleman ilk çıkar (LIFO)"
+    ],
+    "kutular_pt": [
+     [
+      69.6,
+      147.9,
+      508.2,
+      194.4
+     ]
+    ],
+    "sekil": null
+   },
+   "isaretli_satirlar": [],
+   "dogrulama": {
+    "gecti": true,
+    "aciklama": "Kutu yeniden okundu: seçilen metnin tamamı içinde ve cümleyi destekliyor."
+   },
+   "goruntu": "c2-taranmis-bolge.png",
+   "cizim_sorunu": null
+  },
+  {
+   "sahne": "c3-taranmis-kaynakta-yok",
+   "cumle": "Kuyruk yapısında ilk giren eleman dairesel dizide saklanır.",
+   "sayfa": 3,
+   "sonuc": "SAHNE_YOK",
+   "neden": "Cümlenin kaynakta karşılığı yok. Kaynakta bulunmayan: Kuyruk, giren, dairesel, dizide, saklanır.",
+   "metin_kaynagi": "ocr:rapidocr",
+   "bolge": null,
+   "isaretli_satirlar": [],
+   "dogrulama": null,
+   "goruntu": null,
+   "cizim_sorunu": null
+  }
+ ]
+}
