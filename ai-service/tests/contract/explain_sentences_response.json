@@ -1,0 +1,106 @@
+{
+  "evidence": [
+    {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "material_id": "pdf_ornek-graflar",
+      "version": "1111111111111111111111111111111111111111111111111111111111111111",
+      "kind": "PDF",
+      "title": "Örnek ders notu: Graflar",
+      "text": "Genişlik öncelikli arama bir kuyruk kullanır ve düğümleri seviye seviye ziyaret eder.",
+      "location": { "kind": "page", "page": 4 }
+    },
+    {
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "material_id": "file_ornek-agaclar",
+      "version": "2222222222222222222222222222222222222222222222222222222222222222",
+      "kind": "PPTX",
+      "title": "Örnek slayt: Ağaçlar",
+      "text": "AVL ağacında denge, ekleme ve silmeden sonra döndürmelerle sağlanır.",
+      "location": { "kind": "slide", "slide": 7, "section": "slide_text" }
+    }
+  ],
+  "model_output": {
+    "claims": [
+      { "text": "Genişlik öncelikli arama bir kuyruk kullanır. Düğümleri seviye seviye ziyaret eder.", "sources": [1] },
+      { "text": "AVL ağacında denge döndürmelerle sağlanır. Döndürmeler kuantum bilgisayarlarda paralel çalıştırılır. Bunu otomatik yapar.", "sources": [2] }
+    ],
+    "clarification": ""
+  },
+  "response": {
+    "status": "GENERATED_UNVERIFIED",
+    "response_mode": "default",
+    "answer": "Genişlik öncelikli arama bir kuyruk kullanır. Düğümleri seviye seviye ziyaret eder. [1]\n\nAVL ağacında denge döndürmelerle sağlanır. Döndürmeler kuantum bilgisayarlarda paralel çalıştırılır. Bunu otomatik yapar. [2]",
+    "sentence_support": [
+      {
+        "start": 0,
+        "end": 45,
+        "text": "Genişlik öncelikli arama bir kuyruk kullanır.",
+        "label": "SUPPORTED",
+        "reason": "WORDS_FOUND_IN_SOURCE",
+        "sources": [1],
+        "source_refs": [
+          {
+            "n": 1,
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "material_id": "pdf_ornek-graflar",
+            "kind": "PDF",
+            "location": { "kind": "page", "page": 4 }
+          }
+        ]
+      },
+      {
+        "start": 46,
+        "end": 83,
+        "text": "Düğümleri seviye seviye ziyaret eder.",
+        "label": "SUPPORTED",
+        "reason": "WORDS_FOUND_IN_SOURCE",
+        "sources": [1],
+        "source_refs": [
+          {
+            "n": 1,
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "material_id": "pdf_ornek-graflar",
+            "kind": "PDF",
+            "location": { "kind": "page", "page": 4 }
+          }
+        ]
+      },
+      {
+        "start": 89,
+        "end": 131,
+        "text": "AVL ağacında denge döndürmelerle sağlanır.",
+        "label": "SUPPORTED",
+        "reason": "WORDS_FOUND_IN_SOURCE",
+        "sources": [2],
+        "source_refs": [
+          {
+            "n": 2,
+            "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "material_id": "file_ornek-agaclar",
+            "kind": "PPTX",
+            "location": { "kind": "slide", "slide": 7, "section": "slide_text" }
+          }
+        ]
+      },
+      {
+        "start": 132,
+        "end": 189,
+        "text": "Döndürmeler kuantum bilgisayarlarda paralel çalıştırılır.",
+        "label": "UNSUPPORTED",
+        "reason": "LOW_COVERAGE",
+        "sources": [2],
+        "source_refs": []
+      },
+      {
+        "start": 190,
+        "end": 210,
+        "text": "Bunu otomatik yapar.",
+        "label": "PARTIAL",
+        "reason": "TOO_SHORT_TO_CHECK",
+        "sources": [2],
+        "source_refs": []
+      }
+    ],
+    "sentence_support_summary": { "total": 5, "found": 3, "not_compared": 1 }
+  }
+}
