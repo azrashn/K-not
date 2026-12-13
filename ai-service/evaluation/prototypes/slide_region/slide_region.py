@@ -33,11 +33,27 @@ from knot_rag.claim_check import check_claim  # noqa: E402
 from knot_rag.lesson_video.config import LessonVideoSettings  # noqa: E402
 from knot_rag.lesson_video.lines import clean_text  # noqa: E402
 from knot_rag.lesson_video.render import font, tokens, wrap_pixels  # noqa: E402
-from knot_rag.lesson_video.script import acceptable  # noqa: E402
 from knot_rag.text import content_tokens, fold, stem, stem_in, stem_set  # noqa: E402
 
 REGION, FALLBACK, NO_SCENE = "BOLGE", "TAM_SAYFA_SATIR", "SAHNE_YOK"
 GOOD = ("SUPPORTED", "ANCHORED")
+
+
+def acceptable(support: dict, has_line: bool) -> tuple[bool, int | None]:
+    """The page-level rule of lesson_video/script.py as it stood when this prototype was measured (main,
+    12 Dec 2026). Kept here so the prototype's results do not change when the product rule changes."""
+    label, reason = support.get("label"), support.get("reason")
+    if label in GOOD:
+        return True, None
+    if label == "PARTIAL" and reason == "WRONG_SOURCE_CITED":
+        suggested = support.get("suggested_sources") or []
+        return (True, suggested[0]) if suggested else (False, None)
+    if label == "PARTIAL" and not support.get("missing_terms") and not support.get("unmatched_numbers") \
+            and not support.get("negation_mismatch"):
+        return (reason != "TOO_SHORT_TO_CHECK" or has_line), None
+    return False, None
+
+
 DPI = 96            # output picture
 OCR_DPI = 200       # same default as INGEST_OCR_DPI
 PAD_PT = 3.0
