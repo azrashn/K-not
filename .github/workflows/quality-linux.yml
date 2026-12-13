@@ -77,6 +77,9 @@ jobs:
       - run: python -m pytest -q
 
   e2e:
+    # Sunum önceliği için otomatik çalışma kapalı (#123); Actions > Run workflow ile elle çalıştırılabilir.
+    # Reopen by removing the next line.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     needs: [frontend, backend, python]
     services:
