@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable
 
-from knot_rag.claim_check import check_claim, check_claims
+from knot_rag.claim_check import SEPARATE_SENTENCES, check_claim, check_claims
 from knot_rag.generation.providers.base import LLMRequest, ProviderError
 from knot_rag.lesson_video.lines import PageLines, numbered_prompt
 from knot_rag.self_check_translate import dictionary_translate, language_of
@@ -117,7 +117,7 @@ def acceptable(support: dict, has_line: bool) -> tuple[bool, int | None]:
         suggested = support.get("suggested_sources") or []
         return (True, suggested[0]) if suggested else (False, None)
     if label == "PARTIAL" and not support.get("missing_terms") and not support.get("unmatched_numbers") \
-            and not support.get("negation_mismatch"):
+            and not support.get("negation_mismatch") and reason != SEPARATE_SENTENCES:
         return (reason != "TOO_SHORT_TO_CHECK" or has_line), None
     return False, None
 
