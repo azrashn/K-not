@@ -86,7 +86,7 @@ export class KnowledgeService {
   private readonly log = new Logger("knowledge");
   /** How many times a page record was read from storage and parsed (ask log shows the change per request). */
   readonly pageReads = { storage: 0, parse: 0 };
-  readonly cacheStats = { pageHits: 0 };
+  readonly cacheStats = { pageHits: 0, materialHits: 0, materialLoads: 0 };
   private readonly receipts = new Map<string, Receipt>();
   private readonly limiter = new RateLimiter(15);
   // Self-check has its own budget: it must not be starved by chat questions (and the other way round).
@@ -98,6 +98,11 @@ export class KnowledgeService {
   // (its storage key holds the version), so it is kept for 10 minutes. Only data is cached: every request
   // still passes requireMember and materials() before it can ask for these parts.
   private readonly pageCache = new TtlLru<any[]>(40, 10 * 60_000);
+  // Material list of a course for one user, 30 s. The list differs per user (own videos and files,
+  // own or course-wide documents), so the user id is part of the key. A change in a course raises its
+  // generation number, which makes every older entry of that course unreachable.
+  private readonly materialCache = new TtlLru<Material[]>(200, 30_000);
+  private readonly courseGeneration = new Map<string, number>();
   private readonly linkCache = new TtlLru<{ material_id: string; links: any[]; preparing: boolean }>(200, 10 * 60_000);
   // Scene frames of a video are read (OCR) once, in the background; a failure is remembered 10 minutes.
   private readonly frameJobs = new Map<string, Promise<void>>();
@@ -144,8 +149,34 @@ export class KnowledgeService {
       );
     return r.body;
   }
-  async materials(user: AuthUser, course: string): Promise<Material[]> {
+  /** Material list of a course. Membership is checked on every call; only the list is cached.
+   *  `fresh` skips the cached list (checks made after retrieval or before a change must not use it). */
+  async materials(
+    user: AuthUser,
+    course: string,
+    opts: { fresh?: boolean } = {},
+  ): Promise<Material[]> {
     await this.access.requireMember(user, course);
+    const generation = this.courseGeneration.get(course) ?? 0;
+    const key = `${course}:${generation}:${user.id}`;
+    if (!opts.fresh) {
+      const hit = this.materialCache.get(key);
+      if (hit) {
+        this.cacheStats.materialHits++;
+        return hit;
+      }
+    }
+    this.cacheStats.materialLoads++;
+    const loaded = await this.loadMaterials(user, course);
+    // Stored under the generation read before loading: a change that happened meanwhile makes it unreachable.
+    this.materialCache.set(key, loaded);
+    return loaded;
+  }
+  /** A material was added, removed or renamed in this course: drop its cached lists. */
+  private courseChanged(course: string) {
+    this.courseGeneration.set(course, (this.courseGeneration.get(course) ?? 0) + 1);
+  }
+  private async loadMaterials(user: AuthUser, course: string): Promise<Material[]> {
     const [docs, videos, files] = await Promise.all([
       this.prisma.document.findMany({
         where: {
@@ -259,7 +290,7 @@ export class KnowledgeService {
     };
   }
   async rename(user: AuthUser, course: string, id: string, title: string) {
-    const m = (await this.materials(user, course)).find(
+    const m = (await this.materials(user, course, { fresh: true })).find(
       (m) => m.id === id && m.row.ownerId === user.id,
     );
     if (!m) throw notFound("Material");
@@ -273,6 +304,7 @@ export class KnowledgeService {
         where: { id: m.source_id },
         data,
       });
+    this.courseChanged(course);
     return { id, title: data.title };
   }
   private manifest(course: string, materials: Material[]) {
@@ -460,6 +492,7 @@ export class KnowledgeService {
           segments: extracted.segments,
         },
       });
+      this.courseChanged(course);
       return { id: "file_" + material.id, kind, title: filename };
     } catch (e) {
       await this.storage.delete(storageKey);
@@ -474,13 +507,14 @@ export class KnowledgeService {
     }
   }
   async remove(user: AuthUser, course: string, id: string) {
-    const m = (await this.materials(user, course)).find(
+    const m = (await this.materials(user, course, { fresh: true })).find(
       (m) => m.id === id && m.id.startsWith("file_"),
     );
     if (!m) throw notFound("Material");
     await this.call("DELETE", `/${course}/${id}`);
     if (m.row.storageKey) await this.storage.delete(m.row.storageKey);
     await this.prisma.studyMaterial.delete({ where: { id: m.source_id } });
+    this.courseChanged(course);
     this.invalidate(id);
     await this.history.redact(id);
     return { deleted: true };
@@ -870,7 +904,7 @@ export class KnowledgeService {
     )
       throw new ApiError("INTERNAL_ERROR", "Sayfa görüntüsü doğrulanamadı.");
     if (
-      !(await this.materials(user, course)).some(
+      !(await this.materials(user, course, { fresh: true })).some(
         (x) => x.id === id && x.version === m.version,
       )
     )
@@ -998,7 +1032,9 @@ export class KnowledgeService {
     const timer = new StepTimer();
     const reads0 = { ...this.pageReads };
     const hits0 = { ...this.cacheStats };
-    let materials = await this.materials(user, course);
+    // Fresh on purpose: a document that was just indexed again would otherwise show its old version for
+    // up to 30 s and the re-check after retrieval would reject the answer.
+    let materials = await this.materials(user, course, { fresh: true });
     timer.mark("materyal_oku");
     const requestedScope =
       body.scope ||
@@ -1296,7 +1332,7 @@ export class KnowledgeService {
     }));
     // Source records/visibility may change while extraction/retrieval is running.
     timer.mark("dogrulama");
-    materials = await this.materials(user, course);
+    materials = await this.materials(user, course, { fresh: true });
     timer.mark("materyal_oku");
     this.ensureEvidence(
       evidence,
@@ -1481,7 +1517,7 @@ export class KnowledgeService {
               });
     timer.mark("model");
     // Re-check immediately before returning model text as well.
-    const recheck = await this.materials(user, course);
+    const recheck = await this.materials(user, course, { fresh: true });
     timer.mark("materyal_oku");
     this.ensureEvidence(
       evidence,
@@ -1591,6 +1627,8 @@ export class KnowledgeService {
           ),
           storage_reads: this.pageReads.storage - reads0.storage,
           page_cache_hits: this.cacheStats.pageHits - hits0.pageHits,
+          material_loads: this.cacheStats.materialLoads - hits0.materialLoads,
+          material_cache_hits: this.cacheStats.materialHits - hits0.materialHits,
           page_parses: this.pageReads.parse - reads0.parse,
         }),
     );
@@ -1618,7 +1656,7 @@ export class KnowledgeService {
     const stillAllowed = async () =>
       this.ensureEvidence(
         receipt.evidence,
-        resolveScope(await this.materials(user, course), pending.materialId, pending.scope),
+        resolveScope(await this.materials(user, course, { fresh: true }), pending.materialId, pending.scope),
       );
     await stillAllowed();
     pending.result ??= this.generateSteps(user, course, receipt.resolved, receipt.evidence, pending);
