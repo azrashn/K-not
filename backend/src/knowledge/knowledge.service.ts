@@ -86,6 +86,7 @@ export class KnowledgeService {
   private readonly log = new Logger("knowledge");
   /** How many times a page record was read from storage and parsed (ask log shows the change per request). */
   readonly pageReads = { storage: 0, parse: 0 };
+  readonly cacheStats = { pageHits: 0 };
   private readonly receipts = new Map<string, Receipt>();
   private readonly limiter = new RateLimiter(15);
   // Self-check has its own budget: it must not be starved by chat questions (and the other way round).
@@ -93,6 +94,10 @@ export class KnowledgeService {
   private readonly webLimiter = new RateLimiter(6);
   private readonly prepareLimiter = new RateLimiter(12);
   private readonly synchronizing = new Map<string, Promise<void>>();
+  // Page text of a PDF, already split into parts. The page record of one indexing version never changes
+  // (its storage key holds the version), so it is kept for 10 minutes. Only data is cached: every request
+  // still passes requireMember and materials() before it can ask for these parts.
+  private readonly pageCache = new TtlLru<any[]>(40, 10 * 60_000);
   private readonly linkCache = new TtlLru<{ material_id: string; links: any[]; preparing: boolean }>(200, 10 * 60_000);
   // Scene frames of a video are read (OCR) once, in the background; a failure is remembered 10 minutes.
   private readonly frameJobs = new Map<string, Promise<void>>();
@@ -295,6 +300,16 @@ export class KnowledgeService {
   }
   private async segments(user: AuthUser, course: string, m: Material) {
     let segments: any[] = [];
+    // Key: material + indexing version (+ material version, which the part ids are built from).
+    const cacheKey =
+      m.kind === "PDF" ? `${m.id}:${m.row.indexingVersion}:${m.version}` : null;
+    if (cacheKey) {
+      const hit = this.pageCache.get(cacheKey);
+      if (hit) {
+        this.cacheStats.pageHits++;
+        return hit;
+      }
+    }
     if (m.kind === "PDF") {
       this.pageReads.storage++;
       const raw = await this.storage.readText(
@@ -348,10 +363,12 @@ export class KnowledgeService {
         "VALIDATION_ERROR",
         "Materyal kaynak sınırını aşıyor.",
       );
-    return segments.map((s) => ({
+    const withIds = segments.map((s) => ({
       ...s,
       id: hash(m.id + m.version + JSON.stringify(s.location) + s.text),
     }));
+    if (cacheKey) this.pageCache.set(cacheKey, withIds);
+    return withIds;
   }
   private async sync(user: AuthUser, course: string, materials: Material[]) {
     const manifest = this.manifest(course, materials);
@@ -980,6 +997,7 @@ export class KnowledgeService {
       throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
     const timer = new StepTimer();
     const reads0 = { ...this.pageReads };
+    const hits0 = { ...this.cacheStats };
     let materials = await this.materials(user, course);
     timer.mark("materyal_oku");
     const requestedScope =
@@ -1572,6 +1590,7 @@ export class KnowledgeService {
             Object.entries(timer.ms).map(([k, v]) => [k, Math.round(v * 100) / 100]),
           ),
           storage_reads: this.pageReads.storage - reads0.storage,
+          page_cache_hits: this.cacheStats.pageHits - hits0.pageHits,
           page_parses: this.pageReads.parse - reads0.parse,
         }),
     );
