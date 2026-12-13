@@ -31,7 +31,7 @@ Cümleler cevaptaki sırayla gelir.
 `source_refs` öğesi: `n` (kaynak numarası), `id` (segment kimliği, `evidence[].id`), `material_id`, `kind`
 (`PDF`, `PPTX`, `VIDEO`, `TXT`), `location`. Konum: `{kind: "page", page}`, `{kind: "slide", slide, section}`,
 `{kind: "video", start_ms, end_ms}` ya da `{kind: "text", section}`; ek alanlar bulunabilir.
-Birden çok kaynak varsa cümle hepsiyle **birlikte** karşılaştırılmıştır; her birinde tek başına geçtiği söylenemez.
+Birden çok kaynak varsa cümle, atıf yapılan kaynaklardan **birinin** tek bir cümlesinde/maddesinde geçiyor; hangisi olduğu ayrıca belirtilmez.
 
 JavaScript'te `answer.slice(start, end)` kullanmayın; `𝑛` gibi karakterlerde kayar. Doğrusu:
 `Array.from(answer).slice(start, end).join('')` (`src/lib/answer.js` içindeki `cpSlice` de kod noktasıyla keser).
@@ -40,7 +40,7 @@ JavaScript'te `answer.slice(start, end)` kullanmayın; `𝑛` gibi karakterlerde
 
 | `label` | Ne demek | "Bulundu" sayılır mı | Altı çizilir mi |
 |---|---|---|---|
-| `SUPPORTED` | Cümlenin sözcükleri ve sayıları, atıf yaptığı kaynakta geçiyor. | **Evet** | Hayır |
+| `SUPPORTED` | Cümlenin sözcükleri ve sayıları, atıf yapılan kaynakların tek bir cümlesinde/maddesinde geçiyor. | **Evet** | Hayır |
 | `ANCHORED` | **Yalnızca terim eşleşti, cümle doğrulanmadı.** Cevap ile kaynak farklı dilde; yalnızca kısaltmalar, parantez içindeki özgün terimler ve sayılar arandı. Cümlenin söylediği şey yanlış olabilir. | Hayır | Hayır |
 | `PARTIAL` | Bir bölümü geçiyor, bir bölümü geçmiyor ya da karşılaştırma yapılamadı; `reason` söyler. | Hayır | Hayır |
 | `UNSUPPORTED` | Cümlenin çoğu kaynakta yok ya da olumlu/olumsuz yönü kaynağınkine ters. | Hayır | **Evet** |
@@ -53,6 +53,7 @@ JavaScript'te `answer.slice(start, end)` kullanmayın; `𝑛` gibi karakterlerde
 | `TERMS_NOT_IN_SOURCE` | `PARTIAL` | Bazı terimler kaynakta yok. |
 | `NUMBER_NOT_IN_SOURCE` | `PARTIAL` | Cümledeki bir sayı kaynakta yok. |
 | `WRONG_SOURCE_CITED` | `PARTIAL` | Atıf yapılan kaynakta yok, aynı cevabın başka bir kaynağında var. |
+| `WORDS_IN_SEPARATE_SENTENCES` | `PARTIAL` | Sözcükler kaynakta var ama tek bir cümlede ya da maddede değil. |
 | `TOO_SHORT_TO_CHECK` | `PARTIAL` | Karşılaştırılamayacak kadar kısa. |
 | `LOW_COVERAGE` | `UNSUPPORTED` | Sözcüklerin çoğu kaynakta yok. |
 | `NEGATION_MISMATCH` | `UNSUPPORTED` | Olumlu/olumsuz yönü kaynağınkine ters. |
@@ -93,9 +94,15 @@ Alan yoksa ya da liste boşsa cevap bugünkü gibi gösterilir; özet satırı �
 - `ANCHORED` için "bulundu", "doğrulandı" ya da benzeri bir ifade kullanılmaz.
 - Alıntı bloğu yalnızca kaynaktan gelen metin içindir. Buradaki cümleler modelin cümleleridir; `SUPPORTED` olsa da düz yazı kalır.
 - Cevap `RichText` ile kod ve formül biçimlendirmesinden geçer. Konumlar ham `answer` içindir; işaretleme biçimlendirmeden önceki metne göre yapılmalıdır.
+- `WORDS_IN_SEPARATE_SENTENCES` nedenli cümlenin altı çizilmez ve "bulundu" sayılmaz.
+- Bugünkü `ClaimSupport` bileşeni (iddia bazlı `claims[].support` alanını gösterir) bu nedeni tanımıyor; tanınmayan neden kuralına göre işaretsiz gösterilmelidir.
 
 ### Bilinen sınırlar
 
-- Karşılaştırma kaynağın tamamıyla yapılır: farklı satırlardaki sözcükler birleşip yanlış bir cümleyi `SUPPORTED` yapabilir.
+- Kaynağın tek bir cümlesi iki konuyu birden anlatıyorsa, konuları karıştıran bir cümle yine `SUPPORTED` olabilir.
+- Noktalamasız metinde (ör. video dökümü) cümle sınırı bulunamaz; "tek cümle" satırlara göre belirlenir ve birkaç cümlelik bir parça olabilir.
+- İki kaynak cümlesine yayılan doğru ifadeler de `PARTIAL` olur.
+- Madde, tek konu adlandıran başlığının sözcüklerini koşullu olarak kullanabilir; "tek madde" bu durumda başlığı da kapsar.
+- Hiçbir kaynakta geçmeyen tek bir sözcük, başka ifade sayılıp `SUPPORTED` içinde kalabilir.
 - `ANCHORED` uydurma bir cümlede de çıkabilir; tek bir kısaltmanın kaynakta geçmesi yeter.
 - Bu yüzden ekranda "doğrulandı" denmez; "kaynakta bulundu" yalnızca sözcüklerin bulunduğunu söyler.
