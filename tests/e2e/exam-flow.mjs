@@ -139,8 +139,21 @@ async function main() {
       await page.getByLabel('Konular').fill('BFS\nDFS\nDijkstra')
       const created = page.waitForResponse((r) => r.url().endsWith(`/courses/${courseId}/exams`) && r.request().method() === 'POST')
       await page.getByRole('button', { name: 'Sınavı hazırla' }).click()
-      examId = (await (await created).json()).id
-      await page.getByRole('status').filter({ hasText: /Hazır · 4\/4 soru/ }).waitFor({ timeout: 120_000 })
+      const createdRes = await created
+      const createdText = await createdRes.text()
+      console.log(`  [diag] POST /exams → ${createdRes.status()} ${createdText.slice(0, 500)}`)
+      examId = JSON.parse(createdText).id
+      // Diagnostics only: print the exam status text every 10 s while waiting.
+      const t0 = Date.now()
+      const ticker = setInterval(async () => {
+        const texts = await page.getByRole('status').allInnerTexts().catch((e) => [`(unreadable: ${e.message})`])
+        console.log(`  [diag] +${Math.round((Date.now() - t0) / 1000)}s status: ${JSON.stringify(texts)}`)
+      }, 10_000)
+      try {
+        await page.getByRole('status').filter({ hasText: /Hazır · 4\/4 soru/ }).waitFor({ timeout: 120_000 })
+      } finally {
+        clearInterval(ticker)
+      }
       await shot('02-exam')
       const questions = await page.locator('.exam-questions > li').count()
       check(questions === 4, `expected 4 questions, saw ${questions}`)
