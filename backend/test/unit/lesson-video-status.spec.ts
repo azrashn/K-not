@@ -100,6 +100,32 @@ describe('LessonVideosService.retry', () => {
   });
 });
 
+describe('LessonVideosService.list: "service down" is not "no videos"', () => {
+  it('a readable list says available true; the video list itself is unchanged', async () => {
+    const jobs = [{ ...CONTRACT.cases.failed_retryable.ai_service_job, status: 'READY', result: {} }];
+    const r = await make({ 'GET /api/v1/lesson-videos?': { kind: 'response', status: 200, body: { jobs } } }).svc.list(USER, 'c1');
+    expect(r).toMatchObject({ available: true, reason: null });
+    expect(r.videos).toHaveLength(1);
+    expect((await make({ 'GET /api/v1/lesson-videos?': { kind: 'response', status: 200, body: { jobs: [] } } }).svc.list(USER, 'c1')))
+      .toEqual({ videos: [], available: true, reason: null });
+  });
+  it('video service unreachable, timing out or answering oddly: empty list with available false and the reason', async () => {
+    for (const reply of [{ kind: 'unreachable' }, { kind: 'timeout' }, { kind: 'response', status: 500, body: null }, { kind: 'response', status: 200, body: {} }] as Reply[]) {
+      expect(await make({ 'GET /api/v1/lesson-videos?': reply }).svc.list(USER, 'c1')).toEqual({ videos: [], available: false, reason: 'AI_SERVICE_UNREACHABLE' });
+    }
+  });
+  it('switched off or missing the URL secret: says which, without calling the ai-service', async () => {
+    const off = make({}, { lessonVideoEnabled: false });
+    expect(await off.svc.list(USER, 'c1')).toEqual({ videos: [], available: false, reason: 'DISABLED' });
+    const noSecret = make({}, { ttsUrlSecret: null });
+    expect(await noSecret.svc.list(USER, 'c1')).toEqual({ videos: [], available: false, reason: 'URL_SECRET_MISSING' });
+    expect([...off.calls, ...noSecret.calls]).toHaveLength(0);
+  });
+  it('a stranger still gets 404, not an empty list', async () => {
+    await expect(make().svc.list({ id: 'u9' } as any, 'c1')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
 describe('POST /courses/:id/lesson-videos/:jobId/retry', () => {
   let app: INestApplication;
   const retry = jest.fn(async (_u: any, _c: string, id: string) => {

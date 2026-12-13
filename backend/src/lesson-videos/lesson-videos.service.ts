@@ -171,18 +171,20 @@ export class LessonVideosService {
     };
   }
 
-  /** Newest first: this user's finished videos of the course that narrate `materialId` (and `page`). */
+  /** Newest first: this user's finished videos of the course that narrate `materialId` (and `page`).
+   *  `available: false` with a `reason` says the list could not be read (switched off, video service down):
+   *  an empty list then does not mean "no videos". */
   async list(user: AuthUser, course: string, materialId?: string, page?: number) {
     await this.access.requireMember(user, course);
-    if (!this.enabled) return { videos: [] };
+    if (!this.enabled) return { videos: [], available: false, reason: this.config.lessonVideoEnabled ? 'URL_SECRET_MISSING' : 'DISABLED' };
     if (!this.readLimiter.take(user.id)) throw new ApiError('RATE_LIMITED', 'Biraz bekleyip tekrar deneyin.');
     const r = await this.ai.call('GET', `/api/v1/lesson-videos?user_id=${encodeURIComponent(user.id)}&course_id=${encodeURIComponent(course)}`, { timeoutMs: 5000 });
-    if (r.kind !== 'response' || r.status !== 200 || !Array.isArray(r.body?.jobs)) return { videos: [] };
+    if (r.kind !== 'response' || r.status !== 200 || !Array.isArray(r.body?.jobs)) return { videos: [], available: false, reason: 'AI_SERVICE_UNREACHABLE' };
     const videos = r.body.jobs
       .filter((j: any) => j.status === 'READY' && j.user_id === user.id && j.course_id === course)
       .map((j: any) => this.publicJob(course, j))
       .filter((j: any) => !materialId || j.result?.marks?.some((m: any) => m.material_id === materialId && (page === undefined || m.page === page)));
-    return { videos };
+    return { videos, available: true, reason: null };
   }
 
   /** The file behind a signed URL, or null (bad / expired signature, unknown job): every refusal looks the same. */
