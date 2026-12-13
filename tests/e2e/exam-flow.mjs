@@ -24,11 +24,39 @@ async function step(name, fn) {
   catch (e) { results.push({ name, ok: false }); console.log(`  ✗ ${name}\n    ${String(e.message).split('\n')[0]}`); throw e }
 }
 
-const NOTES = [
-  'Genişlik öncelikli arama (BFS) bir kuyruk kullanır ve düğümleri seviye seviye ziyaret eder.',
-  'Derinlik öncelikli arama (DFS) bir yığın kullanır ve bir dalın sonuna kadar iner.',
-  'Dijkstra algoritması negatif kenar ağırlıkları ile doğru çalışmaz; ağırlıklar eksi olmamalıdır.',
-].join('\n\n')
+// Course notes: one file per topic, each of 7 sentences (the question plan needs 6 usable sentences in a part
+// for it to carry two questions, and one file under 1650 characters is one part), plain statements about the topic.
+const NOTE_FILES = [
+  [
+    'Genişlik öncelikli arama (BFS) bir grafı başlangıç düğümünden başlayarak seviye seviye gezer.',
+    'BFS, ziyaret edilecek düğümleri bir kuyrukta tutar.',
+    'Kuyruğun başındaki düğüm çıkarılır ve henüz görülmemiş komşuları kuyruğun sonuna eklenir.',
+    'Her düğüm yalnızca bir kez kuyruğa girsin diye ziyaret edilen düğümler bir işaretle kaydedilir.',
+    'Ağırlıksız bir grafta BFS, başlangıç düğümünden diğer düğümlere en az kenarla giden yolu bulur.',
+    'Komşuluk listesiyle BFS, düğüm sayısı V ve kenar sayısı E olan grafta O(V + E) sürede çalışır.',
+    'BFS bellekte aynı anda kuyrukta bekleyen düğümleri tutar.',
+  ],
+  [
+    'Derinlik öncelikli arama (DFS) bir dalın sonuna kadar iner, sonra geri dönerek diğer dallara geçer.',
+    'DFS, düğümleri bir yığın ya da özyineleme çağrı yığını ile takip eder.',
+    'Yığının en üstündeki düğümün henüz görülmemiş bir komşusu varsa DFS oraya ilerler.',
+    'Komşu kalmadığında düğüm yığından çıkarılır ve bir önceki düğüme dönülür.',
+    'DFS, bir grafta döngü olup olmadığını bulmak için kullanılabilir.',
+    'Komşuluk listesiyle DFS de O(V + E) sürede çalışır.',
+    'DFS ile bulunan yol, iki düğüm arasındaki en kısa yol olmak zorunda değildir.',
+  ],
+  [
+    'Dijkstra algoritması, ağırlıklı bir grafta başlangıç düğümünden diğer düğümlere en kısa yolları bulur.',
+    'Dijkstra algoritması negatif kenar ağırlıkları ile doğru çalışmaz; ağırlıklar eksi olmamalıdır.',
+    'Algoritma her adımda, kesinleşmemiş düğümler arasından en küçük uzaklığa sahip olanı seçer.',
+    'Seçilen düğümün komşularına giden uzaklıklar, yeni bulunan yol daha kısaysa güncellenir.',
+    'Düğümler genellikle bir öncelik kuyruğunda tutulur.',
+    'İkili yığınla yazılan bir Dijkstra uygulaması O((V + E) log V) sürede çalışır.',
+    'Tüm kenar ağırlıkları eşitse sonuç, BFS ile bulunan en kısa yollarla aynıdır.',
+  ],
+].map((block) => block.join(' '))
+const NOTES = NOTE_FILES.join('\n\n')
+const NOTE_NAMES = ['graf-notlari-bfs.txt', 'graf-notlari-dfs.txt', 'graf-notlari-dijkstra.txt']
 
 const PAST_EXAM = [
   '1. Aşağıdaki veri yapılarından hangisi ilk giren ilk çıkar çalışır?',
@@ -68,14 +96,16 @@ async function main() {
       const list = await apiJson('/courses')
       check(list.status === 200, `GET /courses → ${list.status}`)
       courseId = (list.body.courses ?? list.body)[0].id
-      const up = await page.evaluate(async ([id, notes]) => {
-        const { token } = JSON.parse(sessionStorage.getItem('knot.session'))
-        const form = new FormData()
-        form.append('file', new File([notes], 'graf-notlari.txt', { type: 'text/plain' }))
-        const r = await fetch(`/api/courses/${id}/knowledge/materials`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
-        return { status: r.status, body: await r.json().catch(() => null) }
-      }, [courseId, NOTES])
-      check([200, 201].includes(up.status), `material upload → ${up.status} ${JSON.stringify(up.body)}`)
+      for (const [i, notes] of NOTE_FILES.entries()) {
+        const up = await page.evaluate(async ([id, text, name]) => {
+          const { token } = JSON.parse(sessionStorage.getItem('knot.session'))
+          const form = new FormData()
+          form.append('file', new File([text], name, { type: 'text/plain' }))
+          const r = await fetch(`/api/courses/${id}/knowledge/materials`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
+          return { status: r.status, body: await r.json().catch(() => null) }
+        }, [courseId, notes, NOTE_NAMES[i]])
+        check([200, 201].includes(up.status), `material upload ${NOTE_NAMES[i]} → ${up.status} ${JSON.stringify(up.body)}`)
+      }
     })
 
     await step('exams have their own menu entry, separate from Quiz', async () => {
