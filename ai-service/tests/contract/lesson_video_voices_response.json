@@ -1,0 +1,25 @@
+{
+  "_about": "V1d örnek yanıtları. ai_service: ai-service'in backend'e verdiği; response: backend'in arayüze verdiği. Arayüz `response` bölümlerini alır. Veriler uydurmadır.",
+  "status": {
+    "ai_service": {
+      "available": true, "reasons": [], "limits": { "max_pages": 3, "max_beats": 6, "per_user_active": 1, "per_user_hourly": 6, "retention_days": 14 },
+      "voices": [
+        { "id": "standard", "available": true, "langs": ["tr", "en"], "credit": null },
+        { "id": "ahenk-cep", "available": true, "langs": ["tr"], "credit": "Ahenk Cep, Ahenk, CC BY 4.0" }
+      ]
+    },
+    "response": {
+      "available": true, "reasons": [], "limits": { "max_pages": 3, "max_beats": 6, "per_user_active": 1, "per_user_hourly": 6, "retention_days": 14 },
+      "voices": [
+        { "id": "standard", "available": true, "langs": ["tr", "en"], "credit": null },
+        { "id": "ahenk-cep", "available": true, "langs": ["tr"], "credit": "Ahenk Cep, Ahenk, CC BY 4.0" }
+      ]
+    }
+  },
+  "create_request": { "pages": [{ "material_id": "pdf_ornek-aglar", "page": 4 }], "question": "TCP nedir?", "voice": "ahenk-cep" },
+  "preview": {
+    "request": { "voice": "ahenk-cep", "lang": "tr" },
+    "ai_service": { "key": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "duration_ms": 4800, "voice": { "provider": "piper", "voice": "ahenk-cep" } },
+    "response": { "url": "/api/tts/audio/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.wav?exp=…&sig=…", "durationMs": 4800, "voice": { "provider": "piper", "voice": "ahenk-cep" } }
+  }
+}

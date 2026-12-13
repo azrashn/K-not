@@ -388,3 +388,70 @@ Açık sayfa ya da öğrencinin seçtiği kaynak soruyla kelime paylaşıyorsa a
   O zaman `keyword_rank` bu metnin kelimelerini de sayar; `shared_terms` ise yalnızca sorunun kelimelerini gösterir.
 - Aday sayısı aramanın bulduğu, ders ve materyal kapsamındaki parçalardır; konu kelimesi içermeyen parçalar aday sayılmaz.
 - Backend `evidence` öğelerini olduğu gibi geçirir; bu yüzden backend kodunda değişiklik yoktur.
+
+## V1d · Ses seçimi ve önizleme
+
+Sahibi: Esra.
+
+Öğrenci video istemeden önce sesi seçer: kurulumun **standart** sesi ya da **Ahenk Cep** (yerel, Türkçe kadın sesi).
+Seçmeden önce her sesin yaklaşık 5 saniyelik örneğini dinleyebilir. Okunuş sözlüğü yalnızca koddan güncellenir; kullanıcı düzenlemez.
+
+- Ses listesi: `GET /courses/:courseId/lesson-videos/status?lang=tr` yanıtındaki **yeni** `voices` alanı.
+- Video isteği: `POST /courses/:courseId/lesson-videos` gövdesinde **yeni**, isteğe bağlı `voice` alanı.
+- Önizleme: `POST /courses/:courseId/lesson-videos/voice-preview` (**yeni uç**).
+- Örnek yanıtlar: [`ai-service/tests/contract/lesson_video_voices_response.json`](../../ai-service/tests/contract/lesson_video_voices_response.json).
+  Arayüz `response` bölümlerini alır; `ai_service` testler içindir. Veriler uydurmadır.
+- Öteki alanlar ve anlamları değişmedi; `voice` gönderilmezse eskisi gibi standart ses kullanılır.
+
+### `voices` (liste)
+
+| Alan | Tip | Anlamı |
+|---|---|---|
+| `id` | metin | `standard` ya da `ahenk-cep`. İstek ve önizlemede bu değer gönderilir. |
+| `available` | mantıksal | Bu kurulumda ve bu dilde şu an seçilebilir mi. `ahenk-cep` İngilizcede hep `false`. |
+| `langs` | metin listesi | Sesin okuduğu diller. `ahenk-cep`: yalnızca `tr`. |
+| `credit` | metin ya da `null` | Gösterilmesi gereken lisans notu. `ahenk-cep` için "Ahenk Cep, Ahenk, CC BY 4.0". |
+
+### Ses seçimi (`voice`)
+
+- `standard`: kurulumun ayarlı sesi (bugünkü davranış).
+- `ahenk-cep`: Türkçe cümleleri Ahenk Cep okur; İngilizce cümleleri yine Piper'ın İngilizce sesi okur. Dış servis çağrılmaz.
+- **Başka ses, başka video:** ses önbellek anahtarına girer; aynı sayfa başka sesle istenince video yeniden üretilir, eskisi verilmez.
+- Hangi sesin okuduğu ai-service'te videonun kaydında (`meta.voice`) tutulur; backend iş yanıtında henüz göstermez. Ekran, istekte seçilen sesi kendisi hatırlar.
+
+| Durum | Yanıt |
+|---|---|
+| `voice` bilinmeyen bir değer | 422 `VALIDATION_ERROR` |
+| `ahenk-cep` seçildi ama bu kurulumda yüklü değil | 503 `AI_SERVICE_UNAVAILABLE`, `error.message`: "Ahenk Cep sesi bu kurulumda yüklü değil.", `error.details.reason`: `AHENK_MISSING` |
+
+### Önizleme (`POST …/voice-preview`)
+
+Gövde: `{ "voice": "standard" | "ahenk-cep", "lang": "tr" | "en" }` (`lang` verilmezse `tr`).
+
+```json
+{ "url": "/api/tts/audio/<anahtar>.wav?exp=…&sig=…", "durationMs": 4800, "voice": { "provider": "piper", "voice": "ahenk-cep" } }
+```
+
+- `url`: imzalı, 24 saat geçerli ses bağlantısı; tahta sesinin kullandığı `/api/tts/audio` yoluyla aynı. `<audio src>` ile çalınır.
+- `durationMs`: örneğin gerçek uzunluğu (ölçülür). Örnek cümle sabittir; aynı ses ikinci kez sentezlenmez, önbellekten gelir.
+- Kullanıcı başına dakikada en çok 20 önizleme.
+
+| Durum | Yanıt |
+|---|---|
+| `ahenk-cep` ile `lang: "en"` | 422 `VALIDATION_ERROR`, "Bu ses yalnızca Türkçe okuyor." |
+| `ahenk-cep` yüklü değil | 503, "Ahenk Cep sesi bu kurulumda yüklü değil." (`reason: AHENK_MISSING`) |
+| Standart ses hazır değil (ör. Piper yok) | 503, "Ses örneği şu anda hazırlanamıyor." (`reason`: durum ucundaki `reasons` kodlarıyla aynı) |
+| Video servisi kapalı | 503 `AI_SERVICE_UNAVAILABLE`, `error.retryable: true` |
+
+### Ekranın ihtiyaçları
+
+- Video penceresinde ses seçimi; `available: false` olan ses seçilemez ve nedeni söylenir. Varsayılan `standard`.
+- Her sesin yanında "Dinle" (önizleme). Ses sentetiktir: "Yapay zekâ sesi" olarak etiketlenir.
+- `credit` doluysa sesin yanında ya da altında gösterilir.
+- Ses değişince yeni video istenir; arayüz eski videoyu "aynı video" diye göstermez.
+
+### Bilinen sınırlar
+
+- Ahenk Cep kurulumda ayrıca yüklenir (`npm run tts:install -- --engine ahenk`); yüklü değilse yalnızca standart ses seçilebilir.
+- Ahenk Cep ile ilk video daha yavaş başlar: model ilk cümlede belleğe yüklenir.
+- Düzeltme: 22050 Hz dışındaki sesler (Ahenk Cep 48000 Hz, Gemini 24000 Hz) giriş kartının sessizliğiyle birleşemiyor ve `AUDIO_FORMAT_MISMATCH` ile video üretilemiyordu. Sessizlik artık sesin biçiminde yazılıyor; Piper'la üretilen videolar bayt bayt aynı kaldı.

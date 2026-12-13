@@ -6,6 +6,7 @@ import { RateLimiter } from '../common/rate-limit';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { AccessService } from '../courses/access.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
+import { AUDIO_KEY, audioPath } from '../tts/signed-url';
 import { JOB_ID, lessonFilePath, LessonFile, verifyLessonFile } from './signed';
 
 export const FAILURE_TEXT: Record<string, string> = {
@@ -45,15 +46,35 @@ export interface CreateInput {
   question?: string;
   lang?: 'tr' | 'en';
   answer_text?: string;
+  voice?: VoiceChoice;
 }
 
+/** V1d: "standard" = the voice this installation is set up with; "ahenk-cep" = the local Ahenk Cep voice (Turkish). */
+export const VOICE_CHOICES = ['standard', 'ahenk-cep'] as const;
+export type VoiceChoice = (typeof VOICE_CHOICES)[number];
+const VOICE_UNAVAILABLE_TEXT: Record<string, string> = {
+  AHENK_MISSING: 'Ahenk Cep sesi bu kurulumda yüklü değil.',
+  VOICE_NOT_FOR_LANG: 'Bu ses yalnızca Türkçe okuyor.',
+};
+
 const clip = (v: string, n: number) => (v.length > n ? v.slice(0, n - 1) + '…' : v);
+
+/** A voice of the status answer, only its known fields (anything else from upstream is dropped). */
+function publicVoice(v: any) {
+  if (!v || !(VOICE_CHOICES as readonly string[]).includes(v.id)) return null;
+  return {
+    id: v.id as VoiceChoice, available: v.available === true,
+    langs: Array.isArray(v.langs) ? v.langs.filter((l: unknown) => l === 'tr' || l === 'en') : [],
+    credit: typeof v.credit === 'string' ? v.credit : null,
+  };
+}
 
 @Injectable()
 export class LessonVideosService {
   private readonly createLimiter = new RateLimiter(10);
   private readonly readLimiter = new RateLimiter(240);
   private readonly fileLimiter = new RateLimiter(600);
+  private readonly previewLimiter = new RateLimiter(20);
 
   constructor(
     private readonly ai: AiServiceClient,
@@ -71,7 +92,10 @@ export class LessonVideosService {
     if (!this.enabled) return { available: false, reasons: [this.config.lessonVideoEnabled ? 'URL_SECRET_MISSING' : 'DISABLED'] };
     const r = await this.ai.call('GET', `/api/v1/lesson-videos/status?lang=${lang}`, { timeoutMs: 4000 });
     if (r.kind !== 'response' || r.status !== 200) return { available: false, reasons: ['AI_SERVICE_UNREACHABLE'] };
-    return { available: r.body?.available === true, reasons: Array.isArray(r.body?.reasons) ? r.body.reasons : [], limits: r.body?.limits };
+    return {
+      available: r.body?.available === true, reasons: Array.isArray(r.body?.reasons) ? r.body.reasons : [], limits: r.body?.limits,
+      voices: Array.isArray(r.body?.voices) ? r.body.voices.map(publicVoice).filter(Boolean) : [],
+    };
   }
 
   async create(user: AuthUser, course: string, input: CreateInput): Promise<{ jobId: string }> {
@@ -88,17 +112,44 @@ export class LessonVideosService {
       };
     });
     const r = await this.ai.call('POST', '/api/v1/lesson-videos', {
-      body: { user_id: user.id, course_id: course, pages, question: (input.question ?? '').trim(), lang: input.lang ?? 'tr', answer_text: input.answer_text ?? '' },
+      body: {
+        user_id: user.id, course_id: course, pages, question: (input.question ?? '').trim(), lang: input.lang ?? 'tr', answer_text: input.answer_text ?? '',
+        voice: input.voice ?? 'standard',
+      },
       timeoutMs: 10_000,
     });
     if (r.kind === 'timeout') throw new ApiError('PROVIDER_TIMEOUT', 'Video servisi yanıt vermedi.');
     if (r.kind === 'unreachable') throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video servisine ulaşılamadı.');
     const code: string = r.body?.error?.code ?? '';
     if (r.status === 429) throw new ApiError('RATE_LIMITED', QUOTA_TEXT[code] ?? 'Biraz bekleyip tekrar deneyin.');
-    if (r.status === 503) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video üretimi şu anda kullanılamıyor.', { reason: code.replace(/^UNAVAILABLE_/, '') });
+    if (r.status === 503) {
+      const reason = code.replace(/^UNAVAILABLE_/, '');
+      throw new ApiError('AI_SERVICE_UNAVAILABLE', VOICE_UNAVAILABLE_TEXT[reason] ?? 'Video üretimi şu anda kullanılamıyor.', { reason });
+    }
     if (r.status === 422) throw new ApiError('VALIDATION_ERROR', 'Video isteği geçersiz.');
     if (r.status !== 202 || !JOB_ID.test(String(r.body?.job_id))) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video isteği alınamadı.');
     return { jobId: r.body.job_id };
+  }
+
+  /** V1d: about five seconds of one voice, as a signed audio URL (the same signed /api/tts/audio route as the board voice). */
+  async voicePreview(user: AuthUser, course: string, voice: VoiceChoice, lang: 'tr' | 'en'): Promise<{ url: string; durationMs: number; voice: unknown }> {
+    await this.access.requireMember(user, course);
+    if (!this.enabled) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Anlatımlı video bu kurulumda kapalı.');
+    if (!this.previewLimiter.take(user.id)) throw new ApiError('RATE_LIMITED', 'Biraz bekleyip tekrar deneyin.');
+    const r = await this.ai.call('POST', '/api/v1/lesson-videos/voice-preview', { body: { voice, lang }, timeoutMs: 60_000 });
+    if (r.kind === 'timeout') throw new ApiError('PROVIDER_TIMEOUT', 'Ses örneği zamanında hazırlanamadı.');
+    if (r.kind === 'unreachable') throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video servisine ulaşılamadı.');
+    const code: string = r.body?.error?.code ?? '';
+    if (r.status === 422) throw new ApiError('VALIDATION_ERROR', VOICE_UNAVAILABLE_TEXT[code] ?? 'Ses örneği isteği geçersiz.', code ? { reason: code } : null);
+    if (r.status === 503) {
+      const reason = code.replace(/^UNAVAILABLE_/, '');
+      throw new ApiError('AI_SERVICE_UNAVAILABLE', VOICE_UNAVAILABLE_TEXT[reason] ?? 'Ses örneği şu anda hazırlanamıyor.', { reason });
+    }
+    if (r.status !== 200 || !AUDIO_KEY.test(String(r.body?.key))) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Ses örneği şu anda hazırlanamıyor.');
+    return {
+      url: audioPath(this.config.ttsPublicPrefix, this.config.ttsUrlSecret!, r.body.key, Math.floor(Date.now() / 1000)),
+      durationMs: Number(r.body.duration_ms) || 0, voice: r.body.voice ?? null,
+    };
   }
 
   /** The job record, or a 404 for anything that is not this user's job in this course (no difference between "missing" and "someone else's"). */
