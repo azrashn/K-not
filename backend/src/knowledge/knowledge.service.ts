@@ -12,7 +12,7 @@ import { classifyLearning } from "../videos/learning-state";
 import { applyWatchGate } from "./watch-gate";
 import { RateLimiter } from "../common/rate-limit";
 import { LearningHistoryService } from "../learning/history.service";
-import { resolveScope, validateViewport, inViewport } from "./context";
+import { resolveScope, summaryOnlyIds, validateViewport, inViewport } from "./context";
 import { pickSpread, verifiedSummaryItems, SummaryFocus } from "./summary";
 import { FIND_MIN, findInSegments } from "./find";
 import { TtlLru, bucketTime } from "./links-cache";
@@ -83,6 +83,10 @@ export class KnowledgeService {
   // Scene frames of a video are read (OCR) once, in the background; a failure is remembered 10 minutes.
   private readonly frameJobs = new Map<string, Promise<void>>();
   private readonly frameFailed = new TtlLru<true>(100, 10 * 60_000);
+  /** Ö3: per material version, the source ids its verified summary quotes. Memory only (no table): a restart
+   *  costs one summary per material again. Failures are not kept, so the next question tries again. */
+  private readonly summarySources = new TtlLru<string[]>(200, 6 * 3600_000);
+  private readonly summaryRuns = new Map<string, Promise<string[]>>();
   private readonly practices = new Map<
     string,
     {
@@ -727,6 +731,41 @@ export class KnowledgeService {
       throw new ApiError("AI_SERVICE_UNAVAILABLE", "Web araması şu anda yapılamadı.");
     return cleanWebCheck(r.body);
   }
+  /** Ö3 "summary only": the model writes the material's summary (the same rule as "Özetle": a point stays only
+   *  when its quote is literally in the page it cites) and the answer may come only from the quoted pages.
+   *  No extractive fallback here: a guessed "important page" is not a summary. */
+  async summarySourceIds(user: AuthUser, course: string, m: Material): Promise<string[]> {
+    const key = `${course}:${m.id}:${m.version}`;
+    const hit = this.summarySources.get(key);
+    if (hit) return hit;
+    let run = this.summaryRuns.get(key);
+    if (!run) {
+      run = (async () => {
+        const usable = (await this.segments(user, course, m)).filter(
+          (s: any) => typeof s.text === "string" && s.text.trim(),
+        );
+        if (!usable.length)
+          throw new ApiError("VALIDATION_ERROR", "Bu dosyada özetlenecek metin yok.");
+        const { picked, terms } = selectKeyPages(usable, 10);
+        const items = await this.modelSummary("summary", picked, terms);
+        const ids = [...new Set(items.map((i) => i.source.id))];
+        this.summarySources.set(key, ids);
+        return ids;
+      })().finally(() => this.summaryRuns.delete(key));
+      this.summaryRuns.set(key, run);
+    }
+    try {
+      return await run;
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      throw new ApiError(
+        e.code,
+        `“${m.title}” dosyasının özeti çıkarılamadı: ${e.message} Bu dosya için “tam metin” ya da “hariç” seçebilirsin.`,
+        { material_id: m.id, reason: "SUMMARY_FAILED" },
+        e.retryable,
+      );
+    }
+  }
   async summarize(
     user: AuthUser,
     course: string,
@@ -971,6 +1010,7 @@ export class KnowledgeService {
       body.active_material_id,
       requestedScope,
     ).filter((m) => !body.watched_only || m.kind === "VIDEO");
+    const summaryOnly = summaryOnlyIds(scoped, requestedScope, Boolean(body.watched_only));
     const active = materials.find((m) => m.id === body.active_material_id);
     const viewport =
       body.viewport ||
@@ -1194,6 +1234,10 @@ export class KnowledgeService {
       conflicts = prior.conflicts;
     } else {
       indexed = await this.sync(user, course, scoped);
+      // Ö3: one summary at a time (each is a model call); the cache makes the next question instant.
+      const summarySources: Record<string, string[]> = {};
+      for (const m of scoped.filter((x) => summaryOnly.includes(x.id)))
+        summarySources[m.id] = await this.summarySourceIds(user, course, m);
       const found = await this.call("POST", "/search", {
         ...this.manifest(course, scoped),
         question,
@@ -1209,6 +1253,7 @@ export class KnowledgeService {
           ? viewport?.selected_text
           : undefined,
         eligible_source_ids: eligibleIds,
+        summary_source_ids: summaryOnly.length ? summarySources : undefined,
         strategy: body.strategy || "aligned",
       });
       evidence = found.evidence;
@@ -1515,6 +1560,8 @@ export class KnowledgeService {
           id: m.id,
           kind: m.kind,
           title: m.title,
+          // Ö3: how the material was read. Materials outside the scope ("hariç") are not listed.
+          mode: summaryOnly.includes(m.id) ? "SUMMARY_ONLY" : "FULL",
         })),
         found_source_ids: foundIds,
         debug: retrievalDebug,
