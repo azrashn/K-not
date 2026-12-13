@@ -123,6 +123,17 @@ class LinksQuery {
 class SummaryRequest {
   @IsIn(["summary", "concepts"]) focus!: "summary" | "concepts";
 }
+/** Ö4: cards from one page/slide, or (without a page) from the pages "Özetle" reads. */
+export class FlashcardRequest {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(2000) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10) count?: number;
+}
+/** Ö4: the short explanation of the open page (the answer flow's short mode). */
+export class QuickExplainRequest {
+  @Matches(/^(pdf|video|file)_[A-Za-z0-9_-]{1,80}$/) active_material_id!: string;
+  @IsOptional() @ValidateNested() @Type(() => Viewport) viewport?: Viewport;
+  @IsOptional() @IsString() @MaxLength(500) @Matches(/\S/) question?: string;
+}
 class SelfCheckRequest {
   @IsString() @MinLength(1) @MaxLength(SELF_CHECK_MAX_CHARS) @Matches(/\S/) text!: string;
   @IsOptional()
@@ -233,6 +244,16 @@ export class KnowledgeController {
   ) {
     return this.knowledge.summarize(u, c, id, b.focus);
   }
+  @Post("materials/:materialId/flashcards")
+  @HttpCode(200)
+  flashcards(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+    @Param("materialId") id: string,
+    @Body() b: FlashcardRequest,
+  ) {
+    return this.knowledge.flashcards(u, c, id, b.page ?? null, b.count ?? 10);
+  }
   @Get("materials/:materialId/visual/:page") async visual(
     @CurrentUser() u: AuthUser,
     @Param("courseId") c: string,
@@ -283,6 +304,15 @@ export class KnowledgeController {
     @Body() body: Question,
   ) {
     return this.knowledge.ask(u, p.courseId, body);
+  }
+  @Post("answers/quick")
+  @HttpCode(200)
+  quickExplain(
+    @CurrentUser() u: AuthUser,
+    @Param() p: IdParam.Course,
+    @Body() body: QuickExplainRequest,
+  ) {
+    return this.knowledge.quickExplain(u, p.courseId, body);
   }
   @Post("answers/:id/steps")
   @HttpCode(200)

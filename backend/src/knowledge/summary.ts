@@ -1,11 +1,12 @@
 /** Source-bound summary helpers. The model proposes points; a point is kept only when its quote is
  *  copied from the source segment it cites. Pure functions so the rule is tested without a model. */
-export type SummaryFocus = "summary" | "concepts";
+export type SummaryFocus = "summary" | "concepts" | "flashcards";
 export type SummarySegment = { id: string; text: string; location: unknown };
 export type SummarySource = { id: string; location: unknown };
 export type SummaryItem =
   | { text: string; quote: string; source: SummarySource }
-  | { term: string; explanation: string; quote: string; source: SummarySource };
+  | { term: string; explanation: string; quote: string; source: SummarySource }
+  | { front: string; back: string; quote: string; source: SummarySource };
 
 const MAX_ITEMS = 10;
 
@@ -31,7 +32,13 @@ export function verifiedSummaryItems(
     // The quote must be a verbatim part of the cited segment, never of another one.
     if (!segment.text.includes(item.quote)) continue;
     const source = { id: segment.id, location: segment.location };
-    if (focus === "concepts") {
+    if (focus === "flashcards") {
+      // Ö4: a card is published only when its quote is in the page it cites (checked above).
+      const { front, back } = item;
+      if (typeof front !== "string" || front.trim().length < 4 || front.length > 160) continue;
+      if (typeof back !== "string" || back.trim().length < 2 || back.length > 300) continue;
+      out.push({ front: front.trim(), back: back.trim(), quote: item.quote, source });
+    } else if (focus === "concepts") {
       const { term, explanation } = item;
       if (typeof term !== "string" || term.trim().length < 2 || term.length > 80) continue;
       if (typeof explanation !== "string" || explanation.trim().length < 8 || explanation.length > 400) continue;

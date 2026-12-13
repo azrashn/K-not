@@ -576,3 +576,68 @@ bağlantıyı yönetir ve kaybolan segmentleri yeniden gönderir.
 ### Bilinen sınırlar
 
 - İndirilen `.mp4` dosyasının içinde altyazı yoktur; altyazı ayrı `captions.vtt` dosyasıdır.
+
+## Ö4 · Flashcard ve hızlı açıklama
+
+Sahibi: Esra.
+
+İki tek tıklık iş: **"Bu sayfadan flashcard"** (en çok 10 soru-cevap kartı) ve **"Bu sayfayı kısaca anlat"** (soru-cevabın kısa modu).
+Her kart kaynağa bağlıdır: kartın cevabını taşıyan cümle sayfadan birebir alıntılanır ve sunucu bu alıntıyı sayfada arar. Bulamazsa kart yayımlanmaz.
+
+- Yeni uçlar: `POST /courses/:courseId/knowledge/materials/:materialId/flashcards` ve `POST /courses/:courseId/knowledge/answers/quick`.
+- Örnek: [`ai-service/tests/contract/flashcards_example.json`](../../ai-service/tests/contract/flashcards_example.json).
+  Arayüz `flashcards.request`, `flashcards.response` ve `quick_explain.request` bölümlerini kullanır; öbürleri testler içindir. Veriler uydurmadır.
+- Mevcut uçlar ve alanlar değişmedi ("Özetle" aynen çalışır). Yeni tablo yok; kartlar saklanmaz, her istekte üretilir.
+
+### Flashcard isteği
+
+Gövde (ikisi de isteğe bağlı): `{ "page": 4, "count": 10 }`
+
+| Alan | Anlamı |
+|---|---|
+| `page` | PDF sayfası ya da slayt numarası. Verilmezse kartlar "Özetle"nin okuduğu sayfalardan (en çok 10) çıkar. |
+| `count` | İstenen kart sayısı, 1–10 (varsayılan 10). Bu bir üst sınırdır: doğrulamadan geçen kart sayısı daha az olabilir. |
+
+### Flashcard yanıtı
+
+| Alan | Tip | Anlamı |
+|---|---|---|
+| `material` | nesne | `id`, `kind`, `title`, `source_id` ("Özetle" yanıtıyla aynı). |
+| `page` | tam sayı ya da `null` | İstenen sayfa; `null`: sayfa verilmedi. |
+| `status` | metin | Her zaman `SOURCE_VERIFIED`. |
+| `method` | metin | Her zaman `model`. Sayarak seçme yedeği yoktur. |
+| `items` | liste | Kartlar: `front` (soru), `back` (cevap), `quote` (sayfadan birebir alıntı), `source` (`id`, `location`: sayfa/slayt). |
+| `dropped` | tam sayı | Modelin önerip doğrulamadan geçemediği kart sayısı (ör. alıntısı sayfada yok). |
+
+- Kartın `source.location` alanı ile kaynak sayfası açılabilir ve `quote` vurgulanabilir (Ö1'deki gibi).
+- Aynı soru iki kez gelirse bir kart sayılır.
+
+| Durum | Yanıt |
+|---|---|
+| Sayfada metin yok | 422 `VALIDATION_ERROR`, "Bu materyalin 4. sayfasında kart çıkarılacak metin yok." (model çağrılmaz) |
+| Hiçbir kart doğrulamadan geçmedi | 502 `GENERATION_FAILED`, "Kartlar kaynak doğrulamasından geçmedi; yayınlanmadı." |
+| Model kaynağa bağlı kart yazamadı | 422 `VALIDATION_ERROR`, "Bu sayfadan kaynağa bağlı kart çıkarılamadı. Başka bir sayfa deneyin." |
+| Model zamanında yanıt vermedi | 504 `PROVIDER_TIMEOUT`, `retryable: true` |
+| Yerel model kapalı | 503 `AI_SERVICE_UNAVAILABLE`, `retryable: true` |
+| Çok sık istek | 429 `RATE_LIMITED` (soru-cevap ve "Özetle" ile aynı sınır) |
+
+### Hızlı açıklama
+
+Gövde: `{ "active_material_id": "pdf_…", "viewport": { "kind": "page", "page": 4 }, "question": "…" }` (`viewport` ve `question` isteğe bağlı).
+
+- Soru-cevap ucuna (`POST …/knowledge/answers`) şu istekle gider: açık dosya kapsamı (`scope.mode: "active"`), açık sayfa (`viewport` varsa `reference_mode: "viewport"`), **kısa mod** (`response_mode: "short"`).
+  `question` yoksa soru "Bu sayfayı kısaca anlat." olur.
+- Yanıt, soru-cevap yanıtının kendisidir (aynı alanlar, aynı kaynak kartları, Ö2'deki `why_found` dahil). Hatalar da aynıdır.
+- Kısa mod cevabı birkaç cümle tutar (yaklaşık 70 kelimeye kadar). Okuma ya da dinleme süresi tahmin edilmez; "1 dakika" ekranda bir başlık olarak kalabilir, sunucu süre vaat etmez.
+
+### Ekranın ihtiyaçları
+
+- Sayfa görünümünde iki düğme: "Bu sayfadan flashcard" ve "Kısaca anlat". Klavyeyle erişilir.
+- Kart: ön yüz soru, çevirince cevap; altta "Kaynak: s.4" bağlantısı ve alıntı. Kart sayısı `items.length`; `dropped > 0` ise "N kart kaynağa bağlanamadığı için gösterilmedi" denebilir.
+- Hatalarda `error.message` olduğu gibi gösterilir. Boş deste gösterilmez.
+- Bekleme göstergesi süre ya da yüzde tahmin etmez.
+
+### Bilinen sınırlar
+
+- Kartlar saklanmaz; aynı sayfa için yeniden istenince model yeniden yazar, kartlar değişebilir.
+- Video için sayfa yoktur: `page` verilmeden istenirse dökümün "Özetle"nin seçtiği bölümlerinden kart çıkar.
