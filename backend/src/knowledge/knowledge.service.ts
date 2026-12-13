@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { AiServiceClient } from "../ai/ai-client";
 import { AccessService } from "../courses/access.service";
@@ -21,6 +21,17 @@ import { STUDY_FILE_MAX_BYTES, mbText } from "../common/limits";
 import { boardSteps } from "../board/steps";
 import { cleanSelfCheck, cleanWebCheck } from "./self-check";
 import { extractSummary, selectKeyPages } from "./summary-extract";
+
+/** Time of each step of ask(), added up per step. Only durations and counts are logged, no content. */
+class StepTimer {
+  readonly ms: Record<string, number> = {};
+  private last = performance.now();
+  mark(step: string) {
+    const now = performance.now();
+    this.ms[step] = (this.ms[step] ?? 0) + (now - this.last);
+    this.last = now;
+  }
+}
 
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -72,6 +83,9 @@ const stepEvidence = (evidence: any[]) =>
 
 @Injectable()
 export class KnowledgeService {
+  private readonly log = new Logger("knowledge");
+  /** How many times a page record was read from storage and parsed (ask log shows the change per request). */
+  readonly pageReads = { storage: 0, parse: 0 };
   private readonly receipts = new Map<string, Receipt>();
   private readonly limiter = new RateLimiter(15);
   // Self-check has its own budget: it must not be starved by chat questions (and the other way round).
@@ -282,11 +296,13 @@ export class KnowledgeService {
   private async segments(user: AuthUser, course: string, m: Material) {
     let segments: any[] = [];
     if (m.kind === "PDF") {
+      this.pageReads.storage++;
       const raw = await this.storage.readText(
         pagesKey(m.source_id, m.row.indexingVersion),
       );
       if (!raw)
         throw new ApiError("DOCUMENT_NOT_READY", "PDF sayfa kaydı bulunamadı.");
+      this.pageReads.parse++;
       const pages = JSON.parse(raw).pages;
       for (const page of pages) {
         const pieces = this.pieces(page.text, {
@@ -962,7 +978,10 @@ export class KnowledgeService {
   async ask(user: AuthUser, course: string, body: any) {
     if (!this.limiter.take(user.id))
       throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
+    const timer = new StepTimer();
+    const reads0 = { ...this.pageReads };
     let materials = await this.materials(user, course);
+    timer.mark("materyal_oku");
     const requestedScope =
       body.scope ||
       (body.strategy === "single" ? { mode: "active" } : { mode: "course" });
@@ -1193,6 +1212,7 @@ export class KnowledgeService {
       relations = prior.relations;
       conflicts = prior.conflicts;
     } else {
+      timer.mark("baglam_kur");
       indexed = await this.sync(user, course, scoped);
       const found = await this.call("POST", "/search", {
         ...this.manifest(course, scoped),
@@ -1216,6 +1236,7 @@ export class KnowledgeService {
       conflicts = found.conflicts || [];
       retrievalDebug = found.debug || null;
       clarification = found.clarification;
+      timer.mark("getir");
     }
     const allowedSources = new Set(
       (Array.isArray(evidence) ? evidence : []).map((e) => e.id),
@@ -1256,7 +1277,9 @@ export class KnowledgeService {
         "Benzer kaynak ifadelerinde farklı olumsuzlama var; özgün materyalleri karşılaştırın.",
     }));
     // Source records/visibility may change while extraction/retrieval is running.
+    timer.mark("dogrulama");
     materials = await this.materials(user, course);
+    timer.mark("materyal_oku");
     this.ensureEvidence(
       evidence,
       resolveScope(materials, body.active_material_id, requestedScope),
@@ -1332,6 +1355,7 @@ export class KnowledgeService {
             body.question,
           )),
     );
+    timer.mark("dogrulama");
     let image: any = null,
       visualError = false;
     if (
@@ -1437,14 +1461,13 @@ export class KnowledgeService {
                 ...(deferBoardSteps() ? { defer_steps: true } : {}),
                 conversation_context: prior?.answer.slice(0, 3000) || "",
               });
+    timer.mark("model");
     // Re-check immediately before returning model text as well.
+    const recheck = await this.materials(user, course);
+    timer.mark("materyal_oku");
     this.ensureEvidence(
       evidence,
-      resolveScope(
-        await this.materials(user, course),
-        body.active_material_id,
-        requestedScope,
-      ),
+      resolveScope(recheck, body.active_material_id, requestedScope),
     );
     const resolvedContext = {
       active_material_id: active?.id || null,
@@ -1541,6 +1564,17 @@ export class KnowledgeService {
         body.explain_now ? "Şimdi açıkla: " + body.question : body.question,
         result,
       );
+    timer.mark("kaydet");
+    this.log.log(
+      "ask_timing " +
+        JSON.stringify({
+          ms: Object.fromEntries(
+            Object.entries(timer.ms).map(([k, v]) => [k, Math.round(v * 100) / 100]),
+          ),
+          storage_reads: this.pageReads.storage - reads0.storage,
+          page_parses: this.pageReads.parse - reads0.parse,
+        }),
+    );
     if (!stepsPending) return result;
     this.receipts.get(receipt)!.pendingSteps = {
       materialId: body.active_material_id,
