@@ -205,3 +205,60 @@ Bu üç kodun Türkçe metni ön yüzde zaten var (`src/lib/lesson-video.js` iç
 - Adım, işin son kaydedilen adımıdır. Adım içindeki alt işler (ör. hangi sahnenin sesi) bildirilmez.
 - Sunucu yeniden başlarken yarıda kalan iş bir kez kendiliğinden yeniden kuyruğa girer; ikincisinde `RESTARTED` ile başarısız olur.
 - Ön yüz API istemcisinde (`src/api/endpoints.js`) yeni uç henüz yok; arayüz ekibi ekler.
+
+## Ö2 · "Bu kaynağı neden buldum"
+
+Sahibi: Esra.
+
+Cevabın altında katlanır bir tablo: her kaynak için aramanın kelime ve anlam sıralamasında kaçıncı olduğu ve sorudaki hangi kelimeleri içerdiği.
+Puan gösterilmez; yalnızca aramanın kaydettiği sıra numaraları ve kelimeler.
+
+- Uç: soru-cevap yanıtı (mevcut uç, yeni uç yok). Alan, yanıttaki `evidence` listesinin her öğesindedir. Kayıtlı sohbet geçmişinde de aynen saklanır.
+- Örnek yanıt: [`ai-service/tests/contract/why_found_evidence.json`](../../ai-service/tests/contract/why_found_evidence.json).
+  Arayüz `evidence` bölümünü alır; `input` testler içindir. Veriler uydurmadır.
+- Yeni alan: kaynakta `why_found`. Öteki alanlar ve anlamları değişmedi.
+
+### `why_found` (nesne ya da `null`)
+
+```json
+{ "keyword_rank": 1, "semantic_rank": 2, "candidates": 4, "shared_terms": ["TCP", "kaybolan", "segmentleri"] }
+```
+
+| Alan | Tip | Anlamı |
+|---|---|---|
+| `keyword_rank` | tam sayı | Adaylar arasında, sorunun kelimelerinden kaçını içerdiğine göre sırası. 1 en çok. |
+| `semantic_rank` | tam sayı ya da `null` | Anlam benzerliği ölçülen adaylar arasında sırası. 1 en yakın. `null`: bu kaynak yalnızca kelime aramasıyla bulundu, benzerliği ölçülmedi. |
+| `candidates` | tam sayı | İki sıranın sayıldığı aday sayısı. |
+| `shared_terms` | metin listesi | Sorunun, kaynakta geçen kelimeleri; öğrencinin yazdığı biçimde, soru sırasıyla, en çok 6. Boş olabilir (aşağıda). |
+
+- Eşit olanlar aynı sırayı paylaşır, sonraki sıra atlanır: 1, 2, 2, 4.
+- Kelimeler kökünden eşlenir: soruda "segmentleri" yazıyorsa kaynakta "segment" geçmesi yeter. Gösterilen kelime sorudakidir, kaynaktaki değil.
+- **Bu sıralar cevaptaki kaynak sırası değildir.** Cevaptaki sıra; açık sayfa, video anı, yeniden sıralama, tekrar eden metin ve materyal çeşitliliğiyle de belirlenir.
+  Bu yüzden 2. sıradaki kaynakta `keyword_rank: 3` görmek normaldir.
+- Sıra bir doğruluk ya da güven ölçüsü değildir: kaynağın aramada nasıl öne çıktığını gösterir.
+
+### `null` olduğu durumlar
+
+| Durum | Gelen |
+|---|---|
+| Kaynağı arama bulmadı; öğrenci seçti ya da açık sayfa/video anı olarak geldi ve soruyla kelime ortaklığı yok | `why_found: null` |
+| Bu özellikten önce kaydedilmiş sohbet mesajı | Alan hiç yok |
+| Kaynak bulunamadı (boş cevap) | `evidence` boş |
+
+Açık sayfa ya da öğrencinin seçtiği kaynak soruyla kelime paylaşıyorsa arama onu da bulmuş olur; o zaman `why_found` doludur.
+
+### Ekranın ihtiyaçları
+
+- Cevabın altında "Neden bu kaynak?" bağlantısı, varsayılan kapalı; klavyeyle açılır.
+- Hiçbir kaynakta `why_found` yoksa ya da hepsi `null` ise bağlantı ve panel **hiç gösterilmez** (boş tablo yok).
+  Bazı kaynaklarda `null` ise o satır "Arama bulmadı; sen seçtin ya da açık sayfaydı" gibi söylenir.
+- Satır önerisi: kaynak adı · "Kelime: 1. / 4" · "Anlam: 2. / 4" (`semantic_rank` `null` ise "Anlam: ölçülmedi") · ortak kelimeler.
+- `shared_terms` boşsa "Ortak kelime: yok" yazılır. Bu, eşleşmenin açık sayfanın metninden geldiği durumdur (aşağıda).
+- Kaynaktaki `rank_score`, `similarity`, `rerank` gibi ham puanlar gösterilmez; yüzde hesaplanmaz.
+
+### Bilinen sınırlar
+
+- Soru "burada", "bu sayfa" gibi açık sayfaya işaret ediyorsa arama, sorunun yanına açık sayfanın metnini de ekler.
+  O zaman `keyword_rank` bu metnin kelimelerini de sayar; `shared_terms` ise yalnızca sorunun kelimelerini gösterir.
+- Aday sayısı aramanın bulduğu, ders ve materyal kapsamındaki parçalardır; konu kelimesi içermeyen parçalar aday sayılmaz.
+- Backend `evidence` öğelerini olduğu gibi geçirir; bu yüzden backend kodunda değişiklik yoktur.
