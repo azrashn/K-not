@@ -278,7 +278,7 @@ async function main() {
     await step('practice history separates answered from waiting questions', async () => {
       await page.getByText('3 soru · 2 yanıtlandı · 1 yanıt bekliyor').waitFor()
       await page.getByRole('button', { name: 'Yanıt bekleyen' }).click()
-      const rows = await page.locator('.resume-row').filter({ hasText: 'Yanıt bekliyor' }).count()
+      const rows = await page.locator('.resume-item').filter({ hasText: 'Yanıt bekliyor' }).count()
       check(rows >= 1, 'unanswered questions must be listed')
     })
 
@@ -288,15 +288,19 @@ async function main() {
       if (!(await first.isChecked())) await first.check()
       await page.getByLabel('Soru sayısı').fill('2')
       await page.getByLabel('Konular').fill('Nothing')
+      // A written topic that no source holds is refused before any question is written.
+      const asked = calls.quiz.length
+      const refused = page.waitForResponse((r) => r.url().endsWith(`/courses/${courseId}/exams`) && r.request().method() === 'POST')
       await page.getByRole('button', { name: 'Sınavı hazırla' }).click()
-      await page.getByRole('status').filter({ hasText: /Hazırlanamadı/ }).waitFor({ timeout: 60_000 })
-      await page.getByText(/kaynaklara dayalı soru hazırlanamadı/).waitFor()
+      check(!(await refused).ok(), 'an exam on a topic with no source must be refused')
+      await page.getByRole('alert').filter({ hasText: 'Bu konu ders kaynaklarında bulunamadı' }).waitFor()
+      check(calls.quiz.length === asked, 'no question may be written for a topic with no source')
       await shot('05-failed')
     })
 
     await step('material summary shows verified quotes from the source', async () => {
       await page.goto(`${web}/#/dersler/${courseId}/ogrenme`)
-      await page.getByRole('button', { name: /graf-notlari/ }).first().click()
+      await page.getByRole('button', { name: /graf-notlari-bfs/ }).first().click()
       await page.getByRole('tab', { name: 'Özet' }).click() // the workspace keeps the summary behind its own tab
       await page.getByRole('region', { name: 'Kaynaklı özet' }).waitFor()
       await page.getByRole('button', { name: 'Özet hazırla' }).click()
@@ -314,7 +318,7 @@ async function main() {
       const mark = await page.locator('.material-find-hits mark').first().innerText()
       check(mark.toLowerCase() === 'kuyruk', `highlighted "${mark}"`)
       await page.locator('.material-find-hits button').first().click()
-      await page.getByText('Genişlik öncelikli arama (BFS) bir kuyruk kullanır').first().waitFor()
+      await page.getByText('BFS, ziyaret edilecek düğümleri bir kuyrukta tutar').first().waitFor()
       await page.getByLabel('Belge içinde ara', { exact: true }).fill('yokboyle')
       await page.getByRole('button', { name: 'Ara', exact: true }).click()
       await page.getByText(/bu materyalde bulunamadı/).waitFor()
@@ -324,7 +328,7 @@ async function main() {
       const limits = await apiJson('/limits')
       check(limits.status === 200 && limits.body.study_file_bytes === 20 * 1024 * 1024, `limits: ${JSON.stringify(limits.body)}`)
       await page.getByText('+ Ekle', { exact: true }).click() // the upload area sits in a collapsible "+ Ekle"
-      await page.getByText('PPTX ve TXT: 20 MB').waitFor()
+      await page.getByText(/PPTX ve TXT en fazla 20 MB/).waitFor()
     })
 
     await step('practice form: the main action is visible and reachable by keyboard at 1280×720', async () => {
@@ -336,7 +340,8 @@ async function main() {
       check(box && box.y + box.height <= 720, `button bottom at ${box && box.y + box.height}px`)
       await page.getByLabel('Konu', { exact: true }).fill('BFS')
       await page.getByLabel('Soru türü').focus()
-      await page.keyboard.press('Tab')
+      // Between the kind and the button: question count and difficulty.
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
       const focused = await page.evaluate(() => document.activeElement?.textContent?.trim())
       check(focused === 'Alıştırma hazırla', `Tab from the kind selector reached "${focused}"`)
       await page.setViewportSize({ width: 1440, height: 900 })
