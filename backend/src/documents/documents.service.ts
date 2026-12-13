@@ -7,6 +7,7 @@ import type { AuthUser } from '../common/request-context';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { AccessService } from '../courses/access.service';
 import { JobConflict, JobsService } from '../jobs/jobs.service';
+import { courseChanged } from '../knowledge/course-changes';
 import { isUniqueViolation, PrismaService } from '../prisma/prisma.service';
 import { originalKey, pagesKey, Storage } from '../storage/storage';
 import { DOCUMENT_TYPES, documentDto } from './document-dto';
@@ -100,9 +101,11 @@ export class DocumentsService {
         await this.storage.move(file.tempKey, storageKey);
       } catch (e) {
         await this.prisma.document.delete({ where: { id } }); // compensate: no job/chunks/artifacts exist yet
+        courseChanged(courseId); // a list read in between may hold the row
         throw e;
       }
       const job = await this.prisma.$transaction((tx) => this.jobs.createJobTx(tx, id, 'INITIAL', 1, iv));
+      courseChanged(courseId); // the cached material list (knowledge.service) must show the new file
       const notices: string[] = [];
       if (visibility === 'PRIVATE') {
         const same = await this.prisma.document.findFirst({
@@ -164,8 +167,9 @@ export class DocumentsService {
   }
 
   async remove(user: AuthUser, documentId: string) {
-    await this.access.requireManageable(user, documentId);
+    const { document } = await this.access.requireManageable(user, documentId);
     await this.jobs.softDelete(documentId);
+    courseChanged(document.courseId);
     if (this.config.schedulerEnabled) void this.jobs.purge(documentId).catch(() => undefined); // retried by the sweeper
     return { id: documentId, state: 'DELETING' };
   }

@@ -27,3 +27,6 @@ Kalan 6 okuma, ilk soruda dersin 6 PDF'inin indekslenmesi (soğuk başlangıç) 
 ## Sınırlar
 - S1b (materyal listesi) kazancı burada görünmez: veritabanı yer tutucusu gecikmesiz. `ask()` kendi 3 `materials()` çağrısında bilerek taze okur (önbellek kullanmaz); S1b liste, önizleme, kaynak, bul, bağlantılar, öz-kontrol ve quiz kaynak uçlarına yarar. Gerçek MySQL ile ölçülmedi.
 - Gerçek MySQL ve AI servisi süreleri ölçülemedi (Docker kapalı).
+
+## Gerçek MySQL ölçümü
+`backend/test/api/measure-s1.spec.ts` CI'da `test:api` içinde çalışır ve tabloyu iş günlüğüne yazar (materyal listesi: taze okuma / önbellekten; `ask()` adımları). AI servisi yer tutucudur. Yerelde çalıştırılmadı (MySQL yok); sonuçlar buraya CI günlüğünden aktarılmadıkça bu belgede sayı yoktur.
