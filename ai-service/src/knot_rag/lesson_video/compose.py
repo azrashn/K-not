@@ -1,7 +1,8 @@
 """Audio and video assembly: Piper clips → one timeline WAV → one ffmpeg run (argument lists only).
 
-Timeline: intro card (silent), then per beat one still image per caption part with the caption
-text, 0.2 s of silence between parts and 0.45 s after the scene, then the closing card. The
+Timeline: intro card (silent), then per beat one still image per caption part (the caption text is
+not in the image: it is a WebVTT cue, see captions.vtt), 0.2 s of silence between parts and 0.45 s
+after the scene, then the closing card. The
 chapter records (scene, material, page, start/end ms, highlighted line text) come from this timeline,
 so they are measured, not guessed.
 """
@@ -134,12 +135,15 @@ def build_timeline(scenes: list[Scene], narrator: Narrator, voice_lang: str, ren
             tl.stills.append((renderer.caption(scene.base, None), round(seconds * 1000)))
         else:
             parts = split_caption(scene.speech)
+            # V1e: the caption text is not drawn into the frame; it comes only from captions.vtt, which the player
+            # can switch on and off. The empty band stays: the player writes the caption there, over no content.
+            frame = renderer.caption(scene.base, None)
             for i, part in enumerate(parts):
                 t0 = wav.ms
                 duration = wav.add_clip(narrator.clip(part, voice_lang))
                 tl.cues.append((t0, t0 + duration, part))
                 wav.add_silence(GAP_SCENE_S if i == len(parts) - 1 else GAP_PART_S)
-                tl.stills.append((renderer.caption(scene.base, part), wav.ms - t0))
+                tl.stills.append((frame, wav.ms - t0))
                 done += 1
                 if on_clip:
                     on_clip(done, total_clips)

@@ -527,3 +527,52 @@ Seçim oturumluktur: tarayıcıda tutulur, sunucuda saklanmaz (yeni tablo yok).
 - Özet sayfası da soruyla en az bir konu kelimesi paylaşmalıdır; paylaşmıyorsa o dosyadan kanıt gelmez.
 - Öğrencinin açık sayfası ya da elle seçtiği kaynak, dosyası "yalnız özet" olsa bile kullanılır (öğrencinin açık seçimi).
 - Seçim sunucuda saklanmaz; kalıcı olması istenirse yeni tablo gerekir (planda: dur ve sor).
+
+## V1e · Altyazı dosyası ve aç/kapat
+
+Sahibi: Esra.
+
+Anlatımlı videonun altyazısı yalnızca WebVTT dosyasından gelir ve oynatıcıda açılıp kapatılır. Altyazı metni artık videonun karelerine basılmaz:
+aynı cümle ekranın altında bir kez metin, bir kez şerit olarak iki kez görünmez.
+
+- Uç: değişmedi. İş yanıtındaki `urls.captions` (imzalı `captions.vtt` bağlantısı) zaten vardı; `<track kind="captions">` ile kullanılır.
+- Yeni alan yok. Değişen: video karelerinin alt bandında artık yazı yok.
+- Örnek: `ai-service/tests/lesson_video/test_captions_track.py` içindeki zaman çizelgesi; altyazı biçimi aşağıda.
+
+### `captions.vtt`
+
+```
+WEBVTT
+
+1
+00:00:02.500 --> 00:00:06.120
+Taşıma katmanı uygulamalar arasında veri taşır,
+
+2
+00:00:06.320 --> 00:00:09.840
+bağlantıyı yönetir ve kaybolan segmentleri yeniden gönderir.
+```
+
+- Her ipucu bir seslendirme parçasıdır: en çok 90 karakter, ekranda en çok iki satır. Uzun cümle virgül, bağlaç ya da boşlukta bölünür; parçalar sırayla birleşince cümlenin kendisi olur.
+- Zamanlar ölçülür: her ipucu kendi ses parçasının başladığı ve bittiği andır (tahmin değil). Giriş kartında ipucu yoktur.
+- Metinde `<`, `>`, `&` kaçırılır; `-->` metne giremez.
+
+### Video karesi
+
+- Alttaki 150 piksellik bant boş kalır (yüzey rengi, üstünde ince çizgi). Tarayıcı altyazıyı bu banda yazar; sayfa içeriğinin üstünü örtmez.
+- Altyazı kapalıyken bant boş görünür; yazı yoktur.
+
+### Eski videolar
+
+- `PIPELINE_VERSION` `lv4` → `lv5`. Önbellek anahtarı değiştiği için yazısı kareye basılmış eski videolar yeniden istenince verilmez, yeniden üretilir.
+- Daha önce hazırlanmış videolar saklama süresi dolana kadar (14 gün) listede durur; onlarda yazı karede kalır. Altyazı aynı anda açıksa o eski videolarda metin iki kez görünebilir.
+
+### Ekranın ihtiyaçları
+
+- Oynatıcıda altyazı aç/kapat düğmesi (tarayıcının kendi CC düğmesi de olur). Varsayılan: açık.
+- Seçim oturum içinde hatırlanabilir (tarayıcıda); sunucuda saklanmaz.
+- `urls` yalnızca hazır (`READY`) videoda doludur; video hazır değilse düğme gösterilmez.
+
+### Bilinen sınırlar
+
+- İndirilen `.mp4` dosyasının içinde altyazı yoktur; altyazı ayrı `captions.vtt` dosyasıdır.
