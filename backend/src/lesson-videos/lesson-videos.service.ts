@@ -202,7 +202,7 @@ export class LessonVideosService {
     return {
       ...base,
       result: {
-        durationMs: r.duration_ms ?? 0, beats: r.beats ?? 0, dropped: r.dropped ?? 0, lang: r.lang ?? 'tr', voiceLang: r.voice_lang ?? r.lang ?? 'tr',
+        durationMs: r.duration_ms ?? 0, beats: r.beats ?? 0, dropped: r.dropped ?? 0, droppedReasons: r.dropped_reasons ?? null, lang: r.lang ?? 'tr', voiceLang: r.voice_lang ?? r.lang ?? 'tr',
         pages: Array.isArray(r.pages) ? r.pages : [], marks: Array.isArray(r.marks) ? r.marks : [],
       },
       urls: { file: url('file'), captions: url('captions.vtt'), chapterTrack: url('chapters.vtt') },
@@ -213,11 +213,14 @@ export class LessonVideosService {
     const job = await this.ownedJob(user, course, jobId);
     if (job.status !== 'READY') throw notFound('Video');
     const r = await this.ai.call('GET', `/api/v1/lesson-videos/${jobId}/chapters`, { timeoutMs: 5000 });
-    if (r.kind !== 'response' || r.status !== 200 || !Array.isArray(r.body)) throw notFound('Video');
+    if (r.kind !== 'response') throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video servisine ulaşılamadı; sahne listesi yüklenemedi. Biraz sonra yeniden dene.');
+    if (r.status !== 200 || !Array.isArray(r.body)) throw notFound('Video');
     return {
       chapters: r.body.map((c: any) => ({
-        scene: c.scene, kind: c.kind, materialId: c.material_id ?? null, page: c.page ?? null, label: c.label ?? '',
+        scene: c.scene, kind: c.kind, materialId: c.material_id ?? null, page: c.page ?? null, label: c.label ?? '', title: c.title ?? null,
         startMs: c.start_ms, endMs: c.end_ms, lineText: c.line_text ?? null,
+        supportLabel: c.support_label ?? null, supportReason: c.support_reason ?? null,
+        region: c.region ?? null,
       })),
     };
   }

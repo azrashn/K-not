@@ -6,19 +6,21 @@ from __future__ import annotations
 import json
 import shutil
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
 from PIL import Image
 
+from knot_rag.lesson_video import region
 from knot_rag.generation.providers.base import LLMRequest
 from knot_rag.lesson_video.captions import vtt
 from knot_rag.lesson_video.compose import ComposeError, Narrator, Scene, build_timeline, encode
 from knot_rag.lesson_video.config import LessonVideoSettings
 from knot_rag.lesson_video.lines import LinesError, PageLines, extract_page_lines
-from knot_rag.lesson_video.render import PageView, Renderer, RenderError, render_page_png
-from knot_rag.lesson_video.script import ScriptError, generate_script
+from knot_rag.lesson_video.render import PageView, Renderer, RenderError, including, render_page_png
+from knot_rag.lesson_video.script import NO_NARRATION_MESSAGE, ScriptError, generate_script
 from knot_rag.lesson_video.store import JobStore
 
 Progress = Callable[[str, int], None]
@@ -32,6 +34,7 @@ class Services:
     translate: Callable[[list[dict], str], list[dict]] | None = None
     to_source_language: Callable[[list[str], str], list[str | None]] | None = None
     model_name: str = ""
+    reread: region.Reread | None = None           # text inside rectangles of a page; None = Poppler
 
 
 def _text(lang: str, tr: str, en: str) -> str:
@@ -66,22 +69,41 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
             on_stage=lambda stage: progress(stage, 2), to_source_language=services.to_source_language,
         )
 
+        # The region of each sentence on the page that carries it; on a page with a table, none means no scene.
+        reread = services.reread or region.poppler_reread(settings.pdftotext)
+        beats, chosen = [], []
+        for beat in script.beats:
+            _, pdf, lines = pages[beat.page_index]
+            found = region.find_region(beat.compared or beat.say, lines, beat.line_index, pdf, pages[beat.page_index][0]["page"], reread)
+            if found.kind == region.DROP:
+                script.dropped.append({"say": beat.say, "label": beat.support_label, "reason": found.reason, "missing_terms": []})
+            else:
+                beats.append(beat)
+                chosen.append(found)
+        script.beats = beats
+        if not beats:
+            raise ScriptError("NO_GROUNDED_NARRATION", NO_NARRATION_MESSAGE)
+
         progress("audio", 3)
         renderer = Renderer(settings.theme)
         images: dict[int, tuple[Image.Image, PageView]] = {}
         for i, (ref, pdf, lines) in enumerate(pages):
+            framed = [box for beat, found in zip(script.beats, chosen) if beat.page_index == i for box in found.boxes]
             try:
-                png, view = render_page_png(pdf, ref["page"], lines, work / f"page{i}.png", settings.pdftoppm)
+                png, view = render_page_png(pdf, ref["page"], including(lines, framed), work / f"page{i}.png", settings.pdftoppm)
                 images[i] = (Image.open(png).convert("RGB"), view)
             except (RenderError, OSError) as exc:
                 raise ComposeError("RENDER_FAILED", str(exc)) from exc
         labels = [ref["label"] for ref, _, _ in pages]
         title = question or labels[0]
         scenes = [Scene("intro", renderer.intro_card(title, labels[1:] if title == labels[0] else labels), None, silent_seconds=settings.intro_seconds)]
-        for beat in script.beats:
+        for n, beat in enumerate(script.beats):
             ref, _, lines = pages[beat.page_index]
             line_text = lines.lines[beat.line_index].text if beat.line_index is not None else None
-            scenes.append(Scene("page", renderer.page_scene(images[beat.page_index][0], lines, images[beat.page_index][1], beat.line_index, ref["label"]),
+            image, view = images[beat.page_index]
+            if not view.aligned:
+                chosen[n] = region.Choice(region.FULL_PAGE, (), region.SCALE_MISMATCH)
+            scenes.append(Scene("page", renderer.page_scene(image, lines, view, beat.line_index, ref["label"], list(chosen[n].boxes)),
                                 beat.say, ref["label"], ref["material_id"], ref["page"], line_text))
         scenes.append(Scene("closing", renderer.closing_card(labels), script.closing, " · ".join(labels)))
         timeline = build_timeline(scenes, services.narrator, script.voice_lang, renderer, settings.intro_seconds)
@@ -92,13 +114,20 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
 
         chapters = timeline.chapters
         page_chapters = [c for c in chapters if c["kind"] == "page"]
+        for chapter, beat, found in zip(page_chapters, script.beats, chosen, strict=True):
+            chapter["title"] = beat.say   # the narrated sentence itself, never a heading of its own
+            chapter["support_label"], chapter["support_reason"] = beat.support_label, beat.support_reason
+            chapter["region"] = found.record()
         meta = {
             "duration_ms": timeline.duration_ms, "beats": len(script.beats), "dropped": len(script.dropped),
+            # "dropped" counts failed checks only; sentences left out by length appear only in the reasons
+            "dropped_reasons": dict(Counter([d["reason"] for d in script.dropped] + script.length_skipped)),
             "dropped_detail": script.dropped, "lang": script.requested_lang, "voice_lang": script.voice_lang,
             "beat_detail": [
                 {"say": b.say, "page": pages[b.page_index][0]["page"], "support": b.support,
-                 "line_text": pages[b.page_index][2].lines[b.line_index].text if b.line_index is not None else None}
-                for b in script.beats],
+                 "line_text": pages[b.page_index][2].lines[b.line_index].text if b.line_index is not None else None,
+                 "region": found.record()}
+                for b, found in zip(script.beats, chosen, strict=True)],
             "voice": (services.narrator.identity(script.voice_lang) if hasattr(services.narrator, "identity")
                       else {"provider": "piper", "voice": ""}),
             "model": services.model_name, "closing_checked": script.closing_checked, "scenes": len(chapters),
