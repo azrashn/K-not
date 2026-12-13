@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import shutil
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -92,8 +93,13 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
 
         chapters = timeline.chapters
         page_chapters = [c for c in chapters if c["kind"] == "page"]
+        for chapter, beat in zip(page_chapters, script.beats, strict=True):
+            chapter["title"] = beat.say   # the narrated sentence itself, never a heading of its own
+            chapter["support_label"], chapter["support_reason"] = beat.support_label, beat.support_reason
         meta = {
             "duration_ms": timeline.duration_ms, "beats": len(script.beats), "dropped": len(script.dropped),
+            # "dropped" counts failed checks only; sentences left out by length appear only in the reasons
+            "dropped_reasons": dict(Counter([d["reason"] for d in script.dropped] + script.length_skipped)),
             "dropped_detail": script.dropped, "lang": script.requested_lang, "voice_lang": script.voice_lang,
             "beat_detail": [
                 {"say": b.say, "page": pages[b.page_index][0]["page"], "support": b.support,
