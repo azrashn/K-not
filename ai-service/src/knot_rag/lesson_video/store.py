@@ -20,7 +20,7 @@ from pathlib import Path
 
 from knot_rag.lesson_video.config import LessonVideoSettings
 
-PIPELINE_VERSION = "lv2"
+PIPELINE_VERSION = "lv4"
 JOB_ID = re.compile(r"^[a-f0-9]{32}$")
 KEY = re.compile(r"^[a-f0-9]{64}$")
 ACTIVE = ("QUEUED", "RUNNING")

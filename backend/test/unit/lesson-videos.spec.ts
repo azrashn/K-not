@@ -137,7 +137,7 @@ describe('LessonVideosService', () => {
     const chapters = [{ scene: 2, kind: 'page', material_id: 'pdf_a', page: 4, label: 'Chapter_3 · s.4', start_ms: 2500, end_ms: 9000, line_text: 'Transport layer services' }];
     const replies = { ['GET /api/v1/lesson-videos/' + JOB + '/chapters']: { kind: 'response', status: 200, body: chapters }, ['GET /api/v1/lesson-videos/' + JOB]: { kind: 'response', status: 200, body: ready } } as Record<string, Reply>;
     const { svc } = make({}, replies);
-    expect((await svc.chapters(USER, 'c1', JOB)).chapters[0]).toEqual({ scene: 2, kind: 'page', materialId: 'pdf_a', page: 4, label: 'Chapter_3 · s.4', startMs: 2500, endMs: 9000, lineText: 'Transport layer services' });
+    expect((await svc.chapters(USER, 'c1', JOB)).chapters[0]).toEqual({ scene: 2, kind: 'page', materialId: 'pdf_a', page: 4, label: 'Chapter_3 · s.4', title: null, startMs: 2500, endMs: 9000, lineText: 'Transport layer services', supportLabel: null, supportReason: null, region: null });
     await expect(svc.chapters(OTHER, 'c1', JOB)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     const notReady = make({}, { 'GET /api/v1/lesson-videos/': { kind: 'response', status: 200, body: record() } }).svc;
     await expect(notReady.chapters(USER, 'c1', JOB)).rejects.toMatchObject({ code: 'NOT_FOUND' });

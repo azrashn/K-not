@@ -1,0 +1,80 @@
+{
+  "input": {
+    "pages": [
+      {
+        "material_id": "pdf_ornek-aglar",
+        "page": 4,
+        "label": "Örnek ağlar notu · s.4",
+        "lines": [
+          "Taşıma katmanı",
+          "Taşıma katmanı uygulama süreçleri arasında mantıksal iletişim sağlar.",
+          "TCP bağlantı kurar, kaybolan segmentleri yeniden gönderir ve verinin sırasını korur.",
+          "UDP bağlantı kurmaz ve teslimi garanti etmez."
+        ]
+      },
+      {
+        "material_id": "file_ornek-slayt",
+        "page": 7,
+        "label": "Örnek slayt · s.7",
+        "lines": [
+          "Yönlendirme",
+          "Yönlendirici paketi hedef adrese göre bir sonraki düğüme iletir."
+        ]
+      }
+    ],
+    "model_output": {
+      "beats": [
+        { "line": 2, "say": "Taşıma katmanı uygulama süreçleri arasında mantıksal iletişim sağlar." },
+        { "line": 3, "say": "TCP bağlantı kurar. Kaybolan segmentleri yeniden gönderir ve verinin sırasını korur." },
+        { "line": 6, "say": "Yönlendirici paketi hedef adrese göre bir sonraki düğüme iletir." }
+      ],
+      "closing": "Taşıma katmanı süreçlere iletişim sağlar."
+    },
+    "clip_ms_per_character": 60,
+    "intro_seconds": 2.5
+  },
+  "duration_ms": 19920,
+  "ai_service_chapters": [
+    { "scene": 1, "kind": "intro", "material_id": null, "page": null, "label": "", "start_ms": 0, "end_ms": 2500, "line_text": null },
+    { "scene": 2, "kind": "page", "material_id": "pdf_ornek-aglar", "page": 4, "label": "Örnek ağlar notu · s.4", "start_ms": 2500, "end_ms": 7090, "line_text": "Taşıma katmanı uygulama süreçleri arasında mantıksal iletişim sağlar.", "title": "Taşıma katmanı uygulama süreçleri arasında mantıksal iletişim sağlar.", "support_label": "SUPPORTED", "support_reason": "WORDS_FOUND_IN_SOURCE", "region": {"kind": "REGION", "boxes": [[47.0, 67.0, 503.0, 89.0]], "reason": null} },
+    { "scene": 3, "kind": "page", "material_id": "pdf_ornek-aglar", "page": 4, "label": "Örnek ağlar notu · s.4", "start_ms": 7090, "end_ms": 12720, "line_text": "TCP bağlantı kurar, kaybolan segmentleri yeniden gönderir ve verinin sırasını korur.", "title": "TCP bağlantı kurar. Kaybolan segmentleri yeniden gönderir ve verinin sırasını korur.", "support_label": "SUPPORTED", "support_reason": "WORDS_FOUND_IN_SOURCE", "region": {"kind": "REGION", "boxes": [[47.0, 87.0, 503.0, 109.0]], "reason": null} },
+    { "scene": 4, "kind": "page", "material_id": "file_ornek-slayt", "page": 7, "label": "Örnek slayt · s.7", "start_ms": 12720, "end_ms": 17010, "line_text": "Yönlendirici paketi hedef adrese göre bir sonraki düğüme iletir.", "title": "Yönlendirici paketi hedef adrese göre bir sonraki düğüme iletir.", "support_label": "SUPPORTED", "support_reason": "WORDS_FOUND_IN_SOURCE", "region": {"kind": "REGION", "boxes": [[47.0, 67.0, 503.0, 89.0]], "reason": null} },
+    { "scene": 5, "kind": "closing", "material_id": null, "page": null, "label": "Örnek ağlar notu · s.4 · Örnek slayt · s.7", "start_ms": 17010, "end_ms": 19920, "line_text": null }
+  ],
+  "response": {
+    "chapters": [
+      { "scene": 1, "kind": "intro", "materialId": null, "page": null, "label": "", "title": null, "startMs": 0, "endMs": 2500, "lineText": null, "supportLabel": null, "supportReason": null, "region": null },
+      { "scene": 2, "kind": "page", "materialId": "pdf_ornek-aglar", "page": 4, "label": "Örnek ağlar notu · s.4", "title": "Taşıma katmanı uygulama süreçleri arasında mantıksal iletişim sağlar.", "startMs": 2500, "endMs": 7090, "lineText": "Taşıma katmanı uygulama süreçleri arasında mantıksal iletişim sağlar.", "supportLabel": "SUPPORTED", "supportReason": "WORDS_FOUND_IN_SOURCE", "region": {"kind": "REGION", "boxes": [[47.0, 67.0, 503.0, 89.0]], "reason": null} },
+      { "scene": 3, "kind": "page", "materialId": "pdf_ornek-aglar", "page": 4, "label": "Örnek ağlar notu · s.4", "title": "TCP bağlantı kurar. Kaybolan segmentleri yeniden gönderir ve verinin sırasını korur.", "startMs": 7090, "endMs": 12720, "lineText": "TCP bağlantı kurar, kaybolan segmentleri yeniden gönderir ve verinin sırasını korur.", "supportLabel": "SUPPORTED", "supportReason": "WORDS_FOUND_IN_SOURCE", "region": {"kind": "REGION", "boxes": [[47.0, 87.0, 503.0, 109.0]], "reason": null} },
+      { "scene": 4, "kind": "page", "materialId": "file_ornek-slayt", "page": 7, "label": "Örnek slayt · s.7", "title": "Yönlendirici paketi hedef adrese göre bir sonraki düğüme iletir.", "startMs": 12720, "endMs": 17010, "lineText": "Yönlendirici paketi hedef adrese göre bir sonraki düğüme iletir.", "supportLabel": "SUPPORTED", "supportReason": "WORDS_FOUND_IN_SOURCE", "region": {"kind": "REGION", "boxes": [[47.0, 67.0, 503.0, 89.0]], "reason": null} },
+      { "scene": 5, "kind": "closing", "materialId": null, "page": null, "label": "Örnek ağlar notu · s.4 · Örnek slayt · s.7", "title": null, "startMs": 17010, "endMs": 19920, "lineText": null, "supportLabel": null, "supportReason": null, "region": null }
+    ]
+  },
+  "job_result": {
+    "extra_beats": [
+      { "line": 2, "say": "Kuantum uyduları bütün paketleri kendiliğinden şifreler." },
+      { "line": 0, "say": "Taşıma katmanı ile yönlendirme anlatıldı." },
+      { "line": 1, "say": "Özet." }
+    ],
+    "ai_service": { "dropped": 2, "dropped_reasons": { "LOW_COVERAGE": 1, "WORDS_IN_SEPARATE_SENTENCES": 1, "SENTENCE_TOO_SHORT": 1 } },
+    "response": { "dropped": 2, "droppedReasons": { "LOW_COVERAGE": 1, "WORDS_IN_SEPARATE_SENTENCES": 1, "SENTENCE_TOO_SHORT": 1 } }
+  },
+  "old_video": {
+    "ai_service_chapters": [
+      { "scene": 1, "kind": "intro", "material_id": null, "page": null, "label": "", "start_ms": 0, "end_ms": 2500, "line_text": null },
+      { "scene": 2, "kind": "page", "material_id": "pdf_ornek-aglar", "page": 4, "label": "Örnek ağlar notu · s.4", "start_ms": 2500, "end_ms": 7090, "line_text": "Taşıma katmanı uygulama süreçleri arasında mantıksal iletişim sağlar." },
+      { "scene": 3, "kind": "page", "material_id": "pdf_ornek-aglar", "page": 4, "label": "Örnek ağlar notu · s.4", "start_ms": 7090, "end_ms": 12720, "line_text": "TCP bağlantı kurar, kaybolan segmentleri yeniden gönderir ve verinin sırasını korur." },
+      { "scene": 4, "kind": "page", "material_id": "file_ornek-slayt", "page": 7, "label": "Örnek slayt · s.7", "start_ms": 12720, "end_ms": 17010, "line_text": "Yönlendirici paketi hedef adrese göre bir sonraki düğüme iletir." },
+      { "scene": 5, "kind": "closing", "material_id": null, "page": null, "label": "Örnek ağlar notu · s.4 · Örnek slayt · s.7", "start_ms": 17010, "end_ms": 19920, "line_text": null }
+    ],
+    "response": {
+      "chapters": [
+        { "scene": 1, "kind": "intro", "materialId": null, "page": null, "label": "", "title": null, "startMs": 0, "endMs": 2500, "lineText": null, "supportLabel": null, "supportReason": null, "region": null },
+        { "scene": 2, "kind": "page", "materialId": "pdf_ornek-aglar", "page": 4, "label": "Örnek ağlar notu · s.4", "title": null, "startMs": 2500, "endMs": 7090, "lineText": "Taşıma katmanı uygulama süreçleri arasında mantıksal iletişim sağlar.", "supportLabel": null, "supportReason": null, "region": null },
+        { "scene": 3, "kind": "page", "materialId": "pdf_ornek-aglar", "page": 4, "label": "Örnek ağlar notu · s.4", "title": null, "startMs": 7090, "endMs": 12720, "lineText": "TCP bağlantı kurar, kaybolan segmentleri yeniden gönderir ve verinin sırasını korur.", "supportLabel": null, "supportReason": null, "region": null },
+        { "scene": 4, "kind": "page", "materialId": "file_ornek-slayt", "page": 7, "label": "Örnek slayt · s.7", "title": null, "startMs": 12720, "endMs": 17010, "lineText": "Yönlendirici paketi hedef adrese göre bir sonraki düğüme iletir.", "supportLabel": null, "supportReason": null, "region": null },
+        { "scene": 5, "kind": "closing", "materialId": null, "page": null, "label": "Örnek ağlar notu · s.4 · Örnek slayt · s.7", "title": null, "startMs": 17010, "endMs": 19920, "lineText": null, "supportLabel": null, "supportReason": null, "region": null }
+      ]
+    }
+  }
+}
