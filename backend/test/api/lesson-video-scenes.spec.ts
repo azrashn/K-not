@@ -42,7 +42,7 @@ test('a video made before the title and the check result existed opens: they are
   const r = await get();
   expect(r.status).toBe(200);
   expect(r.body).toEqual(fixture.old_video.response);
-  const oldFields = (body: any) => body.chapters.map(({ title, supportLabel, supportReason, ...rest }: any) => rest);
+  const oldFields = (body: any) => body.chapters.map(({ title, supportLabel, supportReason, region, ...rest }: any) => rest);
   expect(oldFields(r.body)).toEqual(oldFields(fixture.response));
 });
 

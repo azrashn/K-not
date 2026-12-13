@@ -27,13 +27,16 @@ class PageLine:
     y0: float
     x1: float
     y1: float
+    block: int = 0     # number of the Poppler <block> the line stands in
 
 
 @dataclass(frozen=True)
 class PageLines:
     width: float
     height: float
-    lines: tuple[PageLine, ...]
+    lines: tuple[PageLine, ...]                  # what the model sees, numbered
+    # Every line of the page, also the short table cells ("25") that are not numbered; only for finding a region.
+    all_lines: tuple[PageLine, ...] = ()
 
     @property
     def text(self) -> str:
@@ -70,12 +73,16 @@ def parse_bbox_layout(xml_bytes: bytes) -> PageLines:
     if width <= 0 or height <= 0:
         raise LinesError("page size missing")
     lines: list[PageLine] = []
+    every: list[PageLine] = []
+    block = 0
     for el in page.iter():
+        if _local(el.tag) == "block":
+            block += 1
         if _local(el.tag) != "line":
             continue
         words = [clean_text(w.text or "") for w in el if _local(w.tag) == "word"]
         text = clean_text(" ".join(w for w in words if w))
-        if not usable(text):
+        if not text:
             continue
         try:
             box = tuple(float(el.get(k, "")) for k in ("xMin", "yMin", "xMax", "yMax"))
@@ -83,8 +90,11 @@ def parse_bbox_layout(xml_bytes: bytes) -> PageLines:
             continue
         if box[2] <= box[0] or box[3] <= box[1]:
             continue
-        lines.append(PageLine(text, *box))
-    return PageLines(width, height, tuple(lines[:MAX_LINES_PER_PAGE]))
+        line = PageLine(text, *box, block)
+        every.append(line)
+        if usable(text):
+            lines.append(line)
+    return PageLines(width, height, tuple(lines[:MAX_LINES_PER_PAGE]), tuple(every))
 
 
 def extract_page_lines(pdf: Path, page: int, pdftotext: str | None, timeout: int = 45) -> PageLines:
