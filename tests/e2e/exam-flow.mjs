@@ -253,10 +253,30 @@ async function main() {
       check(m.textLeft < 70, `the answer text starts ${Math.round(m.textLeft)} px from the left edge: the radio pushes it away`)
     })
 
+    // The practice history lists practice questions only (not the exam's), so make some here:
+    // one answered right, one answered wrong, one left waiting.
+    await step('practice questions are prepared and answered', async () => {
+      await page.goto(`${web}/#/dersler/${courseId}/alistirma`)
+      await page.reload() // drop the exam question opened above
+      for (const [topic, answer] of [['BFS', 'Kuyruk'], ['DFS', 'Yığın'], ['Dijkstra', null]]) {
+        await page.getByLabel('Konu', { exact: true }).fill(topic)
+        await page.getByLabel('Soru türü').selectOption('MULTIPLE_CHOICE')
+        const created = page.waitForResponse((r) => r.url().endsWith(`/courses/${courseId}/quizzes`) && r.request().method() === 'POST')
+        await page.getByRole('button', { name: 'Alıştırma hazırla' }).click()
+        const res = await created
+        check(res.ok(), `practice question (${topic}) → ${res.status()} ${(await res.text()).slice(0, 300)}`)
+        await page.locator('.quiz-question').getByText(`${topic} konusunda`).waitFor()
+        if (!answer) continue
+        // 'Kuyruk' is the scripted correct option, so picking 'Yığın' records a wrong answer.
+        await page.locator('.quiz-question label').filter({ hasText: answer }).locator('input').check()
+        const graded = page.waitForResponse((r) => /\/quizzes\/[^/]+\/answers$/.test(r.url()) && r.request().method() === 'POST')
+        await page.getByRole('button', { name: 'Yanıtı değerlendir' }).click()
+        check((await graded).ok(), `answer to the ${topic} question was refused`)
+      }
+    })
+
     await step('practice history separates answered from waiting questions', async () => {
-      await page.getByText(/soru ·/).first().waitFor()
-      const summary = await page.getByText(/soru ·.*yanıt bekliyor/).first().innerText()
-      check(/yanıtlandı/.test(summary), `summary: ${summary}`)
+      await page.getByText('3 soru · 2 yanıtlandı · 1 yanıt bekliyor').waitFor()
       await page.getByRole('button', { name: 'Yanıt bekleyen' }).click()
       const rows = await page.locator('.resume-row').filter({ hasText: 'Yanıt bekliyor' }).count()
       check(rows >= 1, 'unanswered questions must be listed')
