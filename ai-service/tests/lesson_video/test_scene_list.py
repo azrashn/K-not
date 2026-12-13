@@ -1,6 +1,6 @@
-"""V1c: the scene list of a lesson video (title, source page, measured times).
+"""V1b/V1c: the scene list of a lesson video (title, source page, check result, measured times).
 
-The sample file is the contract with the interface (docs/arayuz/alan-sozlesmesi.md, "V1c") and is read by
+The sample file is the contract with the interface (docs/arayuz/alan-sozlesmesi.md, "V1b/V1c") and is read by
 the backend tests too. If its shape changes, all sides must change together."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from knot_rag.lesson_video import pipeline
+from knot_rag.lesson_video import pipeline, script
 from knot_rag.lesson_video.config import LessonVideoSettings
 from knot_rag.lesson_video.lines import LinesError, PageLine, PageLines, extract_page_lines
 from knot_rag.lesson_video.pipeline import Services, produce
@@ -27,6 +27,7 @@ FIXTURE = json.loads((TESTS / "contract" / "lesson_video_chapters_response.json"
 PAGES = FIXTURE["input"]["pages"]
 KEY = "c" * 64
 FIELDS = {"scene", "kind", "material_id", "page", "label", "start_ms", "end_ms", "line_text"}
+NEW_FIELDS = {"title", "support_label", "support_reason"}   # page scenes only
 
 
 class Narrator:
@@ -89,11 +90,11 @@ def test_the_service_writes_exactly_the_documented_scenes(sample):
     assert meta["duration_ms"] == FIXTURE["duration_ms"]
 
 
-def test_title_is_the_only_new_field_and_the_old_ones_are_unchanged(sample):
+def test_title_and_check_result_are_the_only_new_fields_and_the_old_ones_are_unchanged(sample):
     chapters, _, _, folder = sample()
-    assert [{k: v for k, v in c.items() if k != "title"} for c in chapters] == FIXTURE["old_video"]["ai_service_chapters"]
+    assert [{k: v for k, v in c.items() if k not in NEW_FIELDS} for c in chapters] == FIXTURE["old_video"]["ai_service_chapters"]
     for c in chapters:
-        assert set(c) == FIELDS | ({"title"} if c["kind"] == "page" else set())
+        assert set(c) == FIELDS | (NEW_FIELDS if c["kind"] == "page" else set())
     track = (folder / "chapters.vtt").read_text(encoding="utf-8")   # still names the source, not the sentence
     assert all(p["label"] in track for p in PAGES) and chapters[1]["title"] not in track
 
@@ -125,6 +126,103 @@ def test_a_sentence_left_out_of_the_video_does_not_shift_the_titles(sample):
     assert meta["dropped"] == 1
     assert chapters == FIXTURE["ai_service_chapters"]
     assert invented["say"] not in json.dumps(chapters, ensure_ascii=False)
+
+
+def test_a_closing_that_one_source_sentence_carries_is_read_aloud(sample):
+    _, meta, narrator, _ = sample()
+    assert meta["closing_checked"] and narrator.spoken[-1] == FIXTURE["input"]["model_output"]["closing"]
+
+
+def test_a_closing_that_mixes_two_pages_in_one_sentence_gives_way_to_the_fixed_text(sample):
+    reply = FIXTURE["input"]["model_output"]
+    mixed = "Taşıma katmanı ile yönlendirme anlatıldı."
+    chapters, meta, narrator, _ = sample({**reply, "closing": mixed})
+    assert not meta["closing_checked"]
+    assert mixed not in narrator.spoken and " ".join(narrator.spoken).endswith(script.FALLBACK_CLOSING["tr"])
+    assert chapters[:-1] == FIXTURE["ai_service_chapters"][:-1] and chapters[-1]["end_ms"] == meta["duration_ms"] == 21680
+
+
+# ---- V1b: every scene stands on one page, what was left out is counted --------------------------
+ONLY_PAGE_7 = "Yönlendirici paketi hedef adrese göre bir sonraki düğüme iletir."
+
+
+def test_a_sentence_about_no_line_is_tied_to_the_page_that_carries_it(sample):
+    chapters, meta, _, _ = sample({"beats": [{"line": 0, "say": ONLY_PAGE_7}], "closing": ""})
+    (scene,) = page_scenes(chapters)
+    assert (scene["material_id"], scene["page"], scene["label"]) == ("file_ornek-slayt", 7, "Örnek slayt · s.7")
+    assert (scene["support_label"], scene["support_reason"], scene["line_text"]) == ("SUPPORTED", "WORDS_FOUND_IN_SOURCE", None)
+    assert meta["marks"][0]["page"] == 7 and meta["dropped"] == 0 and meta["dropped_reasons"] == {}
+
+
+def test_a_line_on_the_wrong_page_is_followed_to_the_right_one_and_labelled_by_it(sample):
+    chapters, _, _, _ = sample({"beats": [{"line": 2, "say": ONLY_PAGE_7}], "closing": ""})
+    (scene,) = page_scenes(chapters)
+    assert (scene["page"], scene["support_label"], scene["line_text"]) == (7, "SUPPORTED", None)
+
+
+@pytest.mark.parametrize("spread", [
+    "Taşıma katmanı ile yönlendirme anlatıldı.",
+    "TCP kaybolan segmentleri yeniden gönderir. Yönlendirici paketi hedef adrese göre iletir.",
+])
+@pytest.mark.parametrize("line, reason", [
+    (0, "WORDS_IN_SEPARATE_SENTENCES"),   # about no line: compared with all pages
+    (2, "TERMS_NOT_IN_SOURCE"),           # points at page 4: what that page lacks
+])
+def test_a_sentence_spread_over_two_pages_is_left_out_and_its_reason_counted(sample, spread, line, reason):
+    reply = FIXTURE["input"]["model_output"]
+    chapters, meta, narrator, _ = sample({**reply, "beats": [*reply["beats"], {"line": line, "say": spread}]})
+    assert chapters == FIXTURE["ai_service_chapters"] and spread not in " ".join(narrator.spoken)
+    assert meta["dropped"] == 1 and meta["dropped_reasons"] == {reason: 1}
+
+
+def test_a_sentence_too_short_to_check_is_left_out_even_on_a_real_line(sample):
+    reply = FIXTURE["input"]["model_output"]
+    chapters, meta, _, _ = sample({**reply, "beats": [*reply["beats"], {"line": 4, "say": "UDP güvenlidir."}]})
+    assert chapters == FIXTURE["ai_service_chapters"]
+    assert meta["dropped"] == 1 and meta["dropped_reasons"] == {"TOO_SHORT_TO_CHECK": 1}
+
+
+def test_dropped_does_not_count_sentences_left_out_by_length(sample):
+    reply = FIXTURE["input"]["model_output"]
+    by_length = [{"line": 1, "say": "Özet."}, {"line": 2, "say": "Taşıma katmanı " * 40}, {"line": 2, "say": " "}]
+    chapters, meta, _, _ = sample({**reply, "beats": [*by_length, *reply["beats"]]})
+    assert chapters == FIXTURE["ai_service_chapters"]
+    assert meta["dropped"] == 0
+    assert meta["dropped_reasons"] == {"SENTENCE_TOO_SHORT": 1, "SENTENCE_TOO_LONG": 1}   # an empty string is no sentence
+
+
+def test_counts_match_the_documented_job_result_and_left_out_text_stays_out_of_the_scenes(sample):
+    reply, job = FIXTURE["input"]["model_output"], FIXTURE["job_result"]
+    chapters, meta, _, folder = sample({**reply, "beats": [*reply["beats"], *job["extra_beats"]]})
+    assert {k: meta[k] for k in job["ai_service"]} == job["ai_service"]
+    assert chapters == FIXTURE["ai_service_chapters"]
+    served = "".join((folder / name).read_text(encoding="utf-8") for name in ("chapters.json", "captions.vtt", "chapters.vtt"))
+    assert not any(b["say"] in served for b in job["extra_beats"])
+
+
+def lines_of(*texts):
+    return PageLines(600, 800, tuple(PageLine(t, 50, 50 + 20 * i, 500, 66 + 20 * i) for i, t in enumerate(texts)))
+
+
+EN_PAGES = [lines_of("TCP is connection-oriented and provides reliable data transfer."),
+            lines_of("Routing", "A router forwards the packet to the next hop by destination address.")]
+
+
+def test_only_a_term_matched_is_labelled_anchored_on_the_page_that_has_the_term():
+    kept, _ = script.verify([script.Beat("Yönlendirici (router) paketleri iletmekle görevlidir.", 0, None)], EN_PAGES)
+    assert [(b.page_index, b.support_label, b.support_reason) for b in kept] == [(1, "ANCHORED", "TERMS_FOUND_TRANSLATED")]
+
+
+def test_a_translated_sentence_is_tied_to_its_page_and_keeps_a_plain_label():
+    english = EN_PAGES[1].lines[1].text
+    kept, _ = script.verify([script.Beat(ONLY_PAGE_7, 0, None)], EN_PAGES, lambda texts, lang: [english] * len(texts))
+    assert [(b.page_index, b.support, b.support_label) for b in kept] == [(1, "SUPPORTED+translation", "SUPPORTED")]
+
+
+def test_a_page_in_another_language_than_the_first_is_checked_by_translation_too():
+    pages = [lines_of(*PAGES[0]["lines"]), EN_PAGES[1]]
+    kept, _ = script.verify([script.Beat(ONLY_PAGE_7, 0, None)], pages, lambda texts, lang: [EN_PAGES[1].lines[1].text] * len(texts))
+    assert [(b.page_index, b.support_label) for b in kept] == [(1, "SUPPORTED")]
 
 
 def test_no_percentage_in_the_output(sample):

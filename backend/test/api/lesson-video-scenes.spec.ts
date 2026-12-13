@@ -1,4 +1,4 @@
-/** V1c: the scene list reaches the browser, old videos still open, a stopped ai-service is a Turkish 503.
+/** V1b/V1c: the scene list and its check results reach the browser, old videos still open, a stopped ai-service is a Turkish 503.
  *  Real SQL, login and HTTP; the AI answer is the contract sample that the AI service's pytest checks
  *  against its real output (ai-service/tests/lesson_video/test_scene_list.py). */
 import { readFileSync } from 'node:fs';
@@ -37,13 +37,39 @@ test('the scene list reaches the browser exactly as documented', async () => {
   expect((await get('mehmet')).status).toBe(404); // another student of the same course
 });
 
-test('a video made before the title existed opens: title is null, the rest is unchanged', async () => {
+test('a video made before the title and the check result existed opens: they are null, the rest is unchanged', async () => {
   serve(fixture.old_video.ai_service_chapters);
   const r = await get();
   expect(r.status).toBe(200);
   expect(r.body).toEqual(fixture.old_video.response);
-  const withoutTitle = (body: any) => body.chapters.map(({ title, ...rest }: any) => rest);
-  expect(withoutTitle(r.body)).toEqual(withoutTitle(fixture.response));
+  const oldFields = (body: any) => body.chapters.map(({ title, supportLabel, supportReason, ...rest }: any) => rest);
+  expect(oldFields(r.body)).toEqual(oldFields(fixture.response));
+});
+
+const getJob = async (result: Record<string, unknown>) => {
+  h.ai.on('GET', JOB_PATH, () => ({
+    status: 200,
+    body: { id: JOB, user_id: h.world.users.ayse, course_id: h.world.courses.vy, status: 'READY', created_at: 1700000000, result },
+  }));
+  return h.http().get(`/courses/${h.world.courses.vy}/lesson-videos/${JOB}`).set(await h.as('ayse'));
+};
+
+test('left-out sentences reach the browser as counts per reason, never as text', async () => {
+  const { ai_service, response, extra_beats } = fixture.job_result;
+  const dropped_detail = extra_beats.map((b: any) => ({ say: b.say, label: 'UNSUPPORTED', reason: 'LOW_COVERAGE', missing_terms: ['şifreler'] }));
+  const r = await getJob({ duration_ms: fixture.duration_ms, beats: 3, ...ai_service, dropped_detail });
+  expect(r.status).toBe(200);
+  expect(r.body.result).toMatchObject(response);
+  const sent = JSON.stringify(r.body);
+  for (const b of extra_beats) expect(sent).not.toContain(b.say);
+  expect(sent).not.toContain('şifreler');
+  expect(r.body.result).not.toHaveProperty('dropped_detail');
+});
+
+test('a job finished before the reasons were counted: the number stays, the reasons are null', async () => {
+  const r = await getJob({ duration_ms: fixture.duration_ms, beats: 3, dropped: 2 });
+  expect(r.status).toBe(200);
+  expect(r.body.result).toMatchObject({ dropped: 2, droppedReasons: null });
 });
 
 const expectUnavailable = (r: any) => {

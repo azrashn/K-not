@@ -1,6 +1,6 @@
 """Narration script: the model sees numbered page lines and returns line NUMBERS, never text or
-coordinates. Every sentence is then checked against the page it stands on with `claim_check`;
-a sentence that does not pass is dropped. If nothing is left no video is made.
+coordinates. Every sentence is then checked against each page with `claim_check` and tied to the page that
+carries it alone; a sentence no single page carries is dropped. If nothing is left no video is made.
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, Iterable
 
 from knot_rag.claim_check import SEPARATE_SENTENCES, check_claim, check_claims
 from knot_rag.generation.providers.base import LLMRequest, ProviderError
@@ -25,6 +25,8 @@ FALLBACK_CLOSING = {
     "en": "That is the end of the walkthrough. See the source page for the details.",
 }
 _GOOD = ("SUPPORTED", "ANCHORED")
+VIA_TRANSLATION = "+translation"
+TOO_SHORT, TOO_LONG = "SENTENCE_TOO_SHORT", "SENTENCE_TOO_LONG"   # left out by length, never checked
 
 
 class ScriptError(RuntimeError):
@@ -39,6 +41,11 @@ class Beat:
     page_index: int                    # 0-based index into the pages of the request
     line_index: int | None = None      # index into that page's lines, None = about the page as a whole
     support: str = ""                  # claim_check label, kept for the report
+    support_reason: str = ""           # claim_check reason behind that label
+
+    @property
+    def support_label(self) -> str:
+        return self.support.removesuffix(VIA_TRANSLATION)
 
 
 @dataclass
@@ -46,7 +53,8 @@ class ScriptResult:
     beats: list[Beat]
     closing: str
     closing_checked: bool
-    dropped: list[dict] = field(default_factory=list)
+    dropped: list[dict] = field(default_factory=list)      # failed the check against the pages
+    length_skipped: list[str] = field(default_factory=list)   # TOO_SHORT / TOO_LONG, one entry per sentence
     requested_lang: str = "tr"
     voice_lang: str = "tr"
 
@@ -84,8 +92,10 @@ def user_prompt(question: str, answer_text: str, numbered: str, lang: str) -> st
     }, ensure_ascii=False)
 
 
-def parse_model_json(raw: str, line_count: int, max_beats: int) -> tuple[list[tuple[int | None, str]], str]:
-    """[(line number or None, say)] and the closing sentence. A number outside 1..line_count becomes None."""
+def parse_model_json(raw: str, line_count: int, max_beats: int,
+                     length_skipped: list[str] | None = None) -> tuple[list[tuple[int | None, str]], str]:
+    """[(line number or None, say)] and the closing sentence. A number outside 1..line_count becomes None.
+    The reason of every sentence left out by its length is added to `length_skipped`."""
     try:
         data = json.loads(raw)
     except (TypeError, ValueError) as exc:
@@ -98,6 +108,8 @@ def parse_model_json(raw: str, line_count: int, max_beats: int) -> tuple[list[tu
             continue
         say = " ".join(item["say"].split())
         if not (SAY_MIN <= len(say) <= SAY_MAX):
+            if say and length_skipped is not None:
+                length_skipped.append(TOO_SHORT if len(say) < SAY_MIN else TOO_LONG)
             continue
         n = item.get("line")
         line = n if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= line_count else None
@@ -105,21 +117,6 @@ def parse_model_json(raw: str, line_count: int, max_beats: int) -> tuple[list[tu
     closing = data.get("closing")
     closing = " ".join(closing.split()) if isinstance(closing, str) and SAY_MIN <= len(closing.strip()) <= CLOSING_MAX else ""
     return out, closing
-
-
-def acceptable(support: dict, has_line: bool) -> tuple[bool, int | None]:
-    """(keep?, page number to move the beat to). SUPPORTED/ANCHORED stay; a PARTIAL stays only when no
-    term or number is missing (a very short sentence only when it stands on a real line)."""
-    label, reason = support.get("label"), support.get("reason")
-    if label in _GOOD:
-        return True, None
-    if label == "PARTIAL" and reason == "WRONG_SOURCE_CITED":
-        suggested = support.get("suggested_sources") or []
-        return (True, suggested[0]) if suggested else (False, None)
-    if label == "PARTIAL" and not support.get("missing_terms") and not support.get("unmatched_numbers") \
-            and not support.get("negation_mismatch") and reason != SEPARATE_SENTENCES:
-        return (reason != "TOO_SHORT_TO_CHECK" or has_line), None
-    return False, None
 
 
 LINE_WINDOW = (-1, 3)   # lines before / after (exclusive) the pointed line that may carry the sentence
@@ -130,7 +127,7 @@ def _aimed_line(text: str, page: PageLines, index: int) -> int | None:
     most word stems with the sentence (a small model is often off by one line). None when the window as a
     whole does not carry the sentence or no line shares a word, so no highlight is drawn."""
     lo, hi = max(0, index + LINE_WINDOW[0]), min(len(page.lines), index + LINE_WINDOW[1])
-    if not acceptable(check_claim(text, [" ".join(line.text for line in page.lines[lo:hi])]), True)[0]:
+    if check_claim(text, [" ".join(line.text for line in page.lines[lo:hi])])["label"] not in _GOOD:
         return None
     stems = stem_set(text)
     best, best_score = None, 0
@@ -141,53 +138,71 @@ def _aimed_line(text: str, page: PageLines, index: int) -> int | None:
     return best
 
 
+def _support(text: str, page_numbers: Iterable[int], evidence: list[dict]) -> dict:
+    checked, _ = check_claims([{"text": text, "sources": [i + 1 for i in page_numbers]}], evidence)
+    return checked[0]["support"]
+
+
+def _carrying_page(text: str, beat: Beat, candidates: list[int], evidence: list[dict]) -> tuple[int, dict] | None:
+    """(page, its check result) of the one page that carries the text ALONE, or None. The page of the line the
+    model pointed at comes first, then the first SUPPORTED page, then the first ANCHORED one."""
+    alone = {i: _support(text, [i], evidence) for i in candidates}
+    if beat.line_index is not None and beat.page_index in alone and alone[beat.page_index]["label"] in _GOOD:
+        return beat.page_index, alone[beat.page_index]
+    for label in _GOOD:
+        for i, support in alone.items():
+            if support["label"] == label:
+                return i, support
+    return None
+
+
 def verify(items: list[Beat], pages: list[PageLines],
            to_source_language: Callable[[list[str], str], list[str | None]] | None = None) -> tuple[list[Beat], list[dict]]:
-    """Beats that pass claim_check against the page they stand on; the rest are reported.
+    """Beats that one page carries on its own, tied to that page; the rest are reported.
 
-    A sentence in another language than its page is first compared the way claim_check can (numbers,
-    acronyms, terms kept in parentheses). If that is not enough it is translated into the page language
+    A sentence in another language than a page is first compared the way claim_check can (numbers,
+    acronyms, terms kept in parentheses). If no page carries it, it is translated into the page language
     (a translation is used only if it keeps numbers, acronyms and negation) and that translation is
     compared word by word, the same method the "Beni kontrol et" self-check uses. The spoken text stays
     the original sentence."""
-    texts = [p.text for p in pages]
-    evidence = [{"text": t} for t in texts]
-    claims = [{"text": b.say, "sources": [b.page_index + 1] if b.line_index is not None else list(range(1, len(pages) + 1))}
-              for b in items]
-    checked, _ = check_claims(claims, evidence)
-    results: list[tuple[bool, int | None, dict, str, str]] = []
-    for beat, claim in zip(items, checked):
-        ok, moved = acceptable(claim["support"], beat.line_index is not None)
-        results.append((ok, moved, claim["support"], "words", items[len(results)].say))
+    evidence = [{"text": p.text} for p in pages]
+    page_langs = [language_of(p.text) for p in pages]
+    everywhere = list(range(len(pages)))
+    # item number -> (page, support, the text that was compared, suffix for the report)
+    found: dict[int, tuple[int, dict, str, str]] = {}
+    for n, beat in enumerate(items):
+        hit = _carrying_page(beat.say, beat, everywhere, evidence)
+        if hit:
+            found[n] = (*hit, beat.say, "")
 
     if to_source_language is not None:
-        retry = [i for i, (ok, _, _, _, _) in enumerate(results)
-                 if not ok and language_of(items[i].say) != language_of(texts[items[i].page_index])]
-        for target in {language_of(texts[items[i].page_index]) for i in retry}:
-            group = [i for i in retry if language_of(texts[items[i].page_index]) == target]
-            translated = to_source_language([items[i].say for i in group], target)
-            for i, text in zip(group, translated):
-                text = text or dictionary_translate(items[i].say, target)
-                if not text:
-                    continue
-                again, _ = check_claims([{"text": text, "sources": [claims[i]["sources"][0]]}], evidence)
-                ok, moved = acceptable(again[0]["support"], items[i].line_index is not None)
-                if ok:
-                    results[i] = (ok, moved, again[0]["support"], "translation", text)
+        for target in dict.fromkeys(page_langs):
+            group = [n for n, beat in enumerate(items) if n not in found and language_of(beat.say) != target]
+            if not group:
+                continue
+            same_language = [i for i in everywhere if page_langs[i] == target]
+            for n, text in zip(group, to_source_language([items[n].say for n in group], target)):
+                text = text or dictionary_translate(items[n].say, target)
+                hit = _carrying_page(text, items[n], same_language, evidence) if text else None
+                if hit:
+                    found[n] = (*hit, text, VIA_TRANSLATION)
 
     kept: list[Beat] = []
     dropped: list[dict] = []
-    for beat, (ok, moved, support, via, compared) in zip(items, results):
-        if not ok:
-            dropped.append({"say": beat.say, "label": support.get("label"), "reason": support.get("reason"),
-                            "missing_terms": support.get("missing_terms", [])})
+    for n, beat in enumerate(items):
+        if n not in found:
+            # reported as the pointed page sees it; a sentence about no line is compared with all pages
+            support = _support(beat.say, everywhere if beat.line_index is None else [beat.page_index], evidence)
+            label, reason = support["label"], support["reason"]
+            if label in _GOOD:   # only the pages together hold the words
+                label, reason = "PARTIAL", SEPARATE_SENTENCES
+            dropped.append({"say": beat.say, "label": label, "reason": reason, "missing_terms": support.get("missing_terms", [])})
             continue
-        if moved is not None:   # supported by another page: follow it, and no highlight on a page that does not say it
-            beat = Beat(beat.say, moved - 1, None)
-        beat.support = support["label"] + ("+translation" if via == "translation" else "")
-        if beat.line_index is not None:   # re-aim at the neighbouring line that really carries the sentence, else none
-            beat = Beat(beat.say, beat.page_index, _aimed_line(compared, pages[beat.page_index], beat.line_index), beat.support)
-        kept.append(beat)
+        page_index, support, compared, via = found[n]
+        line_index = None   # no highlight on a page the model did not point at
+        if beat.line_index is not None and page_index == beat.page_index:   # the neighbouring line that really carries it, else none
+            line_index = _aimed_line(compared, pages[page_index], beat.line_index)
+        kept.append(Beat(beat.say, page_index, line_index, support["label"] + via, support["reason"]))
     return kept, dropped
 
 
@@ -226,7 +241,8 @@ def generate_script(
         raise ScriptError(failure_code(exc), str(exc)) from exc
     if on_stage:
         on_stage("verify")
-    parsed, closing = parse_model_json(raw, len(index), max_beats)
+    length_skipped: list[str] = []
+    parsed, closing = parse_model_json(raw, len(index), max_beats, length_skipped)
     beats = []
     for line, say in parsed:
         page_index, line_index = index[line - 1] if line else (0, None)
@@ -248,9 +264,10 @@ def generate_script(
 
     closing_checked = False
     if closing:
-        ok_closing, _ = verify([Beat(closing, 0, None)], [p for _, p in pages], to_source_language)
-        closing_checked = bool(ok_closing)
+        # The closing card belongs to no page, so its sentences may rest on different pages.
+        whole = _support(closing, range(len(pages)), [{"text": p.text} for _, p in pages])
+        closing_checked = whole["label"] in _GOOD or bool(verify([Beat(closing, 0, None)], [p for _, p in pages], to_source_language)[0])
     voice_lang = pick_voice_language([b.say for b in kept], lang)
     if not closing_checked:
         closing = FALLBACK_CLOSING[voice_lang]
-    return ScriptResult(kept, closing, closing_checked, dropped, lang, voice_lang)
+    return ScriptResult(kept, closing, closing_checked, dropped, length_skipped, lang, voice_lang)
