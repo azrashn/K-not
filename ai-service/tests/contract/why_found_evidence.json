@@ -1,0 +1,31 @@
+{
+  "_about": "Ö2 örnek yanıtı. input: aramanın aday havuzu (testler içindir); evidence: cevaptaki kaynaklar, `why_found` alanıyla. Arayüz yalnızca `evidence` bölümünü alır. Veriler uydurmadır.",
+  "input": {
+    "question": "TCP kaybolan segmentleri nasıl yeniden gönderir?",
+    "candidates": [
+      { "id": "s1", "matches": ["tcp", "kaybo", "segme", "yenid", "gonde"], "similarity": 0.71 },
+      { "id": "s2", "matches": ["tcp", "segme"], "similarity": 0.83 },
+      { "id": "s3", "matches": ["tcp", "segme"], "similarity": null },
+      { "id": "s4", "matches": ["tcp"], "similarity": 0.40 }
+    ],
+    "selected": ["s1", "s2", "s3", "x9"]
+  },
+  "evidence": [
+    {
+      "id": "s1", "material_id": "pdf_ornek-aglar", "kind": "PDF", "title": "Örnek ağlar notu", "location": { "kind": "page", "page": 4 },
+      "why_found": { "keyword_rank": 1, "semantic_rank": 2, "candidates": 4, "shared_terms": ["TCP", "kaybolan", "segmentleri", "yeniden", "gönderir"] }
+    },
+    {
+      "id": "s2", "material_id": "file_ornek-slayt", "kind": "PPTX", "title": "Örnek slayt", "location": { "kind": "slide", "slide": 7 },
+      "why_found": { "keyword_rank": 2, "semantic_rank": 1, "candidates": 4, "shared_terms": ["TCP", "segmentleri"] }
+    },
+    {
+      "id": "s3", "material_id": "video_ornek-ders", "kind": "VIDEO", "title": "Örnek ders videosu", "location": { "kind": "video", "start_ms": 30000, "end_ms": 42000 },
+      "why_found": { "keyword_rank": 2, "semantic_rank": null, "candidates": 4, "shared_terms": ["TCP", "segmentleri"] }
+    },
+    {
+      "id": "x9", "material_id": "pdf_ogrencinin-sectigi", "kind": "PDF", "title": "Öğrencinin seçtiği kaynak", "location": { "kind": "page", "page": 2 },
+      "why_found": null
+    }
+  ]
+}

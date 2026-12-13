@@ -29,6 +29,7 @@ from knot_rag.rerank import CrossEncoderReranker, RerankSettings, apply_rerank
 from knot_rag.self_check_translate import language_of
 from knot_rag import video_time as vt
 from knot_rag.text import content_tokens, fold, stem
+from knot_rag.why_found import WhyFound
 from knot_rag.generation.providers.base import LLMRequest, ProviderError
 from knot_rag.generation.providers.openai_compatible import OpenAICompatibleProvider
 from knot_rag.generation.providers.policy import is_local_endpoint
@@ -736,6 +737,7 @@ class UnifiedIndex:
                     include=["documents", "metadatas", "distances"],
                 )
             pool = {}
+            why = WhyFound()  # Ö2: each candidate's matched terms and measured similarity
             terms = topics(query)
             anchors = technical_terms(body.question)
 
@@ -784,6 +786,7 @@ class UnifiedIndex:
                         "rank_score": len(matches) / max(1, len(terms))
                         + max(0.0, score) * 0.25,
                     }
+                    why.note(sid, matches, score if distances else None)
 
             add(
                 raw["ids"][0],
@@ -957,6 +960,7 @@ class UnifiedIndex:
                                     "estimated": True,
                                 }
                             )
+            why.attach(selected, body.question)
             selected_ids = {e["id"] for e in selected}
             excluded += [
                 {
