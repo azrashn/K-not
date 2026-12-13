@@ -46,6 +46,11 @@ export class LessonVideosController {
     return this.videos.get(u, c, id);
   }
 
+  @Post(':jobId/retry') @HttpCode(202)
+  retry(@CurrentUser() u: AuthUser, @Param('courseId') c: string, @Param('jobId') id: string) {
+    return this.videos.retry(u, c, id);
+  }
+
   @Get(':jobId/chapters') chapters(@CurrentUser() u: AuthUser, @Param('courseId') c: string, @Param('jobId') id: string) {
     return this.videos.chapters(u, c, id);
   }

@@ -4,6 +4,7 @@ decides who may see which job):
 - GET  /api/v1/lesson-videos/status                  → what is installed / switched on
 - POST /api/v1/lesson-videos                         → 202 {job_id} | 429/503 {error:{code}}
 - GET  /api/v1/lesson-videos/{id}                    → job record without the request body
+- POST /api/v1/lesson-videos/{id}/retry              → 202 {job_id} | 404 | 409/429 {error:{code}}
 - GET  /api/v1/lesson-videos/{id}/file | chapters | captions.vtt | chapters.vtt
 """
 
@@ -158,6 +159,18 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
     @router.get("/{job_id}")
     def get(job_id: str) -> dict:
         return store().public(job_or_404(job_id))
+
+    @router.post("/{job_id}/retry", status_code=202)
+    def retry(job_id: str):
+        """The same failed job again (the backend has checked the owner). 409 NOT_RETRYABLE when its failure
+        does not pass by itself or it was retried too often; 429 ACTIVE_JOB_EXISTS when the user has a job running."""
+        job_or_404(job_id)
+        try:
+            job = store().retry(job_id)
+        except QuotaError as exc:
+            return _error(409 if exc.code == "NOT_RETRYABLE" else 429, exc.code)
+        worker().notify()
+        return {"job_id": job["id"], "status": job["status"]}
 
     def artifact(job_id: str, name: str, media: str):
         job = job_or_404(job_id)

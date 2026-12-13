@@ -26,6 +26,13 @@ KEY = re.compile(r"^[a-f0-9]{64}$")
 ACTIVE = ("QUEUED", "RUNNING")
 STEPS = 4
 MAX_ATTEMPTS = 2
+# Where a job can be when it fails; `failed_stage` keeps it (the record's `stage` becomes "failed").
+WORK_STAGES = ("queued", "script", "verify", "audio", "video")
+# Failures that can pass by themselves (a slow or stopped service, a restart). Missing tools, missing text and
+# no grounded narration fail the same way again, so asking again is not offered for them.
+RETRYABLE_CODES = frozenset({"TIMEOUT", "UNAVAILABLE", "RATE_LIMIT", "INVALID_OR_UNAVAILABLE_RESPONSE",
+                             "TTS_PROVIDER_FAILED", "FFMPEG_TIMEOUT", "RESTARTED", "INTERNAL_ERROR"})
+MAX_RETRIES = 3
 
 
 class QuotaError(Exception):
@@ -151,11 +158,38 @@ class JobStore:
                 if job["status"] != "RUNNING":
                     continue
                 if job.get("attempts", 0) >= MAX_ATTEMPTS:
-                    self.update(job["id"], status="FAILED", stage="failed", code="RESTARTED")
+                    self.fail(job["id"], "RESTARTED")
                 else:
                     self.update(job["id"], status="QUEUED", stage="queued", step=0)
                 n += 1
         return n
+
+    def fail(self, job_id: str, code: str) -> dict | None:
+        """FAILED with its code, keeping the stage the job was in when it stopped (None if it was not in one)."""
+        with self._lock:
+            job = self.get(job_id)
+            if job is None:
+                return None
+            stage = job.get("stage")
+            return self.update(job_id, status="FAILED", stage="failed", code=code,
+                               failed_stage=stage if stage in WORK_STAGES else None)
+
+    @staticmethod
+    def retryable(job: dict) -> bool:
+        return (job.get("status") == "FAILED" and job.get("code") in RETRYABLE_CODES
+                and job.get("retries", 0) < MAX_RETRIES)
+
+    def retry(self, job_id: str) -> dict:
+        """The same failed job queued again with its own request. Not a new request: the hourly limit is not
+        charged, but only one active job per user still holds. Raises QuotaError (NOT_RETRYABLE, ACTIVE_JOB_EXISTS)."""
+        with self._lock:
+            job = self.get(job_id)
+            if job is None or not self.retryable(job):
+                raise QuotaError("NOT_RETRYABLE")
+            if sum(1 for j in self.all() if j["user_id"] == job["user_id"] and j["status"] in ACTIVE) >= self.s.per_user_active:
+                raise QuotaError("ACTIVE_JOB_EXISTS")
+            return self.update(job_id, status="QUEUED", stage="queued", step=0, code=None, failed_stage=None,
+                               attempts=0, retries=job.get("retries", 0) + 1)
 
     def cleanup(self, now: float | None = None) -> dict:
         """Jobs older than the retention, then videos no job points at, then stale work folders."""
@@ -183,5 +217,7 @@ class JobStore:
         """What the backend gets: no request body (it holds storage paths)."""
         out = {k: job.get(k) for k in ("id", "user_id", "course_id", "status", "stage", "step", "steps", "code", "cached",
                                          "created_at", "updated_at")}
+        out["failed_stage"] = job.get("failed_stage") if job.get("status") == "FAILED" else None
+        out["retryable"] = self.retryable(job)
         out["result"] = job.get("result")
         return out

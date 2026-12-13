@@ -1,0 +1,29 @@
+{
+  "_about": "V1a örnek yanıtları. ai_service_job: ai-service'in backend'e verdiği kayıt; response: backend'in arayüze verdiği yanıt (GET /api/courses/:courseId/lesson-videos/:jobId). Veriler uydurmadır.",
+  "cases": {
+    "queued": {
+      "ai_service_job": { "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "user_id": "u1", "course_id": "c1", "status": "QUEUED", "stage": "queued", "step": 0, "steps": 4, "code": null, "cached": false, "created_at": 1765627200, "updated_at": 1765627200, "failed_stage": null, "retryable": false, "result": null },
+      "response": { "jobId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "status": "QUEUED", "stage": "queued", "step": 0, "steps": 4, "code": null, "message": null, "failedStage": null, "retryable": false, "cached": false, "createdAt": 1765627200000, "result": null, "urls": null }
+    },
+    "running": {
+      "ai_service_job": { "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "user_id": "u1", "course_id": "c1", "status": "RUNNING", "stage": "verify", "step": 2, "steps": 4, "code": null, "cached": false, "created_at": 1765627200, "updated_at": 1765627230, "failed_stage": null, "retryable": false, "result": null },
+      "response": { "jobId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "status": "RUNNING", "stage": "verify", "step": 2, "steps": 4, "code": null, "message": null, "failedStage": null, "retryable": false, "cached": false, "createdAt": 1765627200000, "result": null, "urls": null }
+    },
+    "failed_retryable": {
+      "ai_service_job": { "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "user_id": "u1", "course_id": "c1", "status": "FAILED", "stage": "failed", "step": 3, "steps": 4, "code": "TTS_PROVIDER_FAILED", "cached": false, "created_at": 1765627200, "updated_at": 1765627290, "failed_stage": "audio", "retryable": true, "result": null },
+      "response": { "jobId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "status": "FAILED", "stage": "failed", "step": 3, "steps": 4, "code": "TTS_PROVIDER_FAILED", "message": "Ses servisi yanıt vermedi; video hazırlanamadı.", "failedStage": "audio", "retryable": true, "cached": false, "createdAt": 1765627200000, "result": null, "urls": null }
+    },
+    "failed_not_retryable": {
+      "ai_service_job": { "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "user_id": "u1", "course_id": "c1", "status": "FAILED", "stage": "failed", "step": 2, "steps": 4, "code": "NO_GROUNDED_NARRATION", "cached": false, "created_at": 1765627200, "updated_at": 1765627260, "failed_stage": "verify", "retryable": false, "result": null },
+      "response": { "jobId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "status": "FAILED", "stage": "failed", "step": 2, "steps": 4, "code": "NO_GROUNDED_NARRATION", "message": "Bu sayfa için kaynağa dayalı bir anlatım çıkarılamadı.", "failedStage": "verify", "retryable": false, "cached": false, "createdAt": 1765627200000, "result": null, "urls": null }
+    },
+    "failed_before_v1a": {
+      "ai_service_job": { "id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "user_id": "u1", "course_id": "c1", "status": "FAILED", "stage": "failed", "step": 1, "steps": 4, "code": "TIMEOUT", "cached": false, "created_at": 1765627200, "updated_at": 1765627260, "result": null },
+      "response": { "jobId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "status": "FAILED", "stage": "failed", "step": 1, "steps": 4, "code": "TIMEOUT", "message": "Model zamanında yanıt vermedi. Biraz sonra yeniden dene.", "failedStage": null, "retryable": false, "cached": false, "createdAt": 1765627200000, "result": null, "urls": null }
+    }
+  },
+  "retry": {
+    "request": "POST /api/courses/:courseId/lesson-videos/:jobId/retry",
+    "response": { "jobId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }
+  }
+}

@@ -22,12 +22,23 @@ export const FAILURE_TEXT: Record<string, string> = {
   FFMPEG_TIMEOUT: 'Video birleştirme zaman aşımına uğradı.',
   RENDER_FAILED: 'Sayfa görüntüsü hazırlanamadı.',
   RESTARTED: 'Sunucu yeniden başladığı için iş yarıda kaldı. Yeniden iste.',
+  RATE_LIMIT: 'Anlatımı yazan model şu anda çok yoğun. Biraz sonra yeniden dene.',
+  INVALID_OR_UNAVAILABLE_RESPONSE: 'Model okunabilir bir anlatım döndürmedi.',
+  TRUNCATED_OUTPUT: 'Modelin yazdığı anlatım yarıda kesildi.',
+  REQUEST_REJECTED: 'Model servisi isteği reddetti.',
+  AUTH: 'Model servisine giriş reddedildi; sunucu ayarı gerekiyor.',
+  AUDIO_FORMAT_MISMATCH: 'Ses parçaları birleştirilemedi.',
+  TOO_MANY_SCENES: 'Anlatım tek video için çok uzun çıktı. Daha az sayfa seçip yeniden iste.',
+  INTERNAL_ERROR: 'Video hazırlanırken beklenmeyen bir hata oldu.',
 };
 const GENERIC_FAILURE = 'Video hazırlanamadı.';
+/** The stages a job can fail in (ai-service `WORK_STAGES`); anything else is reported as null. */
+const STAGES = ['queued', 'script', 'verify', 'audio', 'video'];
 const QUOTA_TEXT: Record<string, string> = {
   ACTIVE_JOB_EXISTS: 'Hazırlanan bir videon var. O bitince yenisini isteyebilirsin.',
   HOURLY_LIMIT: 'Bu saat için video hakkın doldu. Biraz sonra yeniden dene.',
 };
+const NOT_RETRYABLE_TEXT = 'Bu video aynı istekle yeniden denenemez.';
 
 export interface CreateInput {
   pages: { material_id: string; page: number }[];
@@ -107,10 +118,29 @@ export class LessonVideosService {
     return this.publicJob(course, job);
   }
 
+  /** The same failed job queued again (only the owner, only a failure that can pass by itself). Same job id. */
+  async retry(user: AuthUser, course: string, jobId: string): Promise<{ jobId: string }> {
+    if (!this.enabled) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Anlatımlı video bu kurulumda kapalı.');
+    if (!this.createLimiter.take(user.id)) throw new ApiError('RATE_LIMITED', 'Biraz bekleyip tekrar deneyin.');
+    const job = await this.ownedJob(user, course, jobId);
+    if (job.status !== 'FAILED' || job.retryable !== true) throw new ApiError('NOT_RETRYABLE', NOT_RETRYABLE_TEXT);
+    const r = await this.ai.call('POST', `/api/v1/lesson-videos/${jobId}/retry`, { timeoutMs: 10_000 });
+    if (r.kind === 'timeout') throw new ApiError('PROVIDER_TIMEOUT', 'Video servisi yanıt vermedi.');
+    if (r.kind === 'unreachable') throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video servisine ulaşılamadı.');
+    const code: string = r.body?.error?.code ?? '';
+    if (r.status === 404) throw notFound('Video');
+    if (r.status === 409) throw new ApiError('NOT_RETRYABLE', NOT_RETRYABLE_TEXT);
+    if (r.status === 429) throw new ApiError('RATE_LIMITED', QUOTA_TEXT[code] ?? 'Biraz bekleyip tekrar deneyin.');
+    if (r.status !== 202 || r.body?.job_id !== jobId) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video isteği alınamadı.');
+    return { jobId };
+  }
+
   publicJob(course: string, job: any) {
     const base = {
       jobId: job.id, status: job.status as string, stage: job.stage ?? null, step: job.step ?? 0, steps: job.steps ?? 4,
       code: job.code ?? null, message: job.status === 'FAILED' ? FAILURE_TEXT[job.code] ?? GENERIC_FAILURE : null,
+      failedStage: job.status === 'FAILED' && STAGES.includes(job.failed_stage) ? (job.failed_stage as string) : null,
+      retryable: job.status === 'FAILED' && job.retryable === true,
       cached: job.cached === true, createdAt: Math.round((job.created_at ?? 0) * 1000),
     };
     if (job.status !== 'READY') return { ...base, result: null, urls: null };
