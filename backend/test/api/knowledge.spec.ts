@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { Harness } from "../support/harness";
 import { STUDY_FILE_MAX_BYTES } from "../../src/common/limits";
+import { courseChanged } from "../../src/knowledge/course-changes";
 import { FakeAiService } from "../support/fake-ai";
 const h = new Harness();
 const engine = new FakeAiService();
@@ -1338,6 +1339,7 @@ describe("self-check: the student's own text against the course materials", () =
   test("a selected material the student cannot see is 404; a course without ready material is 422", async () => {
     await h.http().post(url()).set(await h.as("ayse")).send({ text: "x", material_ids: ["pdf_nobody"] }).expect(404);
     await h.prisma.studyMaterial.deleteMany({});
+    courseChanged(h.world.courses.vy); // the rows were removed behind the service, so say so as the service would
     await h.http().post(url()).set(await h.as("ayse")).send({ text: "TCP kurulumu yapılır." }).expect(422);
   });
 

@@ -16,6 +16,7 @@ import { resolveScope, validateViewport, inViewport } from "./context";
 import { pickSpread, verifiedSummaryItems, SummaryFocus } from "./summary";
 import { FIND_MIN, findInSegments } from "./find";
 import { TtlLru, bucketTime } from "./links-cache";
+import { courseChanged, courseGeneration } from "./course-changes";
 import { correctionsDigest } from "../videos/transcript-corrections";
 import { STUDY_FILE_MAX_BYTES, mbText } from "../common/limits";
 import { boardSteps } from "../board/steps";
@@ -100,9 +101,8 @@ export class KnowledgeService {
   private readonly pageCache = new TtlLru<any[]>(40, 10 * 60_000);
   // Material list of a course for one user, 30 s. The list differs per user (own videos and files,
   // own or course-wide documents), so the user id is part of the key. A change in a course raises its
-  // generation number, which makes every older entry of that course unreachable.
+  // generation number (course-changes.ts), which makes every older entry of that course unreachable.
   private readonly materialCache = new TtlLru<Material[]>(200, 30_000);
-  private readonly courseGeneration = new Map<string, number>();
   private readonly linkCache = new TtlLru<{ material_id: string; links: any[]; preparing: boolean }>(200, 10 * 60_000);
   // Scene frames of a video are read (OCR) once, in the background; a failure is remembered 10 minutes.
   private readonly frameJobs = new Map<string, Promise<void>>();
@@ -157,7 +157,7 @@ export class KnowledgeService {
     opts: { fresh?: boolean } = {},
   ): Promise<Material[]> {
     await this.access.requireMember(user, course);
-    const generation = this.courseGeneration.get(course) ?? 0;
+    const generation = courseGeneration(course);
     const key = `${course}:${generation}:${user.id}`;
     if (!opts.fresh) {
       const hit = this.materialCache.get(key);
@@ -171,10 +171,6 @@ export class KnowledgeService {
     // Stored under the generation read before loading: a change that happened meanwhile makes it unreachable.
     this.materialCache.set(key, loaded);
     return loaded;
-  }
-  /** A material was added, removed or renamed in this course: drop its cached lists. */
-  private courseChanged(course: string) {
-    this.courseGeneration.set(course, (this.courseGeneration.get(course) ?? 0) + 1);
   }
   private async loadMaterials(user: AuthUser, course: string): Promise<Material[]> {
     const [docs, videos, files] = await Promise.all([
@@ -304,7 +300,7 @@ export class KnowledgeService {
         where: { id: m.source_id },
         data,
       });
-    this.courseChanged(course);
+    courseChanged(course);
     return { id, title: data.title };
   }
   private manifest(course: string, materials: Material[]) {
@@ -492,7 +488,7 @@ export class KnowledgeService {
           segments: extracted.segments,
         },
       });
-      this.courseChanged(course);
+      courseChanged(course);
       return { id: "file_" + material.id, kind, title: filename };
     } catch (e) {
       await this.storage.delete(storageKey);
@@ -514,7 +510,7 @@ export class KnowledgeService {
     await this.call("DELETE", `/${course}/${id}`);
     if (m.row.storageKey) await this.storage.delete(m.row.storageKey);
     await this.prisma.studyMaterial.delete({ where: { id: m.source_id } });
-    this.courseChanged(course);
+    courseChanged(course);
     this.invalidate(id);
     await this.history.redact(id);
     return { deleted: true };

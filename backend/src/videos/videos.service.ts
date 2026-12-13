@@ -1,5 +1,6 @@
 /** Authenticated, course-scoped bridge. Engine IDs/URLs never define authorization. */
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { courseChanged } from '../knowledge/course-changes';
 import { AiServiceClient } from '../ai/ai-client';
 import { LearningHistoryService } from '../learning/history.service';
 import { createHash } from 'node:crypto';
@@ -248,6 +249,7 @@ export class VideosService {
       create: { id: randomUUID(), videoId: id, chunkIndex: index, originalSha: sha256(chunk.text), text: clean, history: pushHistory([], chunk.text) },
       update: { text: clean, originalSha: sha256(chunk.text), history: pushHistory(existing?.history, existing?.text ?? chunk.text) },
     });
+    courseChanged(courseId); // a fix changes the material version in the cached list
     return { index, text: clean, original_text: chunk.text, corrected: true, start_seconds: chunk.start_seconds, end_seconds: chunk.end_seconds };
   }
   async revertTranscript(user: AuthUser, courseId: string, id: string, index: number) {
@@ -255,6 +257,7 @@ export class VideosService {
     const chunk = (await this.engineChunks(row))[index];
     if (!chunk) throw notFound('Transcript chunk');
     await this.prisma.transcriptCorrection.deleteMany({ where: { videoId: id, chunkIndex: index } });
+    courseChanged(courseId);
     return { index, text: chunk.text, corrected: false, start_seconds: chunk.start_seconds, end_seconds: chunk.end_seconds };
   }
   async frames(user: AuthUser, courseId: string, id: string) {
