@@ -383,7 +383,7 @@ def _subject_missing(claim: str, support: dict, evidence_stems: set[str]) -> lis
     if not subject:
         return []
     lead = stem(subject[0])
-    missing = {stem(t) for t in support.get("missing_terms", [])}
+    missing = {stem(fold(t)) for t in support.get("missing_terms", [])}
     if any(stems_match(lead, m) for m in missing) and not stem_in(lead, evidence_stems):
         return [subject[0]]
     return []

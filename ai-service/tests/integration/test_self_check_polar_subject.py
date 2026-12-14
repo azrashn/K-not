@@ -42,5 +42,6 @@ def test_tcp_connectionless_conflicts(env):
 def test_turkish_claim_about_a_subject_in_no_source_is_not_in_source(env):
     c = run(env, CLAIM_TR, lambda texts, target: [MODEL.get(t) for t in texts])
     assert c["label"] == "NOT_IN_SOURCE", c
-    assert c["sources"] == [] and c["missing_terms"] == []
+    # a passage may be shown as the closest one, never as support
+    assert c["missing_terms"] == [] and (not c["sources"] or c.get("related_only") is True)
     assert "subject_missing" not in c
