@@ -565,3 +565,30 @@ def test_a_lucky_dictionary_translation_never_hides_a_conflict_found_through_the
     finally:
         sc.glossary.course_pairs = original
     assert only(r)["label"] == "CONFLICTS"
+
+
+def test_translation_words_are_not_shown_as_the_students_missing_terms():
+    # Türkçe iddia, İngilizce materyal: karşılaştırma çeviri üzerinden yapılır; çevirinin "every",
+    # "operation" kelimeleri öğrencinin yazmadığı kelimelerdir ve eksik terim olarak gösterilmez.
+    e = Env()
+    e.add("pdf_en", [("Pipelining is a technique where multiple instructions are overlapped in execution. "
+                      "Each instruction is divided into stages and the processor completes one stage per clock cycle.", 3)])
+    text = "Boru hattı, birden fazla komutun yürütülmesini örtüştüren bir tekniğidir; her işlemde."
+    translation = "Pipelining is a technique that overlaps the execution of multiple instructions in every operation."
+    result = self_check(e.index, SelfCheck(course_id=COURSE, materials=e.materials, text=text),
+                        translate=lambda texts, lang: [translation] * len(texts))
+    c = only(result)
+    assert c["label"] in ("IN_SOURCE", "PARTIAL")
+    assert "every" not in c["missing_terms"] and "operation" not in c["missing_terms"]
+
+
+def test_absolute_word_the_source_does_not_say_is_not_found(env):
+    c = only(env.check("TCP bağlantı kurulumunda istemci her zaman SYN gönderir ve sunucu SYN ACK ile yanıt verir."))
+    assert c["label"] != "IN_SOURCE"
+
+
+def test_quote_is_not_the_line_about_the_opposite():
+    e = Env()
+    e.add("pdf_quote", [("Principles\n§unreliable data transfer between processes\n§reliable data transfer between hosts is a service", 1)])
+    c = only(e.check("Reliable data transfer between processes is a service."))
+    assert not c["sources"] or not c["sources"][0]["quote"].startswith("unreliable")

@@ -35,5 +35,17 @@
   {"kind": "conflict", "text": "TCP bağlantısızdır ve UDP bağlantı odaklıdır."},
   {"kind": "conflict", "text": "The server sends a SYN to the client to open the connection."},
   {"kind": "conflict", "text": "Hızlı yeniden iletim beş tekrarlı ACK sonrasında yapılır."},
-  {"kind": "conflict", "text": "Sunucu istemciye SYN gönderir, istemci SYNACK ile yanıt verir."}
+  {"kind": "conflict", "text": "Sunucu istemciye SYN gönderir, istemci SYNACK ile yanıt verir."},
+  {"kind": "true", "text": "TCP provides reliable data transfer."},
+  {"kind": "true", "text": "TCP provides flow control."},
+  {"kind": "true", "text": "TCP provides congestion control."},
+  {"kind": "true", "text": "TCP güvenilir veri aktarımı sağlar."},
+  {"kind": "true", "text": "UDP provides best effort service."},
+  {"kind": "conflict", "text": "TCP is reliable and uses a two-way handshake."},
+  {"kind": "conflict", "text": "TCP provides encryption."},
+  {"kind": "conflict", "text": "TCP provides security."},
+  {"kind": "conflict", "text": "TCP güvenilir veri aktarımı sağlar ve verileri her zaman şifreler."},
+  {"kind": "conflict", "text": "TCP provides reliable data transfer and always encrypts the data."},
+  {"kind": "conflict", "text": "UDP provides congestion control."},
+  {"kind": "conflict", "text": "UDP provides flow control."}
 ]

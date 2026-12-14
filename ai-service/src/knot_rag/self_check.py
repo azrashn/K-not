@@ -20,10 +20,11 @@ from collections import OrderedDict
 from pydantic import Field
 
 from knot_rag.claim_check import LIGHT_WORDS, MIN_TERMS, check_claim
-from knot_rag.text import NEGATION_WORDS, STOPWORDS, content_tokens, fold, has_negation, normalize_text, numbers, stem, stem_in, stem_set
+from knot_rag.text import NEGATION_WORDS, STOPWORDS, content_tokens, fold, has_negation, normalize_text, numbers, stem, stem_in, stem_set, stems_match
 from knot_rag import self_check_glossary as glossary
+from knot_rag.self_check_denial import compounds, explicit_conflict
 from knot_rag.self_check_judge import judge, judge_enabled
-from knot_rag.self_check_rules import RULE_KINDS, direction_confirmed, roles as claim_roles, rule_conflict
+from knot_rag.self_check_rules import RULE_KINDS, antonym_conflict, direction_confirmed, roles as claim_roles, rule_conflict
 from knot_rag.self_check_norm import canon, is_readable, polar_word_present, polar_words, repair_ocr, slide_units as _sentences
 from knot_rag.self_check_translate import dictionary_translate, language_of, model_translate
 from knot_rag.unified import Manifest, Search, UnifiedIndex
@@ -49,6 +50,8 @@ PARTIAL_MIN_COVERAGE = 0.6
 PARTIAL_MAX_MISSING = 2
 
 _GOOD = ("SUPPORTED", "ANCHORED")
+# "always" and "only" turn a statement into a stronger one: they are never forgiven as rephrasing.
+_ABSOLUTE = re.compile(r"(?<![a-z])(?:always|only|her zaman|daima|yalnizca|sadece)(?![a-z])")
 _ACRONYM_RE = re.compile(r"(?<![A-Za-z])[A-Z][A-Z0-9]{1,9}(?![A-Za-z])")
 _FOLD = str.maketrans("çğıöşüâîûÇĞİÖŞÜ", "cgiosuaiuCGIOSU")
 _BULLET = re.compile(r"^\s*(?:[-–—•*▪●◦·]|\d{1,2}[.)])\s+")
@@ -142,12 +145,39 @@ def _windows(passage: str) -> list[tuple[str, int]]:
     return out + [(passage, 0)]
 
 
+HEADING_MAX_WORDS = 5
+
+
+def _acronyms(text: str) -> set[str]:
+    return {a.lower() for a in _ACRONYM_RE.findall(text)}
+
+
+def _headed_units(passage: str, claim: str) -> list[str]:
+    """Slide bullets read with the heading they stand under ("TCP service: … connection-oriented: setup
+    required"): the bullet's subject is in the heading, several lines above. Only headings and bullets that
+    name no acronym other than the claim's own are used, so "TCP vs UDP:" never lends a subject. The
+    elided lines are marked with "…"; both pieces are literal source text."""
+    allowed = _acronyms(claim)
+    out, heading = [], None
+    for unit in _sentences(passage):
+        if unit.endswith(":") and len(unit.split()) <= HEADING_MAX_WORDS:
+            heading = unit if _acronyms(unit) and _acronyms(unit) <= allowed else None
+            continue
+        if heading and _acronyms(unit) <= allowed:
+            out.append(f"{heading} … {unit}")
+    return out
+
+
 def _best_in(claim: str, lines: list[str]) -> str:
     """The unit of `lines` that shares the most words with the claim."""
-    claim_stems = {stem(t) for t in _claim_words(claim)}
-    best, score = "", (-1, 0)
+    words = _claim_words(claim)
+    claim_stems = {stem(t) for t in words}
+    # a line about the opposite ("unreliable ..." for "reliable") is the worst quote for the claim
+    opposites = [prefix + w for w in words if len(w) >= 5 for prefix in ("un", "non")]
+    best, score = "", (-10, 0)
     for line in lines:
-        overlap = len(claim_stems & stem_set(line))
+        folded = fold(line)
+        overlap = len(claim_stems & stem_set(line)) - (3 if any(o in folded for o in opposites) else 0)
         # equal overlap: prefer a real sentence/bullet over a bare heading ("TCP 3-way handshake")
         key = (overlap, min(len(line.split()), 8))
         if key > score:
@@ -312,6 +342,53 @@ def _conflict(claim: str, window: str, size: int, all_numbers: set[str],
     return _basic_conflict(claim, window, size, all_numbers, all_pairs) or rule_conflict(claim, window, size)
 
 
+# ── the subject of an English claim ──────────────────────────────────────────────────────────
+# "Quantum cryptography makes TCP connections completely secure": the claim is ABOUT quantum cryptography.
+# When that is nowhere in the sources, the other words being there (TCP, connections, secure) does not make
+# the claim partly found. English only: there the subject is the run of words before the verb.
+_DETERMINERS = frozenset("the a an all every each any some most many both this that these those".split())
+_VERB_BOUNDARY = frozenset("""is are was were be been being has have had can could will would shall should may
+    might must does do did not never always only""".split())
+# A generic adjective in front of the subject ("modern TCP") is not what the claim is about.
+_GENERIC = frozenset("modern typical standard simple basic common traditional classic classical new old early "
+                     "original default usual normal general whole entire".split())
+SUBJECT_MAX_WORDS = 3
+
+
+def subject_words(claim: str) -> list[str]:
+    """Folded content words of the claim's subject, or [] when it cannot be told (not English, no verb
+    within the first words)."""
+    if language_of(claim) != "en":
+        return []
+    tokens = [fold(t) for t in re.findall(r"[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*", claim)]
+    while tokens and tokens[0] in _DETERMINERS:
+        tokens = tokens[1:]
+    run: list[str] = []
+    for tok in tokens:
+        if tok in _VERB_BOUNDARY or tok in STOPWORDS or tok in LIGHT_WORDS or tok in _DETERMINERS:
+            break
+        run.append(tok)
+        if len(run) > SUBJECT_MAX_WORDS:
+            return []  # no verb in sight: the subject is not clear
+    else:
+        return []  # the whole claim is one phrase
+    return [t for t in run if t not in _GENERIC]
+
+
+def _subject_missing(claim: str, support: dict, evidence_stems: set[str]) -> list[str]:
+    """[the subject's leading word] when it is missing from this window AND from every retrieved source, else [].
+    The leading word is what names the concept ("QUANTUM cryptography", "CHECKSUM operation"); a later word is
+    often only the kind of thing, or a translation's choice ("işlem" -> "operation"), and is not enough."""
+    subject = subject_words(claim)
+    if not subject:
+        return []
+    lead = stem(subject[0])
+    missing = {stem(fold(t)) for t in support.get("missing_terms", [])}
+    if any(stems_match(lead, m) for m in missing) and not stem_in(lead, evidence_stems):
+        return [subject[0]]
+    return []
+
+
 PARTIAL_NUMBER_COVERAGE = 0.85
 # The nearest passage of a claim that was not found must still share this much of the claim's key terms.
 NEAREST_MIN_COVERAGE = 0.4
@@ -328,6 +405,11 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
     if not evidence:
         return {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None}
     claim = canon(claim)  # compared in the same form as the source: number words become digits
+    stated = explicit_conflict(claim, evidence)
+    if stated:
+        conflict, quote, e = stated
+        return {"label": "CONFLICTS", "sources": [{**_source(e, quote, claim), "quote": _short(quote, QUOTE_CHARS)}],
+                "missing_terms": [], "unmatched_numbers": [], "conflict": conflict}
     vocabulary = {w.translate(_FOLD).lower() for w in re.findall(r"[^\W\d_]{3,}", claim)}
     vocabulary |= {w[:-4] for w in vocabulary if w.endswith("less") and len(w) >= 8}  # "connection" for "connectionless"
     all_numbers: set[str] = set()
@@ -349,6 +431,15 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
     acronyms = {a.translate(_FOLD).lower() for a in re.findall(r"(?<![A-Za-z])[A-Z][A-Z0-9]{1,9}(?![A-Za-z])", claim)}
     if len([w for w in claim_content if w not in NEGATION_WORDS]) == 2 and (acronyms or polar):
         short_ok = True  # a two word statement about a named thing is judged inside one sentence
+    # A long claim with most of its words in one passage is partly found, not "not in the sources": the
+    # number of words that may be missing grows with the claim (12 words, 8 found -> partly).
+    checked_words = [t for t in dict.fromkeys(content_tokens(claim))
+                     if not t.replace(".", "").replace(",", "").isdigit() and t not in LIGHT_WORDS]
+    partial_max_missing = max(PARTIAL_MAX_MISSING, len(checked_words) // 3)
+    evidence_stems: set[str] = set()
+    for e in evidence:
+        evidence_stems |= stem_set(repair_ocr(canon(e["text"]), vocabulary))
+    subject_missing: list[str] = []
     for n, e in enumerate(evidence):
         for window, size in _windows(e["text"]):
             raw_window, window = window, repair_ocr(canon(window), vocabulary)
@@ -366,7 +457,11 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
                     continue
                 support = {"label": "SUPPORTED", "reason": "WORDS_FOUND_IN_SOURCE", "coverage": 1.0,
                            "missing_terms": [], "unmatched_numbers": [], "negation_mismatch": False}
-            missing_quantity = sorted(_complexities(claim) - _complexities(window))
+            absolute = [w for w in _ABSOLUTE.findall(fold(claim)) if size == 0 or w not in fold(window)]
+            if support["label"] in _GOOD and absolute:
+                support = {**support, "label": "PARTIAL", "reason": "ABSOLUTE_NOT_IN_SOURCE",
+                           "missing_terms": [*support.get("missing_terms", []), *absolute]}
+            missing_quantity = sorted((_complexities(claim) | compounds(claim)) - (_complexities(window) | compounds(window)))
             if support["label"] in _GOOD and missing_quantity:
                 support = {**support, "label": "PARTIAL", "reason": "NUMBER_NOT_IN_SOURCE",
                            "unmatched_numbers": [*support.get("unmatched_numbers", []), *missing_quantity]}
@@ -398,13 +493,17 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
                 # The student denies something the source states without any negation.
                 support = {**support, "label": "UNSUPPORTED", "reason": "NEGATION_MISMATCH"}
             elif support["label"] == "PARTIAL" and (
-                not ((support["coverage"] or 0) >= PARTIAL_MIN_COVERAGE and len(support["missing_terms"]) <= PARTIAL_MAX_MISSING)
+                not ((support["coverage"] or 0) >= PARTIAL_MIN_COVERAGE and len(support["missing_terms"]) <= partial_max_missing)
                 # a number of the claim that is nowhere in the window is a specific the source does not give
                 or (support.get("unmatched_numbers") and (support["coverage"] or 0) < PARTIAL_NUMBER_COVERAGE)
                 # an acronym of the claim (AES, TLS) that the source lacks is the very thing being asserted
                 or _missing(support) & acronyms
             ):
                 support = {**support, "label": "UNSUPPORTED", "reason": "LOW_COVERAGE"}
+            elif support["label"] == "PARTIAL" and (gone := _subject_missing(claim, support, evidence_stems)):
+                # what the claim is about is in no source: the rest of its words do not make it partly found
+                support = {**support, "label": "UNSUPPORTED", "reason": "SUBJECT_NOT_IN_SOURCE"}
+                subject_missing = gone
             # Polarity is compared one sentence at a time: a negation in a neighbouring sentence of a
             # wider window says nothing about this claim. A good single sentence also settles it.
             c = _conflict(claim, window, size, all_numbers, all_pairs)
@@ -422,6 +521,12 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
                     single_good = True
                 elif size in (2, 3):
                     multi_good = True
+        for unit in _headed_units(e["text"], claim):
+            # an opposite word in a bullet whose subject is the heading: one statement, like one sentence
+            c = antonym_conflict(claim, repair_ocr(canon(unit), vocabulary))
+            if c:
+                conflicts.append((c, unit, e))
+                line_conflict = True
     if not scored:
         return {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None}
     scored.sort(key=lambda s: (s[0], s[1], s[2]), reverse=True)
@@ -472,8 +577,10 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
     # sentence about this", never as support ("on timeout cwnd halves" next to "on timeout cwnd = 1 MSS"
     # lets the student see the difference). The words differ too much for a word match, the topic is the same.
     nearest = _source(best[5], best[3], claim) if (best[1] or 0) >= NEAREST_MIN_COVERAGE else None
-    return {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None,
+    out = {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None,
             "nearest": nearest}
+    # Internal: the comparison positively found that the claim's subject is in no source (see check_statement).
+    return {**out, "subject_missing": subject_missing} if subject_missing else out
 
 
 # ── compound claims ──────────────────────────────────────────────────────────────────────────
@@ -520,6 +627,40 @@ def context_terms(parts: list[str], index: int) -> str:
     acronyms = [a.lower() for a in dict.fromkeys(_ACRONYM_RE.findall(first))]  # lowercase: no search anchor
     words = sorted((w for w in dict.fromkeys(_claim_words(first)) if len(w) >= 5), key=len, reverse=True)[:2]
     return " ".join(acronyms + words)
+
+
+def own_missing_terms(statement: str, missing: list[str]) -> list[str]:
+    """The missing terms as the student wrote them, and ONLY words the student wrote.
+
+    The comparison works on folded keys ("tekniğidir" -> "teknigidir" in a dictionary translation) and,
+    for a claim in another language than the materials, on a translation: its words ("operation",
+    "every") are not the student's. A term is kept only when a word of the statement has the same stem;
+    it is shown in the statement's own spelling; a translation word is first put back through the glossary
+    ("operation" -> "işlem"). A translation word that still has no match is dropped: the label
+    (partly found) still tells the student, a word they never wrote would only confuse them."""
+    surface = []
+    for m in re.finditer(r"[^\W_]+", statement):
+        word = m.group(0)
+        surface.append((word, stem(fold(word))))
+    language = language_of(statement)
+    out: list[str] = []
+    for term in missing:
+        key = stem(fold(term))
+        word = next((w for w, s in surface if stems_match(s, key)), None)
+        back = None if word else dictionary_translate(term, language)  # "operation" -> "işlem": the student's own word
+        if back:
+            found = [next((w for w, s in surface if stems_match(s, stem(fold(b)))), None) for b in back.split()]
+            word = " ".join(found) if all(found) else None  # "handshake" -> "el sıkışma", both words written
+        if word and word not in out:
+            out.append(word)
+    return out
+
+
+def _own_terms(result: dict, statement: str) -> dict:
+    result = {k: v for k, v in result.items() if k != "subject_missing"}  # internal to the comparison
+    if not result.get("missing_terms"):
+        return result
+    return {**result, "missing_terms": own_missing_terms(statement, result["missing_terms"])}
 
 
 def _combine(claim: str, subs: list[dict]) -> dict:
@@ -733,7 +874,7 @@ def self_check(index: UnifiedIndex, body: SelfCheck, translate=model_translate, 
         step = {"statement": text, "source_language": source_language, "as_written": _brief(first), "variants": []}
         trace.append(step)
         if not source_language or lang(text) == source_language:
-            return first
+            return _own_terms(first, text)
         best, best_key = first, (_RANK[first["label"]], 0)
         variants = []
         dictionary = dictionary_translate(text, source_language, course_pairs)
@@ -751,7 +892,8 @@ def self_check(index: UnifiedIndex, body: SelfCheck, translate=model_translate, 
                 continue
             candidate = {**first, **result, "text": text, "translated": True, "matched_terms": [],
                          "translation": {"text": variant if method == "model" else None, "method": method, "to": source_language}}
-            if method == "model" and result["label"] in ("IN_SOURCE", "PARTIAL", "CONFLICTS"):
+            if method == "model" and (result["label"] in ("IN_SOURCE", "PARTIAL", "CONFLICTS") or result.get("subject_missing")):
+                # also "not in the sources" when the comparison showed what the sentence is about is in none of them
                 informed = candidate
             key = (_RANK[candidate["label"]], 2 if method == "model" else 1)
             if key > best_key:
@@ -759,7 +901,7 @@ def self_check(index: UnifiedIndex, body: SelfCheck, translate=model_translate, 
         # A sentence the model translated and the sources answered (found / partly / contradicted) is judged
         # on THAT comparison. A word-by-word dictionary translation, however lucky its match, never
         # outranks it: it is the weaker translation.
-        return informed or best
+        return _own_terms(informed or best, text)
 
     results = []
     fresh: list[tuple[tuple, dict]] = []
