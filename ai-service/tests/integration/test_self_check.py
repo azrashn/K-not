@@ -580,3 +580,15 @@ def test_translation_words_are_not_shown_as_the_students_missing_terms():
     c = only(result)
     assert c["label"] in ("IN_SOURCE", "PARTIAL")
     assert "every" not in c["missing_terms"] and "operation" not in c["missing_terms"]
+
+
+def test_absolute_word_the_source_does_not_say_is_not_found(env):
+    c = only(env.check("TCP bağlantı kurulumunda istemci her zaman SYN gönderir ve sunucu SYN ACK ile yanıt verir."))
+    assert c["label"] != "IN_SOURCE"
+
+
+def test_quote_is_not_the_line_about_the_opposite():
+    e = Env()
+    e.add("pdf_quote", [("Principles\n§unreliable data transfer between processes\n§reliable data transfer between hosts is a service", 1)])
+    c = only(e.check("Reliable data transfer between processes is a service."))
+    assert not c["sources"] or not c["sources"][0]["quote"].startswith("unreliable")

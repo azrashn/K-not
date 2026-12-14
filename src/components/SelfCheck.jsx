@@ -28,6 +28,15 @@ const ROLE_TR = {
 };
 const role = (r) => ROLE_TR[r] || r;
 
+// Kontrol edilecek iddia çıkmadıysa öğrenciye ne yazacağı söylenir; tek bir terim yazdıysa o terim sorulur.
+function emptyNote(skipped = []) {
+  if (!skipped.length || skipped.some((s) => s.reason !== "TOO_SHORT"))
+    return "Kontrol edilecek bir iddia bulunamadı. Bilgi veren, tam cümleler yaz; soru ve görüş cümleleri kontrol edilmez.";
+  const term = skipped.length === 1 ? skipped[0].text.replace(/[.!…\s]+$/, "") : "";
+  const ask = term && term.split(/\s+/).length <= 3 ? `“${term}” hakkında ne biliyorsun?` : "Yazdıkların kontrol edilemeyecek kadar kısa.";
+  return `${ask} Ne yaptığını ya da nasıl çalıştığını tam cümlelerle yaz.`;
+}
+
 function conflictNote(c) {
   if (!c) return "";
   if (c.kind === "NUMBER") return `Sayı farklı: sen ${c.claim.join(", ")} yazdın, kaynakta ${c.source.join(", ")} geçiyor.`;
@@ -202,11 +211,11 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
         <section className="self-check-result" aria-label="Kontrol sonucu">
           {summary.total === 0 ? (
             <p role="status" className="product-note">
-              Kontrol edilecek bir iddia bulunamadı. Bilgi veren, tam cümleler yaz; soru ve görüş cümleleri kontrol edilmez.
+              {emptyNote(result.skipped)}
             </p>
           ) : (
             <p role="status" className="self-check-summary">
-              <span>{summary.total} iddia: </span>
+              <span>Yazdığın {summary.total} iddia karşılaştırıldı: </span>
               {parts.map((k, i) => (
                 <span key={k}>
                   {i > 0 && ", "}
@@ -223,7 +232,8 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
           )}
           {summary.total > 0 && (
             <p className="product-note">
-              Bu bir not değildir. Sözcük, sayı ve olumsuzluk karşılaştırmasıdır; iddianın doğru olduğunu kanıtlamaz.
+              Bu bir not değildir. Yalnızca yazdığın cümlelere bakar; konunun tamamını anlattığını göstermez. Sözcük, sayı
+              ve olumsuzluk karşılaştırmasıdır; iddianın doğru olduğunu kanıtlamaz.
             </p>
           )}
           {result.remaining > 0 && (
