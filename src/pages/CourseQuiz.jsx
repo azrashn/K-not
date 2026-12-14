@@ -5,7 +5,7 @@ import { useResource } from "../hooks/useApi";
 import { useApp } from "../app/store";
 import { PageFrame, Btn } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
-import { PageTitle, EmptyState } from "../components/ProductUI";
+import { PageTitle, EmptyState, ErrorState } from "../components/ProductUI";
 import { videoErrorText } from "../lib/video";
 import { HISTORY_FILTERS, filterHistory, historyLabel, summarizeHistory } from "../lib/quiz-history";
 import { orderSetQuestions } from "../lib/quiz-set-order";
@@ -634,14 +634,19 @@ export default function CourseQuiz({ courseId }) {
         </aside>
         <section>
           {error && (
-            <p role="alert" className="product-error">
-              {error}{" "}
-              {!busy && course && !(watchedOnly && !topic.trim()) && (
-                <button type="button" className="product-link" onClick={() => start()}>
-                  Yeniden dene
-                </button>
+            <ErrorState
+              title="Soru üretilemedi"
+              actions={(
+                <>
+                  {!busy && course && !(watchedOnly && !topic.trim()) && (
+                    <button type="button" className="product-link" onClick={() => start()}>Yeniden dene</button>
+                  )}
+                  {course && <button type="button" className="product-link" onClick={() => navigate(`/dersler/${course}/materyaller`)}>Materyallere git</button>}
+                </>
               )}
-            </p>
+            >
+              {error}
+            </ErrorState>
           )}
           {quizSet && (
             <div className="mb-5" aria-label="Alıştırma seti">

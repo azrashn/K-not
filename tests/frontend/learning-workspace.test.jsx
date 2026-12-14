@@ -159,10 +159,25 @@ test("source-linked quiz navigation retains the actual question topic", async ()
     screen.getByRole("button", { name: "Gönder", exact: true }),
   );
   await screen.findByLabelText("Ders yanıtı 1");
-  await user.click(
-    screen.getAllByRole("button", { name: "Alıştırma yap ↗" }).at(-1),
-  );
+  await user.click(screen.getAllByRole("button", { name: /Diğer/ }).at(-1));
+  await user.click(await screen.findByRole("menuitem", { name: "Alıştırma yap" }));
   expect(nav).toHaveBeenCalledWith("/dersler/course/alistirma", { topic: "Water?" });
+});
+
+test("⋮ Diğer menüsü Esc ile kapanır ve odağı düğmeye geri verir", async () => {
+  api.knowledgeAnswer.mockResolvedValue({ ...answer, status: "GENERATED_UNVERIFIED", llm_used: true });
+  const user = userEvent.setup();
+  render(<LearningWorkspace courseId="course" />);
+  await screen.findByRole("heading", { name: "Physics" });
+  await user.type(screen.getByLabelText("Ders kaynaklarına sorun"), "Water?");
+  await user.click(screen.getByRole("button", { name: "Gönder", exact: true }));
+  await screen.findByLabelText("Ders yanıtı 1");
+  const trigger = screen.getAllByRole("button", { name: /Diğer/ }).at(-1);
+  await user.click(trigger);
+  expect(screen.getByRole("menu")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
 });
 
 function stubSpeech(voices = [{ localService: true, lang: "tr-TR", name: "Yerel", voiceURI: "yerel" }]) {
@@ -309,9 +324,8 @@ test("response buttons send a real mode and the saved parent message", async () 
   await user.click(
     screen.getByRole("button", { name: "Gönder", exact: true }),
   );
-  await user.click(
-    await screen.findByRole("button", { name: "Kısaca açıkla" }),
-  );
+  await user.click(await screen.findByRole("button", { name: /Diğer/ }));
+  await user.click(await screen.findByRole("menuitem", { name: "Kısaca açıkla" }));
   await waitFor(() => expect(api.knowledgeAnswer).toHaveBeenCalledTimes(2));
   expect(api.knowledgeAnswer.mock.calls[1][1]).toMatchObject({
     response_mode: "short",

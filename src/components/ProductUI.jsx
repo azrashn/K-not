@@ -260,3 +260,14 @@ export function MaterialRename({ courseId, material, onClose, onSaved }) {
     </Dialog>
   )
 }
+
+// Hata durumu: ne oldu + ne yapılır. Teknik/İngilizce sunucu metni gösterilmez.
+export function ErrorState({ title, children, actions }) {
+  return (
+    <section className="product-state" data-tone="error" role="alert">
+      <h3>{title}</h3>
+      {children && <p>{children}</p>}
+      {actions && <div className="product-actions">{actions}</div>}
+    </section>
+  )
+}

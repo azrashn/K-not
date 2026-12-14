@@ -231,7 +231,6 @@ export default function HomeDashboard() {
           </div>
           {data?.recommendation ? (
             <article className="recommendation">
-              <span className="source-badge">Tekrar önerisi</span>
               <h3>{data.recommendation.topic}</h3>
               <p>
                 Kaydedilmiş bir alıştırma yanıtın kaynak incelemesi

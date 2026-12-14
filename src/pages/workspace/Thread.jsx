@@ -6,6 +6,7 @@ import { OCR_NOTE, fromImage, locationLabel } from "../../lib/source-label";
 import LessonVideoControls from "../../components/LessonVideo";
 import { pagesFromEvidence } from "../../lib/lesson-video";
 import { hasSteps } from "../../lib/board/content";
+import AnswerMoreMenu from "./AnswerMoreMenu";
 import { QuoteBlock, suggestionQuestions, watchLabel } from "./helpers";
 
 // Konuşma: öneriler ve cevap kartları (damga, atıflar, kaynaklar, devam düğmeleri).
@@ -223,44 +224,6 @@ export default function Thread({
                           )}
                         </div>
                       )}
-                      {evidence.length > 0 && (
-                        <div className="followup-actions">
-                          <button
-                            disabled={busy}
-                            onClick={() => ask(null, t, "detailed")}
-                          >
-                            Ayrıntılı açıkla
-                          </button>
-                          <button
-                            disabled={busy}
-                            onClick={() => ask(null, t, "short")}
-                          >
-                            Kısaca açıkla
-                          </button>
-                          <button
-                            disabled={busy}
-                            onClick={() => ask(null, t, "example")}
-                          >
-                            Örnek göster
-                          </button>
-                          <button
-                            disabled={busy}
-                            onClick={() => ask(null, t, "step_by_step")}
-                          >
-                            Adım adım
-                          </button>
-                          <button
-                            onClick={() =>
-                              navigate(`/dersler/${courseId}/alistirma`, {
-                                topic: t.question,
-                                ...(selected ? { materialId: selected.id, materialTitle: selected.title } : {}),
-                              })
-                            }
-                          >
-                            Alıştırma yap ↗
-                          </button>
-                        </div>
-                      )}
                       {(hasSteps(t) || t.steps_status === "PENDING" || evidence.length > 0) && (
                         <div className="answer-secondary">
                           {(hasSteps(t) || t.steps_status === "PENDING") && (
@@ -282,6 +245,23 @@ export default function Thread({
                               question={t.question || ""}
                               answerText={t.answer || ""}
                               onOpenPage={openChapterPage}
+                            />
+                          )}
+                          {evidence.length > 0 && (
+                            <AnswerMoreMenu
+                              items={[
+                                { label: "Ayrıntılı açıkla", disabled: busy, onSelect: () => ask(null, t, "detailed") },
+                                { label: "Kısaca açıkla", disabled: busy, onSelect: () => ask(null, t, "short") },
+                                { label: "Örnek göster", disabled: busy, onSelect: () => ask(null, t, "example") },
+                                { label: "Adım adım", disabled: busy, onSelect: () => ask(null, t, "step_by_step") },
+                                {
+                                  label: "Alıştırma yap",
+                                  onSelect: () => navigate(`/dersler/${courseId}/alistirma`, {
+                                    topic: t.question,
+                                    ...(selected ? { materialId: selected.id, materialTitle: selected.title } : {}),
+                                  }),
+                                },
+                              ]}
                             />
                           )}
                         </div>
