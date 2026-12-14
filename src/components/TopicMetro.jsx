@@ -9,10 +9,10 @@ const STATE = {
 }
 const stateOf = (score) => (score === 1 ? 'ok' : score === 0 ? 'review' : 'pending')
 
-export const NO_TOPIC = 'Konusuz deneme'
+export const NO_TOPIC = 'Konu çıkarılmadı'
 
 // Materyal adı ("Chapter_4", "Chapter_4 (1).pdf") konu değildir: konu alanına materyal adı yazılmış ya da
-// konu boş kalmışsa deneme "Konusuz deneme" altında gösterilir; ad konu gibi sunulmaz.
+// konu boş kalmışsa deneme "Konu çıkarılmadı" altında gösterilir; ad konu gibi sunulmaz.
 const plainName = (t) => String(t || '').replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/\s*\(\d+\)\s*$/, '').toLowerCase().replace(/[\s_-]+/g, ' ').trim()
 
 export function topicOf(attempt) {

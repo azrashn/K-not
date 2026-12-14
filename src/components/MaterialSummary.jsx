@@ -34,7 +34,7 @@ export default function MaterialSummary({ courseId, material, labelOf, onOpenSou
           <button
             key={f.id}
             type="button"
-            className="source-badge"
+            className="action-btn"
             disabled={state.status === "loading"}
             aria-pressed={state.focus === f.id && state.status !== "idle"}
             onClick={() => run(f.id)}

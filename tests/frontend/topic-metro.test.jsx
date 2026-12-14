@@ -16,7 +16,7 @@ describe('topicOf', () => {
   })
 })
 
-test('attempts without a topic form one "Konusuz deneme" stop per line', () => {
+test('attempts without a topic form one "Konu çıkarılmadı" stop per line', () => {
   const lines = buildLines([at('Chapter_4', 'Chapter_4.pdf', 1), at('', 'Chapter_4.pdf', 2), at('TCP handshake', 'Chapter_4.pdf', 3)])
   expect(lines).toHaveLength(1)
   expect(lines[0].stops.map((s) => [s.topic, s.tries])).toEqual([[NO_TOPIC, 2], ['TCP handshake', 1]])

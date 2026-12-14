@@ -144,7 +144,7 @@ export default function CoverageMap({ courseId, onOpenPage }) {
             )
           })}
           <p className="coverage-legend">
-            <span className="coverage-key" data-k="S">S</span> soruldu · <span className="coverage-key" data-k="A">A</span> alıştırmada çıktı · boş kare: dokunulmadı.
+            <span className="coverage-key" data-k="S">S</span> Soruldu (sohbette bu sayfa kaynak gösterildi) · <span className="coverage-key" data-k="A">A</span> Alıştırmada çıktı (bu sayfadan soru geldi) · boş kare: dokunulmadı.
             Sayfa açma kaydı tutulmuyor; yalnızca sohbette kaynak gösterilen ve alıştırma sorusunun geldiği sayfalar işaretlenir.
           </p>
         </>

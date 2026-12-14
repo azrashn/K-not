@@ -18,6 +18,9 @@ function open(hash) {
   return render(<App />)
 }
 
+const topTab = async (name) => within(await screen.findByRole('navigation', { name: 'Ders bölümleri' })).getByRole('button', { name })
+const topTabNow = (name) => within(screen.getByRole('navigation', { name: 'Ders bölümleri' })).getByRole('button', { name })
+
 beforeEach(() => localStorage.clear())
 
 describe('ders kabuğu', () => {
@@ -35,10 +38,10 @@ describe('ders kabuğu', () => {
 
   test('the bare course address opens the Çalış tab and clicking a tab changes the address', async () => {
     open(`#/dersler/${C}`)
-    expect(await screen.findByRole('button', { name: 'Çalış' })).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(screen.getByRole('button', { name: 'Sınav' }))
+    expect(await topTab('Çalış')).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(topTabNow('Sınav'))
     await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/sinav`))
-    expect(screen.getByRole('button', { name: 'Sınav' })).toHaveAttribute('aria-current', 'page')
+    expect(topTabNow('Sınav')).toHaveAttribute('aria-current', 'page')
   })
 
   test('Beni kontrol et is its own tab with the text box', async () => {
@@ -50,7 +53,7 @@ describe('ders kabuğu', () => {
   test('an old address is rewritten in the address bar and lands on the new tab', async () => {
     open(`#/dersler/${C}/quiz`)
     await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/alistirma`))
-    expect(await screen.findByRole('button', { name: 'Alıştırma' })).toHaveAttribute('aria-current', 'page')
+    expect(await topTab('Alıştırma')).toHaveAttribute('aria-current', 'page')
   })
 
   test('the side menu offers Bugün, Dersler and Sonuçlarım only', async () => {

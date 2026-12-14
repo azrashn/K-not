@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 // "⋮ Diğer": cevabın altındaki ikincil eylemler. Klavye: Enter/Boşluk açar, ↑/↓ gezer, Esc kapatır.
-export default function AnswerMoreMenu({ items }) {
+export default function AnswerMoreMenu({ items, label = "Diğer", iconOnly = false, ariaLabel, down = false }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
@@ -31,15 +31,15 @@ export default function AnswerMoreMenu({ items }) {
   }
 
   return (
-    <div className="answer-more" ref={root} onKeyDown={onKeyDown}>
+    <div className="answer-more" data-down={down || undefined} ref={root} onKeyDown={onKeyDown}>
       <button
         ref={trigger} type="button" className="answer-more-trigger"
-        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu" aria-expanded={open} aria-label={ariaLabel} title={ariaLabel} onClick={() => setOpen((v) => !v)}
       >
-        <span aria-hidden>⋮</span> Diğer
+        <span aria-hidden>⋮</span>{!iconOnly && ` ${label}`}
       </button>
       {open && (
-        <div role="menu" aria-label="Diğer eylemler" className="answer-more-list">
+        <div role="menu" aria-label={ariaLabel || "Diğer eylemler"} className="answer-more-list">
           {items.map((it) => (
             <button
               key={it.label} type="button" role="menuitem" disabled={it.disabled}

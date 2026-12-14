@@ -8,6 +8,7 @@ import { CourseEditor, CourseRemoval } from '../components/ProductUI'
 import { PageFrame } from '../components/ui'
 import CoverageMap from '../components/CoverageMap'
 import { LoadState } from './Courses'
+import AnswerMoreMenu from './workspace/AnswerMoreMenu'
 
 // Sekmelerin içeriği olduğu gibi mevcut sayfa bileşenleridir; kabuk yalnız üst şeridi ekler.
 const LearningWorkspace = lazy(() => import('./LearningWorkspace'))
@@ -16,6 +17,8 @@ const CourseQuiz = lazy(() => import('./CourseQuiz'))
 const CourseExams = lazy(() => import('./CourseExams'))
 const CourseSelfCheck = lazy(() => import('./CourseSelfCheck'))
 
+const PRIMARY_TABS = ['calis', 'alistirma', 'sinav']
+const MORE_TABS = ['materyaller', 'kontrol', 'ilerleme']
 export const TAB_LABEL = { calis: 'Çalış', materyaller: 'Materyaller', alistirma: 'Alıştırma', sinav: 'Sınav', kontrol: 'Beni kontrol et', ilerleme: 'İlerleme' }
 
 function Progress({ courseId }) {
@@ -99,7 +102,7 @@ export default function CourseShell({ courseId, tab }) {
 
   const label = (id) => (id === 'materyaller' && c ? `Materyaller ${c.material_count ?? 0}` : TAB_LABEL[id])
   return (
-    <div className="flex h-full min-w-0 flex-col" data-course-shell>
+    <div className="flex h-full min-w-0 flex-col pb-14 sm:pb-0" data-course-shell>
       <MobileBar />
       <ShellContext.Provider value>
         <header className="course-shell-top shrink-0 px-5 pt-3 sm:px-10 lg:pt-8">
@@ -110,11 +113,11 @@ export default function CourseShell({ courseId, tab }) {
                 <h1 className="m-0 truncate text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">
                   {c?.name || (course.error ? 'Ders' : 'Ders yükleniyor…')}
                 </h1>
-                {c && <p className="m-0 mt-1 text-[14px] text-ink-3"><span className="font-mono text-[14px]">{c.code}</span>{c.instructor_name ? ` · ${c.instructor_name}` : ''} · {c.term}</p>}
+                {c && <p className="m-0 mt-1 hidden truncate text-[14px] text-ink-3 sm:block"><span className="font-mono text-[14px]">{c.code}</span>{c.instructor_name ? ` · ${c.instructor_name}` : ''} · {c.term}</p>}
               </div>
               {c && <CourseActions course={c} reload={course.reload} />}
             </div>
-            <nav aria-label="Ders bölümleri" className="course-shell-tabs mt-3 flex gap-1 overflow-x-auto border-b border-hair pb-2">
+            <nav aria-label="Ders bölümleri" className="course-shell-tabs mt-3 hidden gap-1 sm:flex overflow-x-auto border-b border-hair pb-2">
               {COURSE_TABS.map((id) => (
                 <button
                   key={id} type="button" aria-current={id === active ? 'page' : undefined}
@@ -140,6 +143,17 @@ export default function CourseShell({ courseId, tab }) {
             </Suspense>
           </div>
         )}
+        <nav aria-label="Ders bölümleri (alt gezinme)" className="course-bottom-nav sm:hidden">
+          {PRIMARY_TABS.map((id) => (
+            <button key={id} type="button" aria-current={id === active ? 'page' : undefined} onClick={() => navigate(`/dersler/${courseId}/${id}`)}>
+              {TAB_LABEL[id]}
+            </button>
+          ))}
+          <AnswerMoreMenu
+            label="Diğer" ariaLabel="Diğer ders bölümleri"
+            items={MORE_TABS.map((id) => ({ label: label(id), onSelect: () => navigate(`/dersler/${courseId}/${id}`) }))}
+          />
+        </nav>
       </ShellContext.Provider>
     </div>
   )

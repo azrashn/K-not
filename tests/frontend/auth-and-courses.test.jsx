@@ -77,9 +77,8 @@ describe('courses', () => {
     window.location.hash = '#/dersler'
     render(<App />)
     expect(await screen.findByText('Veri Yapıları')).toBeInTheDocument()
-    expect(screen.getByText('Materyallerle çalışmaya hazır')).toBeInTheDocument()
+    expect(screen.getByText('Çalışmaya hazır')).toBeInTheDocument()
     expect(screen.getByText('Henüz materyal yok')).toBeInTheDocument()
-    expect(screen.getByText(/Öğretim üyesi/)).toBeInTheDocument()
     expect(screen.queryByText(/Örnek ip|Vize · 6 gün/)).not.toBeInTheDocument() // no mock fields on real cards
   })
 
