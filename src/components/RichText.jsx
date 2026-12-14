@@ -50,8 +50,25 @@ export function RichInline({ text }) {
   return <Inline text={text} />;
 }
 
+// Desteksiz cümle: dalgalı altı çizili + odakta "kaynakta bulunamadı" notu (renge ek olarak metin).
+function Marked({ text, onCite, marks }) {
+  const hit = marks.find((m) => m && text.includes(m));
+  if (!hit) return <Inline text={text} onCite={onCite} />;
+  const at = text.indexOf(hit);
+  return (
+    <>
+      <Inline text={text.slice(0, at)} onCite={onCite} />
+      <mark className="claim-unsupported" tabIndex={0} aria-label={`Kaynakta bulunamadı: ${hit}`}>
+        <Inline text={hit} onCite={onCite} />
+        <span className="claim-note" aria-hidden> kaynakta bulunamadı</span>
+      </mark>
+      <Marked text={text.slice(at + hit.length)} onCite={onCite} marks={marks.filter((m) => m !== hit)} />
+    </>
+  );
+}
+
 // Renders answer / question text with code blocks, inline code and simple formulas.
-export default function RichText({ text, className = "", onCite }) {
+export default function RichText({ text, className = "", onCite, marks = [] }) {
   return (
     <div className={`rich-text ${className}`.trim()}>
       {parseBlocks(text).map((b, i) =>
@@ -60,7 +77,7 @@ export default function RichText({ text, className = "", onCite }) {
             <code>{b.text}</code>
           </pre>
         ) : (
-          <p key={i}><Inline text={b.text} onCite={onCite} /></p>
+          <p key={i}><Marked text={b.text} onCite={onCite} marks={marks} /></p>
         ),
       )}
     </div>

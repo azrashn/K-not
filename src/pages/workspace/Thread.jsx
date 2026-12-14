@@ -1,5 +1,5 @@
 import { Btn } from "../../components/ui";
-import RichText from "../../components/RichText";
+import AnswerText from "../../components/AnswerText";
 import ClaimSupport from "../../components/ClaimSupport";
 import { modeLabel, statusLabel, stampFor, isExcerpt } from "../../lib/answer-labels";
 import { OCR_NOTE, fromImage, locationLabel } from "../../lib/source-label";
@@ -142,8 +142,9 @@ export default function Thread({
                           note={fromImage((primary[0] || evidence[0])?.location) ? OCR_NOTE : undefined}
                         />
                       ) : (
-                        <RichText
+                        <AnswerText
                           className="answer-text"
+                          claims={t.claims}
                           text={t.answer}
                           onCite={(n) => {
                             const e = evidence.find((x) => Number(x.n) === n);
