@@ -42,7 +42,9 @@ test("a summary-only material reaches the search as the page its verified summar
   const quotedId = summary[0].body.evidence[1].id;                         // source_index 2
   const search = h.ai.calls("POST", "/api/v1/knowledge/search").at(-1)!.body;
   expect(search.summary_source_ids).toEqual({ file_notes: [quotedId] });
-  expect(r.body.retrieval.searched.map((m: any) => [m.id, m.mode])).toEqual([["file_notes", "SUMMARY_ONLY"], ["file_extra", "FULL"]]);
+  // The list order is the server's own; only each material's mode matters here.
+  expect(Object.fromEntries(r.body.retrieval.searched.map((m: any) => [m.id, m.mode]))).toEqual({ file_notes: "SUMMARY_ONLY", file_extra: "FULL" });
+  expect(r.body.retrieval.searched).toHaveLength(2);
 });
 
 test("the summary is made once: the next question uses the same pages without a model call", async () => {
