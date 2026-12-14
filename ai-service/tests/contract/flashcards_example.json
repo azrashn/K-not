@@ -1,0 +1,109 @@
+{
+  "_about": "Ö4 örnekleri. flashcards: POST /courses/:courseId/knowledge/materials/:materialId/flashcards; quick_explain: POST /courses/:courseId/knowledge/answers/quick. ai_service bölümleri testler içindir. Veriler uydurmadır.",
+  "flashcards": {
+    "request": {
+      "page": 4,
+      "count": 10
+    },
+    "segments": [
+      {
+        "id": "1111111111111111111111111111111111111111111111111111111111111111",
+        "text": "TCP bağlantı yönelimlidir. Kaybolan segmentler yeniden gönderilir.",
+        "location": {
+          "kind": "page",
+          "page": 4
+        }
+      },
+      {
+        "id": "2222222222222222222222222222222222222222222222222222222222222222",
+        "text": "UDP bağlantısızdır ve sıralama garantisi vermez.",
+        "location": {
+          "kind": "page",
+          "page": 5
+        }
+      }
+    ],
+    "ai_service": {
+      "focus": "flashcards",
+      "items": [
+        {
+          "front": "TCP kaybolan segmentlere ne yapar?",
+          "back": "Yeniden gönderir.",
+          "quote": "Kaybolan segmentler yeniden gönderilir.",
+          "source_index": 1
+        },
+        {
+          "front": "TCP bağlantı yönelimli mi?",
+          "back": "Evet, bağlantı yönelimlidir.",
+          "quote": "TCP bağlantı yönelimlidir.",
+          "source_index": 1
+        }
+      ],
+      "dropped": 1,
+      "quality": {
+        "quote_verified": true,
+        "model_generated": true
+      }
+    },
+    "response": {
+      "material": {
+        "id": "pdf_ornek-aglar",
+        "kind": "PDF",
+        "title": "Örnek ağlar notu",
+        "source_id": "src_ornek"
+      },
+      "page": 4,
+      "status": "SOURCE_VERIFIED",
+      "method": "model",
+      "items": [
+        {
+          "front": "TCP kaybolan segmentlere ne yapar?",
+          "back": "Yeniden gönderir.",
+          "quote": "Kaybolan segmentler yeniden gönderilir.",
+          "source": {
+            "id": "1111111111111111111111111111111111111111111111111111111111111111",
+            "location": {
+              "kind": "page",
+              "page": 4
+            }
+          }
+        },
+        {
+          "front": "TCP bağlantı yönelimli mi?",
+          "back": "Evet, bağlantı yönelimlidir.",
+          "quote": "TCP bağlantı yönelimlidir.",
+          "source": {
+            "id": "1111111111111111111111111111111111111111111111111111111111111111",
+            "location": {
+              "kind": "page",
+              "page": 4
+            }
+          }
+        }
+      ],
+      "dropped": 1
+    }
+  },
+  "quick_explain": {
+    "request": {
+      "active_material_id": "pdf_ornek-aglar",
+      "viewport": {
+        "kind": "page",
+        "page": 4
+      }
+    },
+    "ask_body": {
+      "question": "Bu sayfayı kısaca anlat.",
+      "active_material_id": "pdf_ornek-aglar",
+      "viewport": {
+        "kind": "page",
+        "page": 4
+      },
+      "scope": {
+        "mode": "active"
+      },
+      "reference_mode": "viewport",
+      "response_mode": "short"
+    }
+  }
+}

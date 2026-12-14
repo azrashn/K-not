@@ -770,7 +770,7 @@ export class KnowledgeService {
     user: AuthUser,
     course: string,
     materialId: string,
-    focus: SummaryFocus,
+    focus: "summary" | "concepts",
   ) {
     if (!this.limiter.take(user.id))
       throw new ApiError("RATE_LIMITED", "Biraz bekleyin.");
@@ -854,6 +854,66 @@ export class KnowledgeService {
       );
     return items;
   }
+  /** Ö4 "bu sayfadan 10 flashcard": the model writes question/answer cards from one page (or, without a page,
+   *  from the pages "Özetle" reads); a card is published only when its quote is literally in the page it cites.
+   *  No extractive fallback: a card that cannot be tied to the source is not published. */
+  async flashcards(user: AuthUser, course: string, materialId: string, page: number | null, count: number) {
+    if (!this.limiter.take(user.id))
+      throw new ApiError("RATE_LIMITED", "Biraz bekleyin.");
+    const preview = await this.preview(user, course, materialId);
+    const usable = preview.segments.filter(
+      (s: any) => typeof s.text === "string" && s.text.trim(),
+    );
+    const onPage = (s: any) => s.location?.page === page || s.location?.slide === page;
+    const sources = page === null ? selectKeyPages(usable, 10).picked : usable.filter(onPage).slice(0, 12);
+    if (!sources.length)
+      throw new ApiError(
+        "VALIDATION_ERROR",
+        page === null ? "Bu materyalde kart çıkarılacak metin yok." : `Bu materyalin ${page}. sayfasında kart çıkarılacak metin yok.`,
+      );
+    const r = await this.ai.call("POST", "/api/v1/knowledge/summary", {
+      body: {
+        focus: "flashcards",
+        language: "tr",
+        count,
+        evidence: sources.map((s: any) => ({ id: s.id, text: s.text, location: s.location })),
+      },
+      timeoutMs: 120000,
+    });
+    if (r.kind === "timeout")
+      throw new ApiError("PROVIDER_TIMEOUT", "Kartlar beklenenden uzun sürdü. Lütfen yeniden deneyin.");
+    if (r.kind === "unreachable" || (r.kind === "response" && r.status === 503))
+      throw new ApiError("AI_SERVICE_UNAVAILABLE", "Kartları hazırlayan yerel model yanıt veremedi. Lütfen biraz sonra yeniden deneyin.");
+    if (r.kind === "response" && r.status === 422)
+      throw new ApiError("VALIDATION_ERROR", "Bu sayfadan kaynağa bağlı kart çıkarılamadı. Başka bir sayfa deneyin.");
+    if (r.kind !== "response" || r.status !== 200)
+      throw new ApiError("GENERATION_FAILED", "Kartlar hazırlanamadı.");
+    const items = verifiedSummaryItems("flashcards", r.body, sources as any).slice(0, count);
+    if (!items.length)
+      throw new ApiError("GENERATION_FAILED", "Kartlar kaynak doğrulamasından geçmedi; yayınlanmadı.");
+    const proposed = Array.isArray(r.body?.items) ? r.body.items.length + (Number(r.body?.dropped) || 0) : items.length;
+    return {
+      material: preview.material,
+      page,
+      status: "SOURCE_VERIFIED",
+      method: "model",
+      items,
+      dropped: Math.max(0, proposed - items.length),
+    };
+  }
+
+  /** Ö4 "bu konuyu kısaca anlat": the ordinary answer flow on the open page, in its short mode. */
+  async quickExplain(user: AuthUser, course: string, body: { active_material_id: string; viewport?: any; question?: string }) {
+    return this.ask(user, course, {
+      question: body.question?.trim() || "Bu sayfayı kısaca anlat.",
+      active_material_id: body.active_material_id,
+      viewport: body.viewport,
+      scope: { mode: "active" },
+      reference_mode: body.viewport ? "viewport" : "auto",
+      response_mode: "short",
+    });
+  }
+
   async visual(user: AuthUser, course: string, id: string, page: number) {
     const m = (await this.materials(user, course)).find(
       (x) =>
