@@ -641,3 +641,38 @@ Gövde: `{ "active_material_id": "pdf_…", "viewport": { "kind": "page", "page"
 
 - Kartlar saklanmaz; aynı sayfa için yeniden istenince model yeniden yazar, kartlar değişebilir.
 - Video için sayfa yoktur: `page` verilmeden istenirse dökümün "Özetle"nin seçtiği bölümlerinden kart çıkar.
+
+## V1f · Önceki videolar
+
+Sahibi: Esra.
+
+Öğrenci daha önce istediği bir videoyu yeniden isteyince (aynı sayfalar, aynı soru, aynı dil, aynı ses) video yeniden üretilmez: elindeki video verilir.
+Önbellekte hazır bir video hiçbir iş gerektirmediği için video hakkından da düşmez. Yeni tablo yok; mevcut iş kaydı kullanılır.
+
+- Uç: değişmedi (`POST /courses/:courseId/lesson-videos`). Yanıta, yalnızca video yeniden verildiğinde, **yeni** `reused: true` alanı eklenir.
+- Önceki videolar listesi: `GET /courses/:courseId/lesson-videos?material_id=…&page=…` (değişmedi; V1a'da `available`, `reason` eklendi).
+- Örnek: [`ai-service/tests/contract/lesson_video_reuse_example.json`](../../ai-service/tests/contract/lesson_video_reuse_example.json).
+
+### Video isteğinin yanıtı
+
+| Durum | Yanıt |
+|---|---|
+| Yeni video hazırlanmaya başladı | 202 `{ "jobId": "…" }` (önceki gibi) |
+| Aynı video öğrencide hazır | 202 `{ "jobId": "<eski iş>", "reused": true }`; iş yanıtı hemen `READY` |
+| Aynı video öğrenci için hâlâ hazırlanıyor | 202 `{ "jobId": "<aynı iş>", "reused": true }`; "Hazırlanan bir videon var" hatası verilmez |
+| Aynı video başka bir öğrenci için hazırlanmış ve önbellekte | 202 `{ "jobId": "<yeni iş>" }`; iş hemen `READY`, `cached: true`; hak düşmez |
+
+- "Aynı video" = aynı önbellek anahtarı: sayfalar (dosya sürümüyle), soru, dil, model ve ses. Ses değişirse (V1d) başka videodur, yeniden üretilir.
+- Başarısız olmuş video yeniden verilmez; yeni istek yeni iş açar (geçici hatada V1a'daki "Yeniden dene" de kullanılabilir).
+- Saklama süresi dolup dosyaları silinmiş video yeniden verilmez; yeniden üretilir.
+- Kullanıcı başına sınırlar (aynı anda bir video, saatte en çok altı yeni video) yalnızca yeni iş gerektiren isteklere uygulanır.
+
+### Ekranın ihtiyaçları
+
+- `reused: true` gelirse "Bu video daha önce hazırlanmıştı" denebilir ve doğrudan oynatılır; bekleme gösterilmez (`READY`) ya da süren iş izlenir.
+- Sayfa görünümünde "Önceki videolar" listesi (mevcut liste ucu) yeni video istemeden önce gösterilebilir.
+- Videoda öğrenme düzeyi, tahmini izleme süresi ya da başarı etiketi yoktur; yalnızca kayıtlı izleme ilerlemesi gösterilir.
+
+### Bilinen sınırlar
+
+- Aynı soru farklı yazılırsa ("TCP nedir?" / "TCP ne?") başka videodur; anlam benzerliğine göre eşleştirme yapılmaz.

@@ -113,14 +113,22 @@ class JobStore:
 
     # ---- creation with limits ---------------------------------------------------------------
     def create(self, user_id: str, course_id: str, request: dict, key: str, now: float | None = None) -> dict:
+        """A job for `key`. V1f: when this user already has the same video (same key: pages, question, language,
+        model, voice) ready or being made, that job is returned with `reused: True` and nothing new is written.
+        A video that is already in the cache costs no work, so the per-user limits apply only to new work."""
         now = now or time.time()
         with self._lock:
             mine = [j for j in self.all() if j["user_id"] == user_id]
-            if sum(1 for j in mine if j["status"] in ACTIVE) >= self.s.per_user_active:
-                raise QuotaError("ACTIVE_JOB_EXISTS")
-            if sum(1 for j in mine if now - j["created_at"] < 3600) >= self.s.per_user_hourly:
-                raise QuotaError("HOURLY_LIMIT")
+            for old in sorted(mine, key=lambda j: j["created_at"], reverse=True):
+                if old["key"] == key and old["course_id"] == course_id and (
+                        old["status"] in ACTIVE or (old["status"] == "READY" and self.artifact_ready(key))):
+                    return {**old, "reused": True}
             cached = self.artifact_ready(key)
+            if not cached:
+                if sum(1 for j in mine if j["status"] in ACTIVE) >= self.s.per_user_active:
+                    raise QuotaError("ACTIVE_JOB_EXISTS")
+                if sum(1 for j in mine if now - j["created_at"] < 3600 and not j.get("cached")) >= self.s.per_user_hourly:
+                    raise QuotaError("HOURLY_LIMIT")
             job = {
                 "id": uuid.uuid4().hex, "user_id": user_id, "course_id": course_id, "key": key,
                 "status": "READY" if cached else "QUEUED", "stage": "ready" if cached else "queued",
