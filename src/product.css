@@ -3371,3 +3371,4 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .course-bottom-nav > button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .course-bottom-nav .answer-more { height: 100%; }
 .course-bottom-nav .answer-more-list { left: auto; right: 8px; }
+@media (min-width: 640px) { .course-bottom-nav { display: none; } }

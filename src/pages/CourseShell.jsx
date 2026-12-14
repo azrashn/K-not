@@ -8,6 +8,7 @@ import { CourseEditor, CourseRemoval } from '../components/ProductUI'
 import { PageFrame } from '../components/ui'
 import CoverageMap from '../components/CoverageMap'
 import { LoadState } from './Courses'
+import { visibleCode } from '../lib/course-code'
 import AnswerMoreMenu from './workspace/AnswerMoreMenu'
 
 // Sekmelerin içeriği olduğu gibi mevcut sayfa bileşenleridir; kabuk yalnız üst şeridi ekler.
@@ -113,7 +114,7 @@ export default function CourseShell({ courseId, tab }) {
                 <h1 className="m-0 truncate text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">
                   {c?.name || (course.error ? 'Ders' : 'Ders yükleniyor…')}
                 </h1>
-                {c && <p className="m-0 mt-1 hidden truncate text-[14px] text-ink-3 sm:block"><span className="font-mono text-[14px]">{c.code}</span>{c.instructor_name ? ` · ${c.instructor_name}` : ''} · {c.term}</p>}
+                {c && <p className="m-0 mt-1 hidden truncate text-[14px] text-ink-3 sm:block">{[visibleCode(c.code), c.instructor_name, c.term].filter(Boolean).join(' · ')}</p>}
               </div>
               {c && <CourseActions course={c} reload={course.reload} />}
             </div>

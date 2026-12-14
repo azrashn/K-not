@@ -1,3 +1,4 @@
+import { visibleCode } from '../lib/course-code'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { FilePdf, UploadSimple, ArrowUpRight, ArrowClockwise, DownloadSimple, Trash, LockSimple, UsersThree } from '@phosphor-icons/react'
@@ -125,7 +126,7 @@ export default function CourseDetail({ courseId }) {
         {!inShell && (<>
           <button type="button" onClick={() => navigate('/dersler')} className="press -ml-2 rounded-md px-2 py-1 text-[14px] text-ink-3 hover:bg-ink/[0.05] hover:text-ink">← Dersler</button>
           <h1 className="m-0 mt-3 text-[36px] font-semibold tracking-tight text-ink">{c.name}</h1>
-          <p className="m-0 mt-2 text-[14px] text-ink-3"><span className="font-mono text-[14px]">{c.code}</span>{c.instructor_name ? ` · ${c.instructor_name}` : ''} · {c.term}</p>
+          <p className="m-0 mt-2 text-[14px] text-ink-3">{[visibleCode(c.code), c.instructor_name, c.term].filter(Boolean).join(' · ')}</p>
         </>)}
 
         <p className={`m-0 ${inShell ? 'mt-2' : 'mt-6'} flex items-center gap-2.5 text-[16px] text-ink`} role="status" aria-live="polite">

@@ -157,8 +157,8 @@ export default function WorkspacePage({ courseId }) {
               ← Derslerin
             </button>
           )}
-          <Heading>{course?.name || "Ders çalışma alanı"}</Heading>
-          {hasReadyMaterial && <span className="title-note" aria-hidden>masan hazır</span>}
+          {!inShell && <Heading>{course?.name || "Ders çalışma alanı"}</Heading>}
+          {!inShell && hasReadyMaterial && <span className="title-note" aria-hidden>masan hazır</span>}
           <p>Materyalini incele. Aynı bağlamda sor, öğren ve uygula.</p>
         </div>
         <div className="product-actions">
