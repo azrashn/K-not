@@ -1,20 +1,22 @@
 import RichText from "./RichText";
 
-// Cevap metni + desteksiz cümle işareti. Yalnızca sunucunun kaynakla karşılaştırma sonucundan beslenir;
-// yüzde ya da puan yok, yalnızca sayım. Desteksiz = kaynakta karşılığı bulunamayan cümle.
-export const unsupportedTexts = (claims) =>
-  (claims || []).filter((c) => (c.support?.label ?? c.support) === "UNSUPPORTED" && c.text).map((c) => String(c.text).trim());
+// Cevap metni + desteksiz cümle işareti (Ö1 sözleşmesi: sentence_support / sentence_support_summary).
+// Yalnızca UNSUPPORTED cümle işaretlenir; sayılar sunucudan gelir, yüzde ya da puan yok.
+// Alan yoksa (eski mesaj, model cevabı olmayan yanıt) cevap düz gösterilir.
+export const unsupportedTexts = (sentences) =>
+  (Array.isArray(sentences) ? sentences : []).filter((s) => s?.label === "UNSUPPORTED" && s.text).map((s) => String(s.text));
 
-export default function AnswerText({ text, claims, className, onCite }) {
-  const checked = (claims || []).filter((c) => c.support);
-  const missing = unsupportedTexts(claims);
+export default function AnswerText({ text, sentences, summary, className, onCite }) {
+  const missing = unsupportedTexts(sentences);
+  const showSummary = Array.isArray(sentences) && sentences.length > 0 && summary && summary.total > 0;
   return (
     <>
       <RichText className={className} text={text} onCite={onCite} marks={missing} />
-      {missing.length > 0 && (
+      {showSummary && (
         <p className="claim-summary" role="note">
-          {checked.length} cümleden {checked.length - missing.length}’i kaynakta bulundu · {missing.length} cümle doğrulanamadı.
-          Alt çizgili cümleler için kaynakta karşılık bulunamadı.
+          {summary.total} cümleden {summary.found} tanesi kaynakta bulundu.
+          {summary.not_compared > 0 && ` ${summary.not_compared} cümle karşılaştırılamadı.`}
+          {missing.length > 0 && ` Alt çizgili ${missing.length} cümle için kaynakta karşılık bulunamadı.`}
         </p>
       )}
     </>

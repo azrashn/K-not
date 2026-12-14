@@ -3379,3 +3379,13 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .claim-unsupported .claim-note { display: none; font-size: 12px; color: var(--color-gevesek); text-decoration: none; }
 .claim-unsupported:focus .claim-note, .claim-unsupported:hover .claim-note { display: inline; }
 .claim-summary { margin: 8px 0 0; font-size: 13px; color: var(--color-ink-2); }
+
+/* N2: Neden bu kaynak? (varsayılan kapalı) */
+.why-found { margin-top: 10px; font-size: 13px; }
+.why-found > summary { cursor: pointer; color: var(--color-accent-deep); }
+.why-found > summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.why-found table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+.why-found th, .why-found td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+.why-found thead th { font-weight: 600; color: var(--color-ink-2); }
+.why-found tbody th { font-weight: 500; }
+@media (max-width: 639px) { .why-found { overflow-x: auto; } .why-found table { min-width: 460px; } }

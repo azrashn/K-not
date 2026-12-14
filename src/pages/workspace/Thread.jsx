@@ -1,5 +1,6 @@
 import { Btn } from "../../components/ui";
 import AnswerText from "../../components/AnswerText";
+import WhyFound from "../../components/WhyFound";
 import ClaimSupport from "../../components/ClaimSupport";
 import { modeLabel, statusLabel, stampFor, isExcerpt } from "../../lib/answer-labels";
 import { OCR_NOTE, fromImage, locationLabel } from "../../lib/source-label";
@@ -144,7 +145,8 @@ export default function Thread({
                       ) : (
                         <AnswerText
                           className="answer-text"
-                          claims={t.claims}
+                          sentences={t.sentence_support}
+                          summary={t.sentence_support_summary}
                           text={t.answer}
                           onCite={(n) => {
                             const e = evidence.find((x) => Number(x.n) === n);
@@ -225,6 +227,7 @@ export default function Thread({
                           )}
                         </div>
                       )}
+                      <WhyFound evidence={evidence} />
                       {(hasSteps(t) || t.steps_status === "PENDING" || evidence.length > 0) && (
                         <div className="answer-secondary">
                           {(hasSteps(t) || t.steps_status === "PENDING") && (
