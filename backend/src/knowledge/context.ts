@@ -3,6 +3,8 @@ import { ApiError, notFound } from "../common/errors";
 export interface ScopeInput {
   mode: "course" | "active" | "selected";
   material_ids?: string[];
+  /** Ö3: materials read through their summary only (the pages its verified points quote), not in full. */
+  summary_only_ids?: string[];
 }
 export interface ViewportInput {
   kind: "page" | "slide" | "video";
@@ -43,6 +45,27 @@ export function resolveScope<T extends { id: string; status: string }>(
   return materials.filter(
     (m) => m.status === "READY" && (!ids || ids.includes(m.id)),
   );
+}
+/** Ö3: the "summary only" materials of a resolved scope. Each must be one of the searched materials; the
+ *  others are read in full and materials outside the scope are excluded, as before. */
+export function summaryOnlyIds<T extends { id: string; title?: string }>(
+  scoped: T[],
+  scope?: ScopeInput,
+  watchedOnly = false,
+): string[] {
+  const ids = scope?.summary_only_ids ?? [];
+  if (!ids.length) return [];
+  if (ids.some((id) => !scoped.some((m) => m.id === id)))
+    throw new ApiError(
+      "VALIDATION_ERROR",
+      "“Yalnız özet” seçilen dosya arama kapsamında değil.",
+    );
+  if (watchedOnly)
+    throw new ApiError(
+      "VALIDATION_ERROR",
+      "“Yalnızca izlediklerim” ile “yalnız özet” birlikte kullanılamaz.",
+    );
+  return [...new Set(ids)];
 }
 export function validateViewport(
   m: { kind: string; row: any } | undefined,

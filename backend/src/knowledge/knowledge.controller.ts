@@ -56,6 +56,13 @@ export class KnowledgeScope {
   @ArrayUnique()
   @Matches(/^(pdf|video|file)_[A-Za-z0-9_-]{1,80}$/, { each: true })
   material_ids?: string[];
+  /** Ö3: searched materials read through their verified summary only. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @Matches(/^(pdf|video|file)_[A-Za-z0-9_-]{1,80}$/, { each: true })
+  summary_only_ids?: string[];
 }
 class Region {
   @IsNumber() @Min(0) @Max(1) x!: number;

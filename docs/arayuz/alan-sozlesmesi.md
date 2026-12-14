@@ -455,3 +455,75 @@ Gövde: `{ "voice": "standard" | "ahenk-cep", "lang": "tr" | "en" }` (`lang` ver
 - Ahenk Cep kurulumda ayrıca yüklenir (`npm run tts:install -- --engine ahenk`); yüklü değilse yalnızca standart ses seçilebilir.
 - Ahenk Cep ile ilk video daha yavaş başlar: model ilk cümlede belleğe yüklenir.
 - Düzeltme: 22050 Hz dışındaki sesler (Ahenk Cep 48000 Hz, Gemini 24000 Hz) giriş kartının sessizliğiyle birleşemiyor ve `AUDIO_FORMAT_MISMATCH` ile video üretilemiyordu. Sessizlik artık sesin biçiminde yazılıyor; Piper'la üretilen videolar bayt bayt aynı kaldı.
+
+## Ö3 · Kaynak başına bağlam: tam metin / yalnız özet / hariç
+
+Sahibi: Esra.
+
+Öğrenci soru sormadan önce her dosya için bir seçim yapar: **tam metin** (dosyanın tamamı aranır), **yalnız özet** (yalnızca dosyanın doğrulanmış özetinin alıntı yaptığı sayfalar aranır) ya da **hariç** (dosyaya bakılmaz).
+Seçim oturumluktur: tarayıcıda tutulur, sunucuda saklanmaz (yeni tablo yok).
+
+- Uç: soru-cevap isteği (mevcut uç, yeni uç yok). İstekteki `scope` nesnesine **yeni**, isteğe bağlı `summary_only_ids` alanı.
+- Yanıtta: `retrieval.searched` öğelerine **yeni** `mode` alanı.
+- Örnek: [`ai-service/tests/contract/summary_scope_example.json`](../../ai-service/tests/contract/summary_scope_example.json).
+  Arayüz `request_scope`, `retrieval_searched` ve `summary_failed_error` bölümlerini kullanır; `search_body` testler içindir. Veriler uydurmadır.
+- Öteki alanlar ve anlamları değişmedi; `summary_only_ids` gönderilmezse her şey eskisi gibidir.
+
+### İstek (`scope`)
+
+```json
+{ "mode": "selected", "material_ids": ["pdf_a", "file_b", "video_c"], "summary_only_ids": ["file_b"] }
+```
+
+| Seçim | Nasıl gönderilir |
+|---|---|
+| tam metin | `material_ids` içinde, `summary_only_ids` içinde değil |
+| yalnız özet | hem `material_ids` hem `summary_only_ids` içinde |
+| hariç | `material_ids` içinde değil |
+
+- `summary_only_ids`: en çok 20 dosya kimliği; her biri aranan dosyalardan biri olmalı (`mode: "course"` ise dersin hazır dosyalarından biri).
+- Hiç dosya seçili değilse (`material_ids` boş) mevcut kural geçerli: 422 "Arama için en az bir kaynak seçin." Ekran bu durumda soru kutusunu kapatır ve bu cümleyi gösterir.
+- "Yalnızca izlediklerim" (`watched_only`) ile birlikte kullanılamaz.
+
+### "Yalnız özet" nasıl çalışır
+
+1. Dosyanın özeti, "Özetle" özelliğiyle aynı yoldan yapay zekâya çıkarttırılır. Her özet maddesi dosyadan birebir alıntıyla denetlenir; alıntısı tutmayan madde atılır.
+2. Arama o dosyada **yalnızca bu alıntıların geçtiği sayfalara** bakar. Öteki dosyalar seçimlerine göre aranır.
+3. Özet sunucunun hafızasında dosya sürümü başına tutulur (6 saat): o dosyayla ilk soruda özet hazırlanırken 30 sn – 2 dk beklenebilir, sonrakiler beklemez. Dosya değişirse ya da sunucu yeniden başlarsa özet bir kez daha üretilir.
+4. **Tahmin yok:** özet çıkarılamazsa "önemli sayfaları sayarak seçme" yedeğine geçilmez; soru açık bir hatayla biter (aşağıda).
+
+### Yanıt (`retrieval.searched`)
+
+| Alan | Tip | Anlamı |
+|---|---|---|
+| `id`, `kind`, `title` | metin | Değişmedi. |
+| `mode` **(yeni)** | metin | `FULL` (tam metin) ya da `SUMMARY_ONLY` (yalnız özet). "Hariç" dosyalar listede yoktur. |
+
+"3 / 7 kaynak kullanıyor" satırı: 3 = `retrieval.searched` uzunluğu, 7 = dersin dosya sayısı. Ekran bunu kendi seçiminden de hesaplayabilir.
+
+### Hatalar
+
+| Durum | Yanıt |
+|---|---|
+| Özet doğrulamadan geçmedi | 502 `GENERATION_FAILED`, `retryable: true` |
+| Model zamanında yanıt vermedi | 504 `PROVIDER_TIMEOUT`, `retryable: true` |
+| Model servisine ulaşılamadı | 503 `AI_SERVICE_UNAVAILABLE`, `retryable: true` |
+| Dosyada özetlenecek metin yok / model doğrulanabilir özet çıkaramadı | 422 `VALIDATION_ERROR`, `retryable: false` |
+| `summary_only_ids` aranmayan bir dosyayı gösteriyor ya da `watched_only` ile birlikte | 422 `VALIDATION_ERROR` |
+
+Özet hatalarının hepsinde `error.details` = `{ "material_id": "…", "reason": "SUMMARY_FAILED" }` ve `error.message` dosyanın adını ve ne yapılacağını söyler:
+"“Örnek slayt” dosyasının özeti çıkarılamadı: … Bu dosya için “tam metin” ya da “hariç” seçebilirsin." Hata olduğunda arama yapılmaz, cevap üretilmez.
+
+### Ekranın ihtiyaçları
+
+- Her dosya kartında tek ikon, üç durum: tam metin · yalnız özet · hariç. Liste başında "tümünü seç". Seçim tarayıcıda tutulur.
+- Hiç dosya seçili değilse soru kutusu kapalı ve nedeni yazılı.
+- "Yalnız özet" ilk soruda bekleme yaratabilir: bekleme göstergesi süre ya da yüzde tahmin etmez.
+- `SUMMARY_FAILED` hatasında `material_id` olan dosyanın kartı işaretlenir ve mesaj olduğu gibi gösterilir.
+
+### Bilinen sınırlar
+
+- "Özetle" özelliği gibi, yapay zekâ özeti dosyanın tamamından değil, en çok 10 sayfasından yazar (bu sayfaları "Özetle" kendisi seçer). "Yalnız özet" bu özetin alıntıladığı sayfalarla sınırlıdır.
+- Özet sayfası da soruyla en az bir konu kelimesi paylaşmalıdır; paylaşmıyorsa o dosyadan kanıt gelmez.
+- Öğrencinin açık sayfası ya da elle seçtiği kaynak, dosyası "yalnız özet" olsa bile kullanılır (öğrencinin açık seçimi).
+- Seçim sunucuda saklanmaz; kalıcı olması istenirse yeni tablo gerekir (planda: dur ve sor).
