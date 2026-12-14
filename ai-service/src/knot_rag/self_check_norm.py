@@ -139,6 +139,8 @@ def repair_ocr(text: str, vocabulary: set[str]) -> str:
         return text
     # a bracket in the middle of a word ("connec)onless") is a damaged ligature, not punctuation
     text = re.sub(r"(?<=[A-Za-z])[()](?=[A-Za-z])", "~", text)
+    # so is a "<" inside a long word ("connec<on-oriented"); "i<j" is a comparison and stays
+    text = re.sub(r"(?<=[A-Za-z]{3})<(?=[a-z]{2})", "~", text)
 
     def fix(match: re.Match) -> str:
         token = match.group(0)
