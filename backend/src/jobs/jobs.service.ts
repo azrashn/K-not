@@ -9,6 +9,7 @@
  */
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { LearningHistoryService } from '../learning/history.service';
+import { courseChanged } from '../knowledge/course-changes';
 
 import { AiServiceClient, aiErrorCode } from '../ai/ai-client';
 import { embeddingConfiguration, IndexVersionService } from '../ai/index-versions';
@@ -180,7 +181,11 @@ export class JobsService {
     }
     if (ev.job_id !== jobId) return callbackError(422, 'VALIDATION_ERROR', 'job_id does not match the path.');
 
-    return withDeadlockRetry(() => this.prisma.$transaction(async (tx) => {
+    // Course whose documents became ready or failed. Its cached material list is cleared after the
+    // commit: cleared earlier, a concurrent read could cache the old status again.
+    let changed: string | null = null;
+    const result = await withDeadlockRetry(() => this.prisma.$transaction(async (tx) => {
+      changed = null; // a deadlock retry starts over
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM DocumentProcessingJob WHERE id = ${jobId} FOR UPDATE`;
       if (locked.length === 0) return callbackError(404, 'NOT_FOUND', 'Unknown job.');
       const job = await tx.documentProcessingJob.findUniqueOrThrow({ where: { id: jobId }, include: { indexVersion: true } });
@@ -224,6 +229,7 @@ export class JobsService {
           });
           await tx.document.update({ where: { id: doc.id }, data: { activeJobId: null } });
           if (!migration) {
+            changed = doc.courseId;
             if (job.indexVersion.status !== 'ACTIVE') {
               // §8 guard: written into a version that is no longer ACTIVE → requeue against ACTIVE.
               const active = await tx.indexVersion.findFirst({ where: { status: 'ACTIVE' } });
@@ -246,12 +252,15 @@ export class JobsService {
           const e = ev.error!;
           await tx.documentProcessingJob.update({ where: { id: job.id }, data: common });
           await this.failJobTx(tx, job, doc, e.code, e.message, e.retryable, ev.stage ?? job.stage);
+          if (!migration) changed = doc.courseId;
           break;
         }
       }
       this.log.log({ event: 'job.event_applied', job_id: job.id, seq: ev.seq, type: ev.type, stage: ev.stage ?? null });
       return reply(200, { applied: true });
     }));
+    if (changed) courseChanged(changed);
+    return result;
   }
 
   // ---- §5 failure + retry policy ------------------------------------------------------------
@@ -288,7 +297,9 @@ export class JobsService {
 
   /** Fails a non-terminal job outside an event (dispatch refusal, stall). */
   async failJob(jobId: string, code: string, message: string, retryable: boolean, stage: string | null, onlyIf?: (j: DocumentProcessingJob) => boolean): Promise<boolean> {
-    return withDeadlockRetry(() => this.prisma.$transaction(async (tx) => {
+    let changed: string | null = null;
+    const failed = await withDeadlockRetry(() => this.prisma.$transaction(async (tx) => {
+      changed = null;
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM DocumentProcessingJob WHERE id = ${jobId} FOR UPDATE`;
       if (locked.length === 0) return false;
       const job = await tx.documentProcessingJob.findUniqueOrThrow({ where: { id: jobId } });
@@ -296,8 +307,11 @@ export class JobsService {
       await tx.$queryRaw`SELECT id FROM Document WHERE id = ${job.documentId} FOR UPDATE`;
       const doc = await tx.document.findUniqueOrThrow({ where: { id: job.documentId } });
       await this.failJobTx(tx, job, doc, code, message, retryable, stage ?? job.stage);
+      if (job.kind !== 'MIGRATION') changed = doc.courseId;
       return true;
     }));
+    if (changed) courseChanged(changed);
+    return failed;
   }
 
   // ---- §4.2 sweeper -------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { AiServiceClient } from "../ai/ai-client";
 import { AccessService } from "../courses/access.service";
@@ -16,11 +16,23 @@ import { resolveScope, summaryOnlyIds, validateViewport, inViewport } from "./co
 import { pickSpread, verifiedSummaryItems, SummaryFocus } from "./summary";
 import { FIND_MIN, findInSegments } from "./find";
 import { TtlLru, bucketTime } from "./links-cache";
+import { courseChanged, courseGeneration } from "./course-changes";
 import { correctionsDigest } from "../videos/transcript-corrections";
 import { STUDY_FILE_MAX_BYTES, mbText } from "../common/limits";
 import { boardSteps } from "../board/steps";
 import { cleanSelfCheck, cleanTerms, cleanWebCheck } from "./self-check";
 import { extractSummary, selectKeyPages } from "./summary-extract";
+
+/** Time of each step of ask(), added up per step. Only durations and counts are logged, no content. */
+class StepTimer {
+  readonly ms: Record<string, number> = {};
+  private last = performance.now();
+  mark(step: string) {
+    const now = performance.now();
+    this.ms[step] = (this.ms[step] ?? 0) + (now - this.last);
+    this.last = now;
+  }
+}
 
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -72,6 +84,10 @@ const stepEvidence = (evidence: any[]) =>
 
 @Injectable()
 export class KnowledgeService {
+  private readonly log = new Logger("knowledge");
+  /** How many times a page record was read from storage and parsed (ask log shows the change per request). */
+  readonly pageReads = { storage: 0, parse: 0 };
+  readonly cacheStats = { pageHits: 0, materialHits: 0, materialLoads: 0 };
   private readonly receipts = new Map<string, Receipt>();
   private readonly limiter = new RateLimiter(15);
   // Self-check has its own budget: it must not be starved by chat questions (and the other way round).
@@ -79,6 +95,14 @@ export class KnowledgeService {
   private readonly webLimiter = new RateLimiter(6);
   private readonly prepareLimiter = new RateLimiter(12);
   private readonly synchronizing = new Map<string, Promise<void>>();
+  // Page text of a PDF, already split into parts. The page record of one indexing version never changes
+  // (its storage key holds the version), so it is kept for 10 minutes. Only data is cached: every request
+  // still passes requireMember and materials() before it can ask for these parts.
+  private readonly pageCache = new TtlLru<any[]>(40, 10 * 60_000);
+  // Material list of a course for one user, 30 s. The list differs per user (own videos and files,
+  // own or course-wide documents), so the user id is part of the key. A change in a course raises its
+  // generation number (course-changes.ts), which makes every older entry of that course unreachable.
+  private readonly materialCache = new TtlLru<Material[]>(200, 30_000);
   private readonly linkCache = new TtlLru<{ material_id: string; links: any[]; preparing: boolean }>(200, 10 * 60_000);
   // Scene frames of a video are read (OCR) once, in the background; a failure is remembered 10 minutes.
   private readonly frameJobs = new Map<string, Promise<void>>();
@@ -129,8 +153,30 @@ export class KnowledgeService {
       );
     return r.body;
   }
-  async materials(user: AuthUser, course: string): Promise<Material[]> {
+  /** Material list of a course. Membership is checked on every call; only the list is cached.
+   *  `fresh` skips the cached list (checks made after retrieval or before a change must not use it). */
+  async materials(
+    user: AuthUser,
+    course: string,
+    opts: { fresh?: boolean } = {},
+  ): Promise<Material[]> {
     await this.access.requireMember(user, course);
+    const generation = courseGeneration(course);
+    const key = `${course}:${generation}:${user.id}`;
+    if (!opts.fresh) {
+      const hit = this.materialCache.get(key);
+      if (hit) {
+        this.cacheStats.materialHits++;
+        return hit;
+      }
+    }
+    this.cacheStats.materialLoads++;
+    const loaded = await this.loadMaterials(user, course);
+    // Stored under the generation read before loading: a change that happened meanwhile makes it unreachable.
+    this.materialCache.set(key, loaded);
+    return loaded;
+  }
+  private async loadMaterials(user: AuthUser, course: string): Promise<Material[]> {
     const [docs, videos, files] = await Promise.all([
       this.prisma.document.findMany({
         where: {
@@ -244,7 +290,7 @@ export class KnowledgeService {
     };
   }
   async rename(user: AuthUser, course: string, id: string, title: string) {
-    const m = (await this.materials(user, course)).find(
+    const m = (await this.materials(user, course, { fresh: true })).find(
       (m) => m.id === id && m.row.ownerId === user.id,
     );
     if (!m) throw notFound("Material");
@@ -258,6 +304,7 @@ export class KnowledgeService {
         where: { id: m.source_id },
         data,
       });
+    courseChanged(course);
     return { id, title: data.title };
   }
   private manifest(course: string, materials: Material[]) {
@@ -285,12 +332,24 @@ export class KnowledgeService {
   }
   private async segments(user: AuthUser, course: string, m: Material) {
     let segments: any[] = [];
+    // Key: material + indexing version (+ material version, which the part ids are built from).
+    const cacheKey =
+      m.kind === "PDF" ? `${m.id}:${m.row.indexingVersion}:${m.version}` : null;
+    if (cacheKey) {
+      const hit = this.pageCache.get(cacheKey);
+      if (hit) {
+        this.cacheStats.pageHits++;
+        return hit;
+      }
+    }
     if (m.kind === "PDF") {
+      this.pageReads.storage++;
       const raw = await this.storage.readText(
         pagesKey(m.source_id, m.row.indexingVersion),
       );
       if (!raw)
         throw new ApiError("DOCUMENT_NOT_READY", "PDF sayfa kaydı bulunamadı.");
+      this.pageReads.parse++;
       const pages = JSON.parse(raw).pages;
       for (const page of pages) {
         const pieces = this.pieces(page.text, {
@@ -336,10 +395,12 @@ export class KnowledgeService {
         "VALIDATION_ERROR",
         "Materyal kaynak sınırını aşıyor.",
       );
-    return segments.map((s) => ({
+    const withIds = segments.map((s) => ({
       ...s,
       id: hash(m.id + m.version + JSON.stringify(s.location) + s.text),
     }));
+    if (cacheKey) this.pageCache.set(cacheKey, withIds);
+    return withIds;
   }
   private async sync(user: AuthUser, course: string, materials: Material[]) {
     const manifest = this.manifest(course, materials);
@@ -431,6 +492,7 @@ export class KnowledgeService {
           segments: extracted.segments,
         },
       });
+      courseChanged(course);
       return { id: "file_" + material.id, kind, title: filename };
     } catch (e) {
       await this.storage.delete(storageKey);
@@ -445,13 +507,14 @@ export class KnowledgeService {
     }
   }
   async remove(user: AuthUser, course: string, id: string) {
-    const m = (await this.materials(user, course)).find(
+    const m = (await this.materials(user, course, { fresh: true })).find(
       (m) => m.id === id && m.id.startsWith("file_"),
     );
     if (!m) throw notFound("Material");
     await this.call("DELETE", `/${course}/${id}`);
     if (m.row.storageKey) await this.storage.delete(m.row.storageKey);
     await this.prisma.studyMaterial.delete({ where: { id: m.source_id } });
+    courseChanged(course);
     this.invalidate(id);
     await this.history.redact(id);
     return { deleted: true };
@@ -949,7 +1012,7 @@ export class KnowledgeService {
     )
       throw new ApiError("INTERNAL_ERROR", "Sayfa görüntüsü doğrulanamadı.");
     if (
-      !(await this.materials(user, course)).some(
+      !(await this.materials(user, course, { fresh: true })).some(
         (x) => x.id === id && x.version === m.version,
       )
     )
@@ -1074,7 +1137,13 @@ export class KnowledgeService {
   async ask(user: AuthUser, course: string, body: any) {
     if (!this.limiter.take(user.id))
       throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
-    let materials = await this.materials(user, course);
+    const timer = new StepTimer();
+    const reads0 = { ...this.pageReads };
+    const hits0 = { ...this.cacheStats };
+    // Fresh on purpose: a document that was just indexed again would otherwise show its old version for
+    // up to 30 s and the re-check after retrieval would reject the answer.
+    let materials = await this.materials(user, course, { fresh: true });
+    timer.mark("materyal_oku");
     const requestedScope =
       body.scope ||
       (body.strategy === "single" ? { mode: "active" } : { mode: "course" });
@@ -1306,6 +1375,7 @@ export class KnowledgeService {
       relations = prior.relations;
       conflicts = prior.conflicts;
     } else {
+      timer.mark("baglam_kur");
       indexed = await this.sync(user, course, scoped);
       // Ö3: one summary at a time (each is a model call); the cache makes the next question instant.
       const summarySources: Record<string, string[]> = {};
@@ -1334,6 +1404,7 @@ export class KnowledgeService {
       conflicts = found.conflicts || [];
       retrievalDebug = found.debug || null;
       clarification = found.clarification;
+      timer.mark("getir");
     }
     const allowedSources = new Set(
       (Array.isArray(evidence) ? evidence : []).map((e) => e.id),
@@ -1374,7 +1445,9 @@ export class KnowledgeService {
         "Benzer kaynak ifadelerinde farklı olumsuzlama var; özgün materyalleri karşılaştırın.",
     }));
     // Source records/visibility may change while extraction/retrieval is running.
-    materials = await this.materials(user, course);
+    timer.mark("dogrulama");
+    materials = await this.materials(user, course, { fresh: true });
+    timer.mark("materyal_oku");
     this.ensureEvidence(
       evidence,
       resolveScope(materials, body.active_material_id, requestedScope),
@@ -1450,6 +1523,7 @@ export class KnowledgeService {
             body.question,
           )),
     );
+    timer.mark("dogrulama");
     let image: any = null,
       visualError = false;
     if (
@@ -1555,14 +1629,13 @@ export class KnowledgeService {
                 ...(deferBoardSteps() ? { defer_steps: true } : {}),
                 conversation_context: prior?.answer.slice(0, 3000) || "",
               });
+    timer.mark("model");
     // Re-check immediately before returning model text as well.
+    const recheck = await this.materials(user, course, { fresh: true });
+    timer.mark("materyal_oku");
     this.ensureEvidence(
       evidence,
-      resolveScope(
-        await this.materials(user, course),
-        body.active_material_id,
-        requestedScope,
-      ),
+      resolveScope(recheck, body.active_material_id, requestedScope),
     );
     const resolvedContext = {
       active_material_id: active?.id || null,
@@ -1661,6 +1734,20 @@ export class KnowledgeService {
         body.explain_now ? "Şimdi açıkla: " + body.question : body.question,
         result,
       );
+    timer.mark("kaydet");
+    this.log.log(
+      "ask_timing " +
+        JSON.stringify({
+          ms: Object.fromEntries(
+            Object.entries(timer.ms).map(([k, v]) => [k, Math.round(v * 100) / 100]),
+          ),
+          storage_reads: this.pageReads.storage - reads0.storage,
+          page_cache_hits: this.cacheStats.pageHits - hits0.pageHits,
+          material_loads: this.cacheStats.materialLoads - hits0.materialLoads,
+          material_cache_hits: this.cacheStats.materialHits - hits0.materialHits,
+          page_parses: this.pageReads.parse - reads0.parse,
+        }),
+    );
     if (!stepsPending) return result;
     this.receipts.get(receipt)!.pendingSteps = {
       materialId: body.active_material_id,
@@ -1685,7 +1772,7 @@ export class KnowledgeService {
     const stillAllowed = async () =>
       this.ensureEvidence(
         receipt.evidence,
-        resolveScope(await this.materials(user, course), pending.materialId, pending.scope),
+        resolveScope(await this.materials(user, course, { fresh: true }), pending.materialId, pending.scope),
       );
     await stillAllowed();
     pending.result ??= this.generateSteps(user, course, receipt.resolved, receipt.evidence, pending);

@@ -180,7 +180,8 @@ export class KnowledgeController {
     @Param("courseId") c: string,
     @Param("id") id: string,
   ) {
-    const allowed = await this.knowledge.materials(u, c);
+    // Fresh: the stored answers are redacted by comparing source versions, a cached list would delay that.
+    const allowed = await this.knowledge.materials(u, c, { fresh: true });
     return this.history.read(u.id, c, id, allowed);
   }
   @Get("materials") list(
