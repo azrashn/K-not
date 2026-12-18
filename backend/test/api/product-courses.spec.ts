@@ -36,3 +36,14 @@ test('failed index cleanup is retryable; own file and other courses remain intac
  expect(await h.prisma.studyMaterial.count({where:{courseId:c.id}})).toBe(0);
  expect(await h.prisma.course.count({where:{lifecycle:'ACTIVE'}})).toBe(2);
 });
+
+test('exam date is kept as YYYY-MM-DD, can be cleared, and bad dates are rejected; counts start at zero', async () => {
+  const mk = await h.http().post('/courses').set(await h.as('ayse')).send({ name: 'Exam course', exam_date: '2026-12-24' }).expect(201);
+  expect(mk.body.exam_date).toBe('2026-12-24');
+  expect(mk.body).toMatchObject({ practice_count: 0, exam_count: 0 });
+  const same = await h.http().patch(`/courses/${mk.body.id}`).set(await h.as('ayse')).send({ name: 'Exam course' }).expect(200);
+  expect(same.body.exam_date).toBe('2026-12-24');
+  const cleared = await h.http().patch(`/courses/${mk.body.id}`).set(await h.as('ayse')).send({ name: 'Exam course', exam_date: '' }).expect(200);
+  expect(cleared.body.exam_date).toBeNull();
+  await h.http().post('/courses').set(await h.as('ayse')).send({ name: 'Bad', exam_date: '24/12/2026' }).expect(422);
+});

@@ -86,6 +86,7 @@ test('course editor submits real values and preserves failed edits for retry', a
     name: 'Mechanics',
     description: '',
     category: '',
+    exam_date: '',
   })
 })
 test('permanent course removal is disabled until exact confirmation, server failure stays visible', async () => {

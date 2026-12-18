@@ -150,7 +150,7 @@ export default function WorkspacePage({ courseId }) {
   return (
     <PageFrame max="max-w-[110rem]" className="learning-page">
       <MobileBar />
-      <header className="workspace-heading">
+      <header className={`workspace-heading${inShell ? " is-compact" : ""}`}>
         <div>
           {!inShell && (
             <button className="product-link" onClick={() => navigate("/dersler")}>

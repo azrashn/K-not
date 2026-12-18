@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { api } from '../api/endpoints'
 import { useResource } from '../hooks/useApi'
 import { useApp } from '../app/store'
@@ -6,6 +7,7 @@ import { MobileBar } from '../components/PageBits'
 import { PageTitle, Metric, EmptyState } from '../components/ProductUI'
 import { LoadState } from './Courses'
 import TopicMetro, { topicOf } from '../components/TopicMetro'
+import ExamResults, { examsOf } from '../components/ExamResults'
 const watched = (intervals) =>
   (Array.isArray(intervals) ? intervals : []).reduce(
     (n, i) => n + Math.max(0, i.end_ms - i.start_ms),
@@ -14,7 +16,15 @@ const watched = (intervals) =>
 export default function LearningAnalytics() {
   const { navigate } = useApp(),
     resource = useResource((signal) => api.learningOverview(signal), []),
-    data = resource.data
+    data = resource.data,
+    [tab, setTab] = useState('alistirmalar'),
+    exams = useResource(async (signal) => {
+      const courses = await api.courses(signal)
+      const lists = await Promise.all(
+        courses.map(async (c) => (await api.exams(c.id, signal).catch(() => [])).map((e) => ({ ...e, course: c }))),
+      )
+      return examsOf(lists)
+    }, [])
   return (
     <PageFrame>
       <MobileBar />
@@ -25,12 +35,28 @@ export default function LearningAnalytics() {
         Kayıtlı alıştırma yanıtların ve çalışma kayıtların. Bir materyali açmak
         ya da videoyu izlemek, konuyu öğrendiğini kanıtlamaz.
       </PageTitle>
-      <LoadState
-        loading={resource.loading}
-        error={resource.error}
-        onRetry={resource.reload}
-      />
-      {data && (
+      <div className="course-tabs" role="group" aria-label="Sonuç türü">
+        <button type="button" aria-pressed={tab === 'alistirmalar'} onClick={() => setTab('alistirmalar')}>
+          Alıştırmalar{data ? ` · ${data.attempts.length}` : ''}
+        </button>
+        <button type="button" aria-pressed={tab === 'sinavlar'} onClick={() => setTab('sinavlar')}>
+          Sınavlar{exams.data ? ` · ${exams.data.length}` : ''}
+        </button>
+      </div>
+      {tab === 'sinavlar' && (
+        <>
+          <LoadState loading={exams.loading} error={exams.error} onRetry={exams.reload} />
+          {exams.data && <ExamResults exams={exams.data} />}
+        </>
+      )}
+      {tab === 'alistirmalar' && (
+        <LoadState
+          loading={resource.loading}
+          error={resource.error}
+          onRetry={resource.reload}
+        />
+      )}
+      {tab === 'alistirmalar' && data && (
         <>
           <section className="metric-strip results-stats">
             <Metric

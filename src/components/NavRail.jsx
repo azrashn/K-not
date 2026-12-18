@@ -28,12 +28,12 @@ export function NavButton({ item, current, onSelect, vertical = true }) {
       aria-label={item.label}
       aria-current={current ? 'page' : undefined}
       data-tone={item.id}
-      className={`nav-tab press group flex ${vertical ? 'w-14 flex-col items-center gap-1 py-2' : 'nav-tab-row w-full flex-row items-center gap-3 px-3 py-2.5'} rounded-xl ${
+      className={`nav-tab press group flex ${vertical ? 'w-[76px] flex-col items-center gap-1 py-2' : 'nav-tab-row w-full flex-row items-center gap-3 px-3 py-2.5'} rounded-xl ${
         current ? 'bg-ink text-white' : 'text-ink-3 hover:bg-white/70 hover:text-ink'
       }`}
     >
       <Icon size={vertical ? 22 : 20} weight={current ? 'fill' : 'regular'} aria-hidden />
-      <span aria-hidden className={vertical ? 'text-[12px] font-medium leading-none' : 'text-[14px] font-medium'}>{item.label}</span>
+      <span aria-hidden className={vertical ? 'whitespace-nowrap text-[12px] font-medium leading-none' : 'text-[14px] font-medium'}>{item.label}</span>
     </button>
   )
 }
@@ -55,7 +55,7 @@ export function ThemeToggle() {
 
 export default function NavRail({ current, onSelect }) {
   return (
-    <nav aria-label="Ana gezinme" className="flex w-[72px] shrink-0 flex-col items-center bg-rail py-4">
+    <nav aria-label="Ana gezinme" className="flex w-[88px] shrink-0 flex-col items-center bg-rail py-4">
       <button type="button" onClick={() => onSelect('home')} aria-label="K-not Bugün" className="press mb-5 rounded-lg"><KnotMark /></button>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {NAV.map((item) => (

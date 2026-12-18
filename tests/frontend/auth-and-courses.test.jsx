@@ -13,7 +13,7 @@ describe('login, logout and expired sessions', () => {
     window.location.hash = '#/dersler'
     render(<App />)
     expect(screen.getByRole('heading', { name: 'K-not’a giriş' })).toBeInTheDocument()
-    expect(screen.queryByText('Derslerin')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Dersler' })).not.toBeInTheDocument()
     expect(calls).toHaveLength(0)
     expect(screen.queryByText(/kayıt ol/i)).not.toBeInTheDocument() // no self-registration
   })
@@ -35,7 +35,7 @@ describe('login, logout and expired sessions', () => {
     await user.type(screen.getByLabelText('Parola'), 'correct-horse-battery')
     await user.click(screen.getByRole('button', { name: 'Giriş yap' }))
     expect(await screen.findByText('Veri Yapıları')).toBeInTheDocument()
-    expect(screen.getByText('Derslerin')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Dersler' })).toBeInTheDocument()
   })
 
   test('a 401 during use returns to login with an "expired" message', async () => {
@@ -52,7 +52,7 @@ describe('login, logout and expired sessions', () => {
     signIn(USER, 3600)
     window.location.hash = '#/dersler'
     render(<App />)
-    await screen.findByText('Derslerin')
+    await screen.findByRole('heading', { name: 'Dersler' })
     act(() => session.expire())
     expect(await screen.findByText('Oturumun sona erdi. Lütfen yeniden giriş yap.')).toBeInTheDocument()
   })
@@ -62,7 +62,7 @@ describe('login, logout and expired sessions', () => {
     signIn()
     window.location.hash = '#/dersler'
     render(<App />)
-    await screen.findByText('Derslerin')
+    await screen.findByRole('heading', { name: 'Dersler' })
     await userEvent.setup().click(screen.getByRole('button', { name: 'Çıkış yap' }))
     expect(await screen.findByRole('heading', { name: 'K-not’a giriş' })).toBeInTheDocument()
     expect(screen.queryByText(/Oturumun sona erdi/)).not.toBeInTheDocument()
@@ -77,8 +77,9 @@ describe('courses', () => {
     window.location.hash = '#/dersler'
     render(<App />)
     expect(await screen.findByText('Veri Yapıları')).toBeInTheDocument()
-    expect(screen.getByText('Çalışmaya hazır')).toBeInTheDocument()
-    expect(screen.getByText('Henüz materyal yok')).toBeInTheDocument()
+    expect(screen.getByText('Çalışmaya devam et →')).toBeInTheDocument()
+    expect(screen.getByText(/Başlamak için bir materyal ekle/)).toBeInTheDocument()
+    expect(screen.queryByText('Henüz materyal yok')).not.toBeInTheDocument()
     expect(screen.queryByText(/Örnek ip|Vize · 6 gün/)).not.toBeInTheDocument() // no mock fields on real cards
   })
 

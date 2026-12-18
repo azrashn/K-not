@@ -63,6 +63,6 @@ export function useLayout() {
     try { localStorage.removeItem("knot-ws-aw"); } catch { /* yok say */ }
   }
   // <1024 px: Kaynaklar | Oku | Sor
-  const [pane, setPane] = useState("kaynaklar");
+  const [pane, setPane] = useState("sor");
   return { asideRef, railOpen, toggleRail, aw, dragCols, keyCols, resetSizes, compact, pane, setPane };
 }

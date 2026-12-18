@@ -530,7 +530,7 @@ test("U5: the question box and the answer share the assistant column; tools live
   expect(within(column).getByLabelText("Ders yanıtı 1", { selector: "article" })).toBeInTheDocument();
   // Başlıkta eylem düğmesi kalmadı; araçlar sekmede.
   await user.click(within(column).getByRole("tab", { name: "Araçlar" }));
-  for (const name of [/Alıştırma yap/, /Kapsam haritası/, /Beni kontrol et/, /Tahtada anlat/, /Video olarak anlat/])
+  for (const name of [/Alıştırma yap/, /Kapsam haritası/, /Kendin Anlat/, /Tahtada anlat/, /Video olarak anlat/])
     expect(within(column).getByRole("button", { name })).toBeInTheDocument();
   await user.click(within(column).getByRole("tab", { name: "Sohbet" }));
   expect(within(column).getByLabelText("Ders kaynaklarına sorun")).toBeVisible();
@@ -542,9 +542,9 @@ test("U5: below 1024 px the three tabs switch the pane; a citation opens Oku", a
   const tabs = screen.getByRole("tablist", { name: "Çalışma alanı bölümleri" });
   expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Kaynaklar", "Oku", "Sor"]);
   const grid = document.querySelector(".workspace-grid");
-  expect(grid).toHaveAttribute("data-pane", "kaynaklar");
-  await user.click(within(tabs).getByRole("tab", { name: "Sor" }));
   expect(grid).toHaveAttribute("data-pane", "sor");
+  await user.click(within(tabs).getByRole("tab", { name: "Kaynaklar" }));
+  expect(grid).toHaveAttribute("data-pane", "kaynaklar");
   await user.click(screen.getAllByRole("button", { name: /Water cycle|\[1\]/ }).find((b) => b.closest(".answer-sources")));
   expect(grid).toHaveAttribute("data-pane", "oku");
 });
