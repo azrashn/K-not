@@ -32,7 +32,12 @@ TABLE_REGION_NOT_FOUND = "TABLE_REGION_NOT_FOUND"    # page with a table and no 
 
 PAD_PT = 3.0
 MAX_LINES = 3       # longest run of neighbouring lines tried as one region
-MIN_CELLS = 3       # fewer columns than this is read as text columns, not as a table
+MIN_CELLS = 3       # three or more columns: a run of three equal rows is a table
+# Two columns are a table only under all of these (otherwise they are newspaper-style text columns):
+MIN_ROWS_2COL = 3   # at least this many consecutive rows of exactly two cells
+X_TOLERANCE_PT = 6.0   # left cells start at about one x, right cells at about another (this much apart at most)
+MAX_KEY_WORDS = 4   # every left cell is short (key / label) ...
+MAX_HEADER_WORDS = 3   # ... or the first row is a header whose every cell is this short
 _GOOD = ("SUPPORTED", "ANCHORED")
 
 Box = tuple[float, float, float, float]
@@ -61,7 +66,8 @@ class Candidate:
 
 def table_rows(lines: tuple[PageLine, ...]) -> list[list[PageLine]]:
     """Rows of at least MIN_CELLS cells standing on one height, only inside a run of three or more rows with
-    the same number of cells. The first row of a run is its header."""
+    the same number of cells. The first row of a run is its header. When no such run exists, a run of
+    two-cell rows counts if `_two_column_table` accepts it."""
     rows: list[list[PageLine]] = []
     for line in sorted(lines, key=lambda l: (l.y0 + l.y1) / 2):
         middle = (line.y0 + line.y1) / 2
@@ -76,7 +82,25 @@ def table_rows(lines: tuple[PageLine, ...]) -> list[list[PageLine]]:
             runs[-1].append(row)
         else:
             runs.append([row])
-    return next((r for r in runs if len(r) >= 3 and len(r[0]) >= MIN_CELLS), [])
+    wide = next((r for r in runs if len(r) >= 3 and len(r[0]) >= MIN_CELLS), None)
+    if wide is not None:
+        return wide
+    return next((r for r in runs if len(r[0]) == 2 and _two_column_table(r)), [])
+
+
+def _two_column_table(run: list[list[PageLine]]) -> bool:
+    """Two cells per row, MIN_ROWS_2COL rows or more, aligned columns, and a key/label look: short left cells
+    or a short-celled header row. Long aligned text lines (two text columns) fail the last test."""
+    if len(run) < MIN_ROWS_2COL:
+        return False
+    for column in (0, 1):
+        xs = [row[column].x0 for row in run]
+        if max(xs) - min(xs) > X_TOLERANCE_PT:
+            return False
+    words = lambda line: len(line.text.split())
+    short_keys = all(words(row[0]) <= MAX_KEY_WORDS for row in run)
+    short_header = all(words(cell) <= MAX_HEADER_WORDS for cell in run[0])
+    return short_keys or short_header
 
 
 def candidates(lines: tuple[PageLine, ...], rows: list[list[PageLine]]) -> list[Candidate]:

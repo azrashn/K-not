@@ -227,3 +227,64 @@ def test_a_box_outside_the_text_crop_widens_it():
     assert render.including(page, [(110, 100, 200, 120)]) is page
     wide = render.including(page, [(800, 100, 830, 120)])
     assert render.content_box(wide)[2] >= 830
+
+
+# --- two-column tables ---------------------------------------------------------------------------------
+
+KEY_ROWS = [("Kaçış dizisi", "Açıklama"), ("\\n", "Yeni satır: imleci sonraki satırın başına taşır"),
+            ("\\t", "Yatay sekme: imleci sonraki sekme durağına taşır"), ("\\a", "Uyarı: sistem zilini çaldırır"),
+            ("\\\\", "Ters eğik çizgi karakterini yazdırır")]
+
+
+def two_columns(rows, left=50, right=250) -> PageLines:
+    return parse_bbox_layout(xml(*[[(row[0], left, 100 + 40 * r), (row[1], right, 100 + 40 * r)]
+                                   for r, row in enumerate(rows)]))
+
+
+def lines_of(page: PageLines):
+    return page.all_lines or page.lines
+
+
+def test_a_key_and_description_table_is_a_table():
+    assert len(region.table_rows(lines_of(two_columns(KEY_ROWS)))) == 5
+
+
+def test_a_sentence_mixing_two_rows_of_a_two_column_table_is_left_out():
+    page = two_columns(KEY_ROWS)
+    choice = find("Uyarı dizisi ters eğik çizgi karakterini yazdırır.", page)
+    assert (choice.kind, choice.reason) == (region.DROP, region.TABLE_REGION_NOT_FOUND)
+
+
+def test_a_right_sentence_of_a_two_column_table_gets_its_row():
+    page = two_columns(KEY_ROWS)
+    choice = find("Yatay sekme imleci sonraki sekme durağına taşır.", page)
+    assert choice.kind == region.REGION
+    y0 = choice.boxes[-1][1]
+    assert 100 + 40 * 2 - 6 <= y0 <= 100 + 40 * 2 + 1      # the row of "\\t", not another
+
+
+def test_a_headed_comparison_table_with_long_cells_is_a_table():
+    rows = [("C", "C++"), ("Bellek yönetimini programcı elle yapar ve serbest bırakır", "Nesneler kurucu ve yıkıcı ile kaynağını kendisi bırakır"),
+            ("Yapılar yalnızca veri alanlarını bir arada tutar", "Sınıflar veriyi ve işlemleri aynı çatı altında toplar"),
+            ("Hata ayıklama için çoğunlukla çıktı komutları yazılır", "Özel durum mekanizması hataları çağıran koda taşır")]
+    assert len(region.table_rows(lines_of(two_columns(rows)))) == 4
+
+
+def test_two_text_columns_are_not_a_table():
+    rows = [("Bilgisayar ağları katmanlı bir yapıda tasarlanır ve", "paketler her katmanda ek bilgi alarak ilerler ve"),
+            ("her katman yalnızca altındaki katmanın sunduğu", "hedefe ulaşınca ters sırayla bu bilgiler tek tek"),
+            ("hizmetleri kullanarak kendi görevini yerine getirir", "çıkarılır, veri uygulamaya bozulmadan teslim edilir")]
+    page = two_columns(rows)
+    assert region.table_rows(lines_of(page)) == []
+    choice = find("Bu cümle sayfada hiç geçmeyen bir konuyu anlatır.", page, 0)
+    assert choice.kind in (region.FULL_PAGE, region.REGION) and choice.kind != region.DROP
+
+
+def test_two_rows_of_two_cells_are_not_a_table():
+    assert region.table_rows(lines_of(two_columns(KEY_ROWS[:2]))) == []
+
+
+def test_misaligned_left_cells_are_not_a_table():
+    page = parse_bbox_layout(xml(*[[(row[0], 50 + 30 * r, 100 + 40 * r), (row[1], 250, 100 + 40 * r)]
+                                   for r, row in enumerate(KEY_ROWS[:4])]))
+    assert region.table_rows(lines_of(page)) == []

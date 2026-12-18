@@ -171,7 +171,7 @@ Bir sahnenin `endMs` değeri sonrakinin `startMs` değerine eşittir. Son sahne,
 | `REREAD_FAILED` | Kutu yeniden okunamadı. |
 | `SCALE_MISMATCH` | Sayfa görüntüsünün ölçüsü koordinatlarla uyuşmuyor (ör. döndürülmüş sayfa); çerçeve çizilmez, `boxes` boştur. |
 
-- **Tablolu sayfada** (en az 3 sütun, 3 satır) bölgesi denetlenemeyen cümle videoya **girmez**; `TABLE_REGION_NOT_FOUND` nedeniyle `dropped` sayısına eklenir.
+- **Tablolu sayfada** (en az 3 sütun ve 3 satır; ya da aşağıdaki iki sütun koşulları) bölgesi denetlenemeyen cümle videoya **girmez**; `TABLE_REGION_NOT_FOUND` nedeniyle `dropped` sayısına eklenir.
   Bu neden `region.reason` içinde görünmez. Ölçek uyuşmazlığı ayrıdır: metin denetlenmiş ama çizilemiyorsa sahne `SCALE_MISMATCH` ile gösterilir.
 - **OCR kapalı.** Bölge yalnızca sayfanın metin katmanından bulunur; taranmış sayfada ve şekil/görsel içinde bölge seçilmez.
 - `region` doğruluk kanıtı değildir: sözcüklerin sayfanın neresinde bulunduğunu gösterir. Puan ya da güven değeri yoktur.
@@ -231,7 +231,8 @@ Aynı sayfadan gelen sahnelerde `label` aynıdır, sahneleri birbirinden ayırma
 - Kapanış kartı bir sayfaya bağlı değildir ve etiket taşımaz; cümlesi kaynakta bulunamazsa hazır bir kapanış okunur.
 - Bölge seçimi gerçek ders slaytı ve model anlatımıyla ölçülmedi.
 - Bilgisi ayrı hücrelere bölünmüş tablo satırı, bölge aramasından önceki sözcük karşılaştırmasında elenebilir (`WORDS_IN_SEPARATE_SENTENCES` ya da `NUMBER_NOT_IN_SOURCE`).
-- İki sütunlu tablo tablo sayılmaz; üç sütunlu düz metin tablo sanılabilir.
+- İki sütunlu düzen yalnızca şu koşulların **hepsi** sağlanınca tablo sayılır: aynı yükseklikte tam 2 hücreli en az 3 ardışık satır; sol hücrelerin başlangıç x'leri birbirine, sağ hücrelerinki birbirine en çok 6 pt uzakta; ve ya tüm sol hücreler en çok 4 sözcük ya da ilk satır başlıktır (her hücre en çok 3 sözcük). İki sütunlu düz metin (gazete düzeni) tablo sayılmaz.
+- Başlıksız ve sol hücreleri uzun iki sütunlu tablo tablo sayılmaz; üç sütunlu düz metin tablo sanılabilir.
 
 ## V1a · Video iş durumu ve hata
 
