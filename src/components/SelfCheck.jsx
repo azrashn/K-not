@@ -1,8 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api/endpoints";
 import { videoErrorText } from "../lib/video";
+import { matchPrevious, similarity, wordDiff } from "../lib/self-check-compare";
 
 const MAX_CHARS = 4000;
+const TERMS_SHOWN = 4;
+// Sözcük farkı yalnızca birbirine çok benzeyen cümlelerde işaretlenir; uzak cümlelerde okunmaz olur.
+const DIFF_MIN = 0.6;
+const CONFIDENCE = [["sure", "Eminim"], ["guess", "Tahmin ettim"]];
 // Etiket yalnızca kayıtlı kaynakla karşılaştırmanın sonucudur; not ya da puan değildir.
 const LABELS = {
   IN_SOURCE: { text: "Kaynakta var", tone: "ok", count: "kaynakta var" },
@@ -28,6 +33,15 @@ const ROLE_TR = {
 };
 const role = (r) => ROLE_TR[r] || r;
 
+// Kontrol edilecek iddia çıkmadıysa öğrenciye ne yazacağı söylenir; tek bir terim yazdıysa o terim sorulur.
+function emptyNote(skipped = []) {
+  if (!skipped.length || skipped.some((s) => s.reason !== "TOO_SHORT"))
+    return "Kontrol edilecek bir iddia bulunamadı. Bilgi veren, tam cümleler yaz; soru ve görüş cümleleri kontrol edilmez.";
+  const term = skipped.length === 1 ? skipped[0].text.replace(/[.!…\s]+$/, "") : "";
+  const ask = term && term.split(/\s+/).length <= 3 ? `“${term}” hakkında ne biliyorsun?` : "Yazdıkların kontrol edilemeyecek kadar kısa.";
+  return `${ask} Ne yaptığını ya da nasıl çalıştığını tam cümlelerle yaz.`;
+}
+
 function conflictNote(c) {
   if (!c) return "";
   if (c.kind === "NUMBER") return `Sayı farklı: sen ${c.claim.join(", ")} yazdın, kaynakta ${c.source.join(", ")} geçiyor.`;
@@ -38,6 +52,31 @@ function conflictNote(c) {
   return c.claim_negated
     ? "Senin cümlen olumsuz, kaynaktaki cümle olumlu."
     : "Senin cümlen olumlu, kaynaktaki cümle olumsuz.";
+}
+
+// Önceki denemedeki cümle ve (etiket ya da metin değiştiyse) "Önce → Şimdi".
+function Change({ before, claim }) {
+  if (!before || (before.text === claim.text && before.label === claim.label)) return null;
+  const rewritten = before.text !== claim.text;
+  const diff = rewritten && similarity(before.text, claim.text) >= DIFF_MIN ? wordDiff(before.text, claim.text) : null;
+  const marked = (list) =>
+    list.map((w, i) => (
+      <span key={i}>
+        {i > 0 && " "}
+        {w.changed ? <mark className="self-check-diff">{w.word}</mark> : w.word}
+      </span>
+    ));
+  return (
+    <div className="self-check-change">
+      {before.label !== claim.label && (
+        <p>
+          Önce: <b>{(LABELS[before.label] || LABELS.UNCHECKED).text}</b> → Şimdi: <b>{(LABELS[claim.label] || LABELS.UNCHECKED).text}</b>
+        </p>
+      )}
+      {rewritten && <p>Önceki cümlen: {diff ? marked(diff.before) : before.text}</p>}
+      {diff && <p>Şimdiki cümlen: {marked(diff.after)}</p>}
+    </div>
+  );
 }
 
 // "Beni kontrol et": öğrencinin kendi cümleleri iddialara bölünür ve her biri ders materyalleriyle
@@ -53,6 +92,24 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
   const abort = useRef(null);
   const areaId = useId();
   const hintId = useId();
+  // "Eminim / Tahmin ettim": öğrencinin kendi işareti; isteğe bağlı, gönderince sıfırlanır.
+  const [confidence, setConfidence] = useState(null);
+  // Başlamak için birkaç çapa kelime; bulunamazsa satır hiç görünmez.
+  const [terms, setTerms] = useState([]);
+  const [termStart, setTermStart] = useState(0);
+  const scopedId = useOpen ? openSource.id : null;
+  const checked = state.status === "ready";
+  useEffect(() => {
+    const controller = new AbortController();
+    setTerms([]);
+    setTermStart(0);
+    Promise.resolve(api.selfCheckTerms?.(courseId, scopedId ? { material_ids: [scopedId] } : {}, controller.signal))
+      .then((r) => !controller.signal.aborted && setTerms(Array.isArray(r?.terms) ? r.terms : []))
+      .catch(() => {});
+    return () => controller.abort();
+    // İlk kontrolden sonra yeniden istenir: materyaller o sırada arama dizinine girmiş olur.
+  }, [courseId, scopedId, checked]);
+  const shownTerms = terms.slice(termStart, termStart + TERMS_SHOWN);
 
   useEffect(() => () => abort.current?.abort(), []);
   // Materyaller ilk kullanımda arama dizinine alınır (dakikalar sürebilir): panel hazır olmadan başlat.
@@ -95,6 +152,10 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
     abort.current = controller;
     const sent = text;
     const scoped = useOpen ? { id: openSource.id, title: openSource.title } : null;
+    const sure = confidence;
+    // Aynı kapsamdaki önceki sonuç, "Önce → Şimdi" için tutulur.
+    const last = state.status === "ready" ? state : state.last;
+    const before = last && last.scoped?.id === scoped?.id ? last.result.claims : undefined;
     setState({ status: "loading" });
     try {
       const result = await api.selfCheck(
@@ -102,10 +163,13 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
         { text: sent, ...(scoped ? { material_ids: [scoped.id] } : {}) },
         controller.signal,
       );
-      if (!controller.signal.aborted) setState({ status: "ready", result, sent, scoped });
+      if (!controller.signal.aborted) {
+        setState({ status: "ready", result, sent, scoped, sure, before });
+        setConfidence(null);
+      }
     } catch (e) {
       if (e?.name !== "AbortError" && !controller.signal.aborted) {
-        setState({ status: "error", message: videoErrorText(e) });
+        setState({ status: "error", message: videoErrorText(e), last });
         area.current?.focus();
       }
     }
@@ -117,8 +181,9 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
-    const { result: prev, sent, scoped } = state;
-    setState({ status: "loading", keep: { result: prev, sent, scoped } });
+    const { result: prev, sent, scoped, sure, before } = state;
+    const kept = { sent, scoped, sure, before };
+    setState({ status: "loading", keep: { result: prev, ...kept } });
     try {
       const next = await api.selfCheck(
         courseId,
@@ -128,10 +193,10 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
       if (controller.signal.aborted) return;
       const sum = { ...prev.summary };
       for (const k of Object.keys(next.summary)) sum[k] = (sum[k] || 0) + next.summary[k];
-      setState({ status: "ready", sent, scoped, result: { ...next, claims: [...prev.claims, ...next.claims], skipped: prev.skipped, summary: sum } });
+      setState({ status: "ready", ...kept, result: { ...next, claims: [...prev.claims, ...next.claims], skipped: prev.skipped, summary: sum } });
     } catch (e) {
       if (e?.name !== "AbortError" && !controller.signal.aborted) {
-        setState({ status: "ready", sent, scoped, result: prev, moreError: videoErrorText(e) });
+        setState({ status: "ready", ...kept, result: prev, moreError: videoErrorText(e) });
       }
     }
   }
@@ -140,6 +205,16 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
   const result = shown ? shown.result : null;
   const summary = result?.summary;
   const parts = summary ? ORDER.filter((k) => summary[k] > 0) : [];
+  const previous = result && shown.before ? matchPrevious(result.claims, shown.before) : [];
+  // Cümleyi metin kutusunda seçip öğrenciyi oraya götürür.
+  function edit(claim) {
+    const box = area.current;
+    if (!box) return;
+    box.focus();
+    const at = text.indexOf(claim.text);
+    if (at >= 0) box.setSelectionRange(at, at + claim.text.length);
+    box.scrollIntoView?.({ block: "nearest" });
+  }
   return (
     <div className="self-check">
       <fieldset className="self-check-scope">
@@ -160,6 +235,25 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
       <label htmlFor={areaId} className="self-check-label">
         Konuyu kendi cümlelerinle yaz
       </label>
+      {shownTerms.length > 0 && (
+        <div className="self-check-terms">
+          <span>İpucu (kullanman şart değil):</span>
+          <ul aria-label="Çapa kelimeler">
+            {shownTerms.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          {terms.length > TERMS_SHOWN && (
+            <button
+              type="button"
+              className="product-link"
+              onClick={() => setTermStart((s) => (s + TERMS_SHOWN < terms.length ? s + TERMS_SHOWN : 0))}
+            >
+              Farklı terimler göster
+            </button>
+          )}
+        </div>
+      )}
       <textarea
         id={areaId}
         ref={area}
@@ -177,6 +271,20 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
           }
         }}
       />
+      <div className="self-check-confidence" role="group" aria-label="Yazdıklarından ne kadar eminsin? (isteğe bağlı)">
+        <span>Ne kadar eminsin? (isteğe bağlı)</span>
+        {CONFIDENCE.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className="board-control"
+            aria-pressed={confidence === id}
+            onClick={() => setConfidence((c) => (c === id ? null : id))}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="self-check-bar">
         <span id={hintId} className="self-check-count">
           {text.length}/{MAX_CHARS}
@@ -202,11 +310,11 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
         <section className="self-check-result" aria-label="Kontrol sonucu">
           {summary.total === 0 ? (
             <p role="status" className="product-note">
-              Kontrol edilecek bir iddia bulunamadı. Bilgi veren, tam cümleler yaz; soru ve görüş cümleleri kontrol edilmez.
+              {emptyNote(result.skipped)}
             </p>
           ) : (
             <p role="status" className="self-check-summary">
-              <span>{summary.total} iddia: </span>
+              <span>Yazdığın {summary.total} iddia karşılaştırıldı: </span>
               {parts.map((k, i) => (
                 <span key={k}>
                   {i > 0 && ", "}
@@ -223,7 +331,8 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
           )}
           {summary.total > 0 && (
             <p className="product-note">
-              Bu bir not değildir. Sözcük, sayı ve olumsuzluk karşılaştırmasıdır; iddianın doğru olduğunu kanıtlamaz.
+              Bu bir not değildir. Yalnızca yazdığın cümlelere bakar; konunun tamamını anlattığını göstermez. Sözcük, sayı
+              ve olumsuzluk karşılaştırmasıdır; iddianın doğru olduğunu kanıtlamaz.
             </p>
           )}
           {result.remaining > 0 && (
@@ -247,6 +356,10 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
                       </span>
                       <span className="self-check-claim">{c.text}</span>
                     </div>
+                    <Change before={previous[i]} claim={c} />
+                    {shown.sure === "sure" && c.label === "CONFLICTS" && (
+                      <p className="self-check-note self-check-sure">Emindin, ama bu cümle kaynakla çelişiyor.</p>
+                    )}
                     {c.translation?.method === "model" && c.translation.text && (
                       <p className="self-check-note">
                         Çeviri üzerinden karşılaştırıldı ({c.translation.to === "en" ? "İngilizce" : "Türkçe"}): “{c.translation.text}”
@@ -265,6 +378,11 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
                         {c.related_only
                           ? "Bu iddia kaynakta aynen yok. Kaynağın aynı konuya en yakın cümlesi aşağıda; seninkiyle aynı şeyi söylemeyebilir, karşılaştır. Yanlış demek değil."
                           : "Bu iddia için materyallerinde kanıt bulunamadı. Yanlış demek değil."}
+                      </p>
+                    )}
+                    {c.label === "NOT_IN_SOURCE" && c.missing_terms.length > 0 && (
+                      <p className="self-check-note">
+                        Nedeni: incelenen kaynak bölümlerinde şu sözcükler geçmiyor: {c.missing_terms.join(", ")}.
                       </p>
                     )}
                     {c.label === "CONFLICTS" && <p className="self-check-note">{conflictNote(c.conflict)}</p>}
@@ -319,6 +437,11 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
                         </button>
                       </div>
                     ))}
+                    {["PARTIAL", "CONFLICTS", "NOT_IN_SOURCE"].includes(c.label) && (
+                      <button type="button" className="board-control self-check-fix" onClick={() => edit(c)}>
+                        Düzelt ve tekrar kontrol et
+                      </button>
+                    )}
                   </li>
                 );
               })}

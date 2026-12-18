@@ -12,7 +12,7 @@ import { classifyLearning } from "../videos/learning-state";
 import { applyWatchGate } from "./watch-gate";
 import { RateLimiter } from "../common/rate-limit";
 import { LearningHistoryService } from "../learning/history.service";
-import { resolveScope, validateViewport, inViewport } from "./context";
+import { resolveScope, summaryOnlyIds, validateViewport, inViewport } from "./context";
 import { pickSpread, verifiedSummaryItems, SummaryFocus } from "./summary";
 import { FIND_MIN, findInSegments } from "./find";
 import { TtlLru, bucketTime } from "./links-cache";
@@ -20,7 +20,7 @@ import { courseChanged, courseGeneration } from "./course-changes";
 import { correctionsDigest } from "../videos/transcript-corrections";
 import { STUDY_FILE_MAX_BYTES, mbText } from "../common/limits";
 import { boardSteps } from "../board/steps";
-import { cleanSelfCheck, cleanWebCheck } from "./self-check";
+import { cleanSelfCheck, cleanTerms, cleanWebCheck } from "./self-check";
 import { extractSummary, selectKeyPages } from "./summary-extract";
 
 /** Time of each step of ask(), added up per step. Only durations and counts are logged, no content. */
@@ -107,6 +107,10 @@ export class KnowledgeService {
   // Scene frames of a video are read (OCR) once, in the background; a failure is remembered 10 minutes.
   private readonly frameJobs = new Map<string, Promise<void>>();
   private readonly frameFailed = new TtlLru<true>(100, 10 * 60_000);
+  /** Ö3: per material version, the source ids its verified summary quotes. Memory only (no table): a restart
+   *  costs one summary per material again. Failures are not kept, so the next question tries again. */
+  private readonly summarySources = new TtlLru<string[]>(200, 6 * 3600_000);
+  private readonly summaryRuns = new Map<string, Promise<string[]>>();
   private readonly practices = new Map<
     string,
     {
@@ -753,6 +757,19 @@ export class KnowledgeService {
       new Map(scoped.map((m) => [m.id, { title: m.title, kind: m.kind }])),
     );
   }
+  /** A few words of the materials the student may start writing from. Only what is already indexed is
+   *  read; a hint that cannot be fetched is simply not shown. */
+  async selfCheckTerms(user: AuthUser, course: string, materialIds?: string[]) {
+    const scoped = (await this.materials(user, course)).filter(
+      (m) => m.status === "READY" && (!materialIds?.length || materialIds.includes(m.id)),
+    );
+    if (!scoped.length) return { terms: [] };
+    const r = await this.ai.call("POST", "/api/v1/knowledge/self-check/terms", {
+      body: this.manifest(course, scoped),
+      timeoutMs: 10000,
+    });
+    return cleanTerms(r.kind === "response" && r.status === 200 ? r.body : null);
+  }
   /** How many ready materials are not in the search index yet (they are prepared on first use, which can take
    *  minutes). Shown to the student while a check waits. */
   async selfCheckReadiness(user: AuthUser, course: string) {
@@ -790,11 +807,46 @@ export class KnowledgeService {
       throw new ApiError("AI_SERVICE_UNAVAILABLE", "Web araması şu anda yapılamadı.");
     return cleanWebCheck(r.body);
   }
+  /** Ö3 "summary only": the model writes the material's summary (the same rule as "Özetle": a point stays only
+   *  when its quote is literally in the page it cites) and the answer may come only from the quoted pages.
+   *  No extractive fallback here: a guessed "important page" is not a summary. */
+  async summarySourceIds(user: AuthUser, course: string, m: Material): Promise<string[]> {
+    const key = `${course}:${m.id}:${m.version}`;
+    const hit = this.summarySources.get(key);
+    if (hit) return hit;
+    let run = this.summaryRuns.get(key);
+    if (!run) {
+      run = (async () => {
+        const usable = (await this.segments(user, course, m)).filter(
+          (s: any) => typeof s.text === "string" && s.text.trim(),
+        );
+        if (!usable.length)
+          throw new ApiError("VALIDATION_ERROR", "Bu dosyada özetlenecek metin yok.");
+        const { picked, terms } = selectKeyPages(usable, 10);
+        const items = await this.modelSummary("summary", picked, terms);
+        const ids = [...new Set(items.map((i) => i.source.id))];
+        this.summarySources.set(key, ids);
+        return ids;
+      })().finally(() => this.summaryRuns.delete(key));
+      this.summaryRuns.set(key, run);
+    }
+    try {
+      return await run;
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      throw new ApiError(
+        e.code,
+        `“${m.title}” dosyasının özeti çıkarılamadı: ${e.message} Bu dosya için “tam metin” ya da “hariç” seçebilirsin.`,
+        { material_id: m.id, reason: "SUMMARY_FAILED" },
+        e.retryable,
+      );
+    }
+  }
   async summarize(
     user: AuthUser,
     course: string,
     materialId: string,
-    focus: SummaryFocus,
+    focus: "summary" | "concepts",
   ) {
     if (!this.limiter.take(user.id))
       throw new ApiError("RATE_LIMITED", "Biraz bekleyin.");
@@ -878,6 +930,66 @@ export class KnowledgeService {
       );
     return items;
   }
+  /** Ö4 "bu sayfadan 10 flashcard": the model writes question/answer cards from one page (or, without a page,
+   *  from the pages "Özetle" reads); a card is published only when its quote is literally in the page it cites.
+   *  No extractive fallback: a card that cannot be tied to the source is not published. */
+  async flashcards(user: AuthUser, course: string, materialId: string, page: number | null, count: number) {
+    if (!this.limiter.take(user.id))
+      throw new ApiError("RATE_LIMITED", "Biraz bekleyin.");
+    const preview = await this.preview(user, course, materialId);
+    const usable = preview.segments.filter(
+      (s: any) => typeof s.text === "string" && s.text.trim(),
+    );
+    const onPage = (s: any) => s.location?.page === page || s.location?.slide === page;
+    const sources = page === null ? selectKeyPages(usable, 10).picked : usable.filter(onPage).slice(0, 12);
+    if (!sources.length)
+      throw new ApiError(
+        "VALIDATION_ERROR",
+        page === null ? "Bu materyalde kart çıkarılacak metin yok." : `Bu materyalin ${page}. sayfasında kart çıkarılacak metin yok.`,
+      );
+    const r = await this.ai.call("POST", "/api/v1/knowledge/summary", {
+      body: {
+        focus: "flashcards",
+        language: "tr",
+        count,
+        evidence: sources.map((s: any) => ({ id: s.id, text: s.text, location: s.location })),
+      },
+      timeoutMs: 120000,
+    });
+    if (r.kind === "timeout")
+      throw new ApiError("PROVIDER_TIMEOUT", "Kartlar beklenenden uzun sürdü. Lütfen yeniden deneyin.");
+    if (r.kind === "unreachable" || (r.kind === "response" && r.status === 503))
+      throw new ApiError("AI_SERVICE_UNAVAILABLE", "Kartları hazırlayan yerel model yanıt veremedi. Lütfen biraz sonra yeniden deneyin.");
+    if (r.kind === "response" && r.status === 422)
+      throw new ApiError("VALIDATION_ERROR", "Bu sayfadan kaynağa bağlı kart çıkarılamadı. Başka bir sayfa deneyin.");
+    if (r.kind !== "response" || r.status !== 200)
+      throw new ApiError("GENERATION_FAILED", "Kartlar hazırlanamadı.");
+    const items = verifiedSummaryItems("flashcards", r.body, sources as any).slice(0, count);
+    if (!items.length)
+      throw new ApiError("GENERATION_FAILED", "Kartlar kaynak doğrulamasından geçmedi; yayınlanmadı.");
+    const proposed = Array.isArray(r.body?.items) ? r.body.items.length + (Number(r.body?.dropped) || 0) : items.length;
+    return {
+      material: preview.material,
+      page,
+      status: "SOURCE_VERIFIED",
+      method: "model",
+      items,
+      dropped: Math.max(0, proposed - items.length),
+    };
+  }
+
+  /** Ö4 "bu konuyu kısaca anlat": the ordinary answer flow on the open page, in its short mode. */
+  async quickExplain(user: AuthUser, course: string, body: { active_material_id: string; viewport?: any; question?: string }) {
+    return this.ask(user, course, {
+      question: body.question?.trim() || "Bu sayfayı kısaca anlat.",
+      active_material_id: body.active_material_id,
+      viewport: body.viewport,
+      scope: { mode: "active" },
+      reference_mode: body.viewport ? "viewport" : "auto",
+      response_mode: "short",
+    });
+  }
+
   async visual(user: AuthUser, course: string, id: string, page: number) {
     const m = (await this.materials(user, course)).find(
       (x) =>
@@ -1040,6 +1152,7 @@ export class KnowledgeService {
       body.active_material_id,
       requestedScope,
     ).filter((m) => !body.watched_only || m.kind === "VIDEO");
+    const summaryOnly = summaryOnlyIds(scoped, requestedScope, Boolean(body.watched_only));
     const active = materials.find((m) => m.id === body.active_material_id);
     const viewport =
       body.viewport ||
@@ -1264,6 +1377,10 @@ export class KnowledgeService {
     } else {
       timer.mark("baglam_kur");
       indexed = await this.sync(user, course, scoped);
+      // Ö3: one summary at a time (each is a model call); the cache makes the next question instant.
+      const summarySources: Record<string, string[]> = {};
+      for (const m of scoped.filter((x) => summaryOnly.includes(x.id)))
+        summarySources[m.id] = await this.summarySourceIds(user, course, m);
       const found = await this.call("POST", "/search", {
         ...this.manifest(course, scoped),
         question,
@@ -1279,6 +1396,7 @@ export class KnowledgeService {
           ? viewport?.selected_text
           : undefined,
         eligible_source_ids: eligibleIds,
+        summary_source_ids: summaryOnly.length ? summarySources : undefined,
         strategy: body.strategy || "aligned",
       });
       evidence = found.evidence;
@@ -1588,6 +1706,8 @@ export class KnowledgeService {
           id: m.id,
           kind: m.kind,
           title: m.title,
+          // Ö3: how the material was read. Materials outside the scope ("hariç") are not listed.
+          mode: summaryOnly.includes(m.id) ? "SUMMARY_ONLY" : "FULL",
         })),
         found_source_ids: foundIds,
         debug: retrievalDebug,

@@ -1,7 +1,8 @@
 """Audio and video assembly: Piper clips → one timeline WAV → one ffmpeg run (argument lists only).
 
-Timeline: intro card (silent), then per beat one still image per caption part with the caption
-text, 0.2 s of silence between parts and 0.45 s after the scene, then the closing card. The
+Timeline: intro card (silent), then per beat one still image per caption part (the caption text is
+not in the image: it is a WebVTT cue, see captions.vtt), 0.2 s of silence between parts and 0.45 s
+after the scene, then the closing card. The
 chapter records (scene, material, page, start/end ms, highlighted line text) come from this timeline,
 so they are measured, not guessed.
 """
@@ -63,15 +64,25 @@ class Timeline:
 
 
 class _Wav:
-    """PCM accumulator: all clips must share one format."""
+    """PCM accumulator: all clips must share one format.
+
+    Silence asked for before the first clip (the intro card) waits until the first clip says the format, then is
+    written in that format: voices differ (Piper 22050 Hz, Ahenk Cep 48000 Hz, Gemini 24000 Hz) and a fixed
+    silence format made every non-22050 voice fail with AUDIO_FORMAT_MISMATCH."""
+
+    DEFAULT = (1, 2, 22050)  # only when a video has no clip at all
 
     def __init__(self) -> None:
         self.params: tuple[int, int, int] | None = None
         self.frames = bytearray()
+        self.pending: list[float] = []  # seconds, one entry per silence (rounded one by one, as before)
 
     def _check(self, params: tuple[int, int, int]) -> None:
         if self.params is None:
             self.params = params
+            ch, width, rate = params
+            self.frames[:0] = b"".join(b"\x00" * (round(s * rate) * ch * width) for s in self.pending)
+            self.pending = []
         elif self.params != params:
             raise ComposeError("AUDIO_FORMAT_MISMATCH", "clips have different sample formats")
 
@@ -81,20 +92,24 @@ class _Wav:
             self.frames += w.readframes(w.getnframes())
             return round(w.getnframes() * 1000 / w.getframerate())
 
-    def add_silence(self, seconds: float, default: tuple[int, int, int] = (1, 2, 22050)) -> None:
-        ch, width, rate = self.params or default
-        self._check((ch, width, rate))
+    def add_silence(self, seconds: float) -> None:
+        if self.params is None:
+            self.pending.append(seconds)
+            return
+        ch, width, rate = self.params
         self.frames += b"\x00" * (round(seconds * rate) * ch * width)
 
     @property
     def ms(self) -> int:
         if not self.params:
-            return 0
+            return round(sum(self.pending) * 1000)
         ch, width, rate = self.params
         return round(len(self.frames) / (ch * width) * 1000 / rate)
 
     def bytes(self) -> bytes:
-        ch, width, rate = self.params or (1, 2, 22050)
+        if self.params is None:
+            self._check(self.DEFAULT)
+        ch, width, rate = self.params  # type: ignore[misc]
         buf = io.BytesIO()
         with wave.open(buf, "wb") as w:
             w.setnchannels(ch)
@@ -120,12 +135,15 @@ def build_timeline(scenes: list[Scene], narrator: Narrator, voice_lang: str, ren
             tl.stills.append((renderer.caption(scene.base, None), round(seconds * 1000)))
         else:
             parts = split_caption(scene.speech)
+            # V1e: the caption text is not drawn into the frame; it comes only from captions.vtt, which the player
+            # can switch on and off. The empty band stays: the player writes the caption there, over no content.
+            frame = renderer.caption(scene.base, None)
             for i, part in enumerate(parts):
                 t0 = wav.ms
                 duration = wav.add_clip(narrator.clip(part, voice_lang))
                 tl.cues.append((t0, t0 + duration, part))
                 wav.add_silence(GAP_SCENE_S if i == len(parts) - 1 else GAP_PART_S)
-                tl.stills.append((renderer.caption(scene.base, part), wav.ms - t0))
+                tl.stills.append((frame, wav.ms - t0))
                 done += 1
                 if on_clip:
                     on_clip(done, total_clips)

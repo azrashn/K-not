@@ -1,0 +1,30 @@
+{
+  "_about": "Ö3 örneği. request_scope: arayüzün soru isteğindeki `scope`; retrieval_searched: yanıttaki `retrieval.searched`; search_body: backend'in ai-service aramasına eklediği alan (testler içindir). Veriler uydurmadır.",
+  "request_scope": {
+    "mode": "selected",
+    "material_ids": ["pdf_ornek-aglar", "file_ornek-slayt", "video_ornek-ders"],
+    "summary_only_ids": ["file_ornek-slayt"]
+  },
+  "retrieval_searched": [
+    { "id": "pdf_ornek-aglar", "kind": "PDF", "title": "Örnek ağlar notu", "mode": "FULL" },
+    { "id": "file_ornek-slayt", "kind": "PPTX", "title": "Örnek slayt", "mode": "SUMMARY_ONLY" },
+    { "id": "video_ornek-ders", "kind": "VIDEO", "title": "Örnek ders videosu", "mode": "FULL" }
+  ],
+  "search_body": {
+    "summary_source_ids": {
+      "file_ornek-slayt": [
+        "1111111111111111111111111111111111111111111111111111111111111111",
+        "2222222222222222222222222222222222222222222222222222222222222222"
+      ]
+    }
+  },
+  "summary_failed_error": {
+    "status": 502,
+    "error": {
+      "code": "GENERATION_FAILED",
+      "message": "“Örnek slayt” dosyasının özeti çıkarılamadı: Özet kaynak doğrulamasından geçmedi; yayınlanmadı. Bu dosya için “tam metin” ya da “hariç” seçebilirsin.",
+      "retryable": true,
+      "details": { "material_id": "file_ornek-slayt", "reason": "SUMMARY_FAILED" }
+    }
+  }
+}

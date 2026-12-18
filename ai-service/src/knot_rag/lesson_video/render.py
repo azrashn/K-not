@@ -2,7 +2,8 @@
 
 Colours come from design_tokens.json, which scripts/export-design-tokens.mjs generates from the CSS
 tokens; nothing is copied by hand. No gradient, glow or animated ornament. A highlight is drawn only
-for a line that exists on the page (its rectangle comes from the PDF itself).
+for a line that exists on the page (its rectangle comes from the PDF itself), as a frame without a fill so
+the text inside keeps its contrast.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -106,6 +107,9 @@ def wrap_pixels(text: str, f, max_width: int, tracking_em: float = 0.0, max_line
 
 CROP_PAD_PT = 36.0
 CROP_MIN_SHARE = 0.45
+PROBE_DPI = 36.0     # small picture of the whole page, only to check its size
+SCALE_SLACK_PX = 2
+FRAME_PX = 3
 
 
 @dataclass(frozen=True)
@@ -114,6 +118,7 @@ class PageView:
     x0: float
     y0: float
     scale: float
+    aligned: bool = True    # False: the picture does not match the page size, nothing may be marked on it
 
 
 def content_box(page: PageLines) -> tuple[float, float, float, float]:
@@ -131,22 +136,52 @@ def content_box(page: PageLines) -> tuple[float, float, float, float]:
     return x0, y0, min(page.width, x0 + w), min(page.height, y0 + h)
 
 
-def render_page_png(pdf: Path, page: int, size: PageLines, dest: Path, pdftoppm: str | None, timeout: int = 60) -> tuple[Path, PageView]:
-    """The text area of the page as PNG, at the size it will have on the canvas (aspect kept)."""
-    if not pdftoppm:
-        raise RenderError("pdftoppm (Poppler) is not available")
-    x0, y0, x1, y1 = content_box(size)
-    scale = min((W - 2 * MARGIN) / (x1 - x0), (H - 2 * MARGIN - CAPTION_H - 40) / (y1 - y0))
-    dpi = max(36.0, min(300.0, 72.0 * scale))
-    px = dpi / 72.0
-    args = [pdftoppm, "-f", str(page), "-l", str(page), "-singlefile", "-png", "-r", f"{dpi:.2f}",
-            "-x", str(int(x0 * px)), "-y", str(int(y0 * px)), "-W", str(max(1, int((x1 - x0) * px))), "-H", str(max(1, int((y1 - y0) * px))),
+def scale_matches(image_size: tuple[int, int], page: PageLines, dpi: float) -> bool:
+    """The picture and the line boxes must describe the same page (a rotation or a crop box breaks this)."""
+    return (abs(image_size[0] - page.width * dpi / 72) <= SCALE_SLACK_PX
+            and abs(image_size[1] - page.height * dpi / 72) <= SCALE_SLACK_PX)
+
+
+def including(page: PageLines, boxes: list[tuple[float, float, float, float]]) -> PageLines:
+    """`page` for rendering only: a box that the text crop would cut off (a short table cell) widens the crop."""
+    x0, y0, x1, y1 = content_box(page)
+    outside = [PageLine("", *b) for b in boxes if b[0] < x0 or b[1] < y0 or b[2] > x1 or b[3] > y1]
+    return replace(page, lines=(*page.lines, *outside)) if outside else page
+
+
+def _fit_dpi(width: float, height: float) -> float:
+    scale = min((W - 2 * MARGIN) / width, (H - 2 * MARGIN - CAPTION_H - 40) / height)
+    return max(36.0, min(300.0, 72.0 * scale))
+
+
+def _pdftoppm(tool: str, pdf: Path, page: int, dpi: float, dest: Path, crop: list[str], timeout: int) -> None:
+    args = [tool, "-f", str(page), "-l", str(page), "-singlefile", "-png", "-r", f"{dpi:.2f}", *crop,
             str(pdf), str(dest.with_suffix(""))]
     try:
         subprocess.run(args, capture_output=True, timeout=timeout, check=True,
                        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
     except (subprocess.SubprocessError, OSError) as exc:
         raise RenderError("page rendering failed") from exc
+
+
+def render_page_png(pdf: Path, page: int, size: PageLines, dest: Path, pdftoppm: str | None, timeout: int = 60) -> tuple[Path, PageView]:
+    """The text area of the page as PNG, at the size it will have on the canvas (aspect kept). When the
+    rendered page is not the size the line boxes speak of, the whole page is shown and `aligned` is False."""
+    if not pdftoppm:
+        raise RenderError("pdftoppm (Poppler) is not available")
+    probe = dest.with_name(f"{dest.stem}-probe.png")
+    _pdftoppm(pdftoppm, pdf, page, PROBE_DPI, probe, [], timeout)
+    with Image.open(probe) as whole:
+        shown = whole.size
+    if not scale_matches(shown, size, PROBE_DPI):
+        dpi = _fit_dpi(shown[0] * 72 / PROBE_DPI, shown[1] * 72 / PROBE_DPI)
+        _pdftoppm(pdftoppm, pdf, page, dpi, dest, [], timeout)
+        return dest, PageView(0.0, 0.0, dpi / 72.0, aligned=False)
+    x0, y0, x1, y1 = content_box(size)
+    dpi = _fit_dpi(x1 - x0, y1 - y0)
+    px = dpi / 72.0
+    crop = ["-x", str(int(x0 * px)), "-y", str(int(y0 * px)), "-W", str(max(1, int((x1 - x0) * px))), "-H", str(max(1, int((y1 - y0) * px)))]
+    _pdftoppm(pdftoppm, pdf, page, dpi, dest, crop, timeout)
     return dest, PageView(int(x0 * px) / px, int(y0 * px) / px, px)
 
 
@@ -187,8 +222,11 @@ class Renderer:
                 y += 56
         return out
 
-    def page_scene(self, page_img: Image.Image, page: PageLines, view: PageView, line_index: int | None, label: str) -> Image.Image:
-        """Page + highlight (when `line_index` names a real line) + source label; no caption yet."""
+    def page_scene(self, page_img: Image.Image, page: PageLines, view: PageView, line_index: int | None, label: str,
+                   boxes: list[tuple[float, float, float, float]] | None = None) -> Image.Image:
+        """Page + frames + source label; no caption yet. `boxes` (PDF points) are drawn as given; without
+        them the line `line_index` is framed when it names a real line. Nothing is drawn on a picture that
+        does not match the page."""
         img, draw = self._canvas()
         area_h = H - 2 * MARGIN - CAPTION_H - 40
         area_w = W - 2 * MARGIN
@@ -198,17 +236,18 @@ class Renderer:
         ox, oy = (W - shown.width) // 2, MARGIN + 36 + (area_h - shown.height) // 2
         img.paste(shown, (ox, oy))
         draw.rectangle((ox - 1, oy - 1, ox + shown.width, oy + shown.height), outline=self.c["line"], width=1)
-        if line_index is not None and 0 <= line_index < len(page.lines):
-            x0, y0, x1, y1 = (round(v * scale) for v in highlight_box(page.lines[line_index], view))
+        if boxes is not None:
+            frames = [highlight_box(PageLine("", *box), view, pad=0) for box in boxes]
+        elif line_index is not None and 0 <= line_index < len(page.lines):
+            frames = [highlight_box(page.lines[line_index], view)]
+        else:
+            frames = []
+        for frame in frames if view.aligned else []:
+            x0, y0, x1, y1 = (round(v * scale) for v in frame)
             x0, y0 = max(0, x0), max(0, y0)
             x1, y1 = min(shown.width, x1), min(shown.height, y1)
             if x1 > x0 and y1 > y0:
-                overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
-                od = ImageDraw.Draw(overlay)
-                r, g, b = self.c["accent"]
-                od.rectangle((ox + x0, oy + y0, ox + x1, oy + y1), fill=(r, g, b, 72), outline=(r, g, b, 255), width=2)
-                img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
-                draw = ImageDraw.Draw(img)
+                draw.rectangle((ox + x0, oy + y0, ox + x1, oy + y1), outline=self.c["accent"], width=FRAME_PX)
         self.source_chip(draw, label)
         draw.text((MARGIN, 24), "K-not · kaynaktan anlatım", font=font("sans", 24), fill=self.c["ink-3"])
         return img

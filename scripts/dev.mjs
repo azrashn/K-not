@@ -80,6 +80,17 @@ async function start() {
     console.error(`HATA: eksik: ${missing.map((m) => m[1]).join(', ')}. Önce çalıştır:  npm run setup`)
     process.exit(1)
   }
+  // Kaynak, derlemeden yeniyse (ör. git pull sonrası) backend eski dist/ ile açılmasın: önce derle.
+  const { backendBuildState, runBackendBuild } = await import('./lib/backend-build.mjs')
+  const build = backendBuildState(BACKEND)
+  if (build?.stale) {
+    console.log(`  Backend kaynağı derlemeden yeni (${path.relative(ROOT, build.newest)}); derleniyor: npm run build…`)
+    if (!runBackendBuild(BACKEND)) {
+      console.error('\nHATA: backend derlenemedi; servisler başlatılmadı. Yukarıdaki derleme hatasını düzeltip yeniden dene (elle denemek için: cd backend && npm run build).')
+      process.exit(1)
+    }
+    console.log('  ✓ Backend derlendi')
+  }
   const mysql = await ensureMysql({ root: ROOT, backendEnv: path.join(BACKEND, '.env'), log: (m) => console.log(`  ${m}`) })
   console.log(`  ${mysql.ok ? '✓' : '✗'} ${mysql.message}`)
   if (!mysql.ok) { console.error('\nVeritabanı hazır değil; servisler başlatılmadı. Ayrıntı: npm run doctor'); process.exit(1) }

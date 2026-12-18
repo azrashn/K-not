@@ -1,4 +1,4 @@
-"""Source-bound summary and key concepts for one material.
+"""Source-bound summary, key concepts and flashcards (Ö4) for one material.
 
 The model may only write points that quote a passage appearing verbatim in one of the numbered
 sources. The server re-checks every quote and drops points it cannot verify; if nothing survives,
@@ -20,7 +20,8 @@ from knot_rag.structured import array, obj, string
 MAX_SOURCES = 12
 MAX_ITEMS = 10
 SOURCE_CHARS = 1800
-FOCI = ("summary", "concepts")
+FOCI = ("summary", "concepts", "flashcards")
+_KEY = {"summary": "points", "concepts": "concepts", "flashcards": "cards"}
 
 
 def summary_schema(focus, source_count):
@@ -28,6 +29,9 @@ def summary_schema(focus, source_count):
     if focus == "concepts":
         item = obj({"term": string(80), "explanation": string(400), "quote": string(600), "source_index": source})
         return obj({"concepts": array(item, 1, MAX_ITEMS)})
+    if focus == "flashcards":
+        item = obj({"front": string(160), "back": string(300), "quote": string(600), "source_index": source})
+        return obj({"cards": array(item, 1, MAX_ITEMS)})
     item = obj({"text": string(400), "quote": string(600), "source_index": source})
     return obj({"points": array(item, 1, MAX_ITEMS)})
 
@@ -43,11 +47,12 @@ def _exact_quote(quote, source_text):
 
 def verified_items(raw, focus, sources):
     """(verified items, number the model proposed). Unverifiable items are dropped."""
-    key = "concepts" if focus == "concepts" else "points"
+    key = _KEY.get(focus, "points")
     proposed = raw.get(key) if isinstance(raw, dict) else None
     if not isinstance(proposed, list):
         return [], 0
     items = []
+    fronts = set()
     for entry in proposed[:MAX_ITEMS]:
         if not isinstance(entry, dict):
             continue
@@ -65,6 +70,16 @@ def verified_items(raw, focus, sources):
             if not isinstance(explanation, str) or not 8 <= len(explanation.strip()) <= 400:
                 continue
             items.append({"term": term.strip(), "explanation": explanation.strip(), "quote": quote, "source_index": n})
+        elif focus == "flashcards":
+            front, back = entry.get("front"), entry.get("back")
+            if not isinstance(front, str) or not 4 <= len(front.strip()) <= 160:
+                continue
+            if not isinstance(back, str) or not 2 <= len(back.strip()) <= 300:
+                continue
+            if front.strip().casefold() in fronts:  # the same question twice is one card
+                continue
+            fronts.add(front.strip().casefold())
+            items.append({"front": front.strip(), "back": back.strip(), "quote": quote, "source_index": n})
         else:
             text = entry.get("text")
             if not isinstance(text, str) or not 8 <= len(text.strip()) <= 400:
@@ -73,14 +88,25 @@ def verified_items(raw, focus, sources):
     return items, len(proposed)
 
 
-def build_summary(provider, focus, language, sources, terms=None):
+def build_summary(provider, focus, language, sources, terms=None, count=MAX_ITEMS):
     numbered = "\n\n".join(f"[{i}] {s['text'][:SOURCE_CHARS]}" for i, s in enumerate(sources, 1))
     lang = "Turkish" if language == "tr" else "English"
     hint = ""
     clean_terms = [t for t in (terms or []) if isinstance(t, str) and 2 <= len(t) <= 60][:16]
     if clean_terms:
         hint = " Terms this material stresses (prefer concepts among them): " + ", ".join(clean_terms) + "."
-    if focus == "concepts":
+    count = max(1, min(MAX_ITEMS, int(count)))
+    if focus == "flashcards":
+        task = (
+            f"Write up to {count} flashcards a student can study from, each about a different fact, covering "
+            "different sources when possible. "
+            f"front: ONE short question in {lang} that the student answers from memory (not a yes/no question, "
+            "not a copy of the quote). "
+            f"back: the short answer in {lang}, only what the source states. "
+            "quote: ONE sentence or bullet copied exactly from the source that contains the answer. "
+            'Skip titles, page numbers and diagram labels. Return JSON {"cards":[{"front","back","quote","source_index"}]}.'
+        )
+    elif focus == "concepts":
         task = (
             "List the 6 to 10 key concepts a student must know, each from a different source when possible. "
             "term: the concept as the source names it (English term as written in the source). "
@@ -137,4 +163,4 @@ def summarize(body):
         raise HTTPException(422, "No source for summary")
     with httpx.Client() as client:
         provider = OpenAICompatibleProvider(url, model, client=client)
-        return build_summary(provider, body.focus, body.language, sources, body.terms)
+        return build_summary(provider, body.focus, body.language, sources, body.terms, body.count)

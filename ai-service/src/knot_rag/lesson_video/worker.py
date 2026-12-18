@@ -102,8 +102,10 @@ class Worker:
         """One video. A failing external voice either fails the job or, when LESSON_VIDEO_TTS_FALLBACK=piper,
         redoes the whole video with Piper (one voice per video) and records why in the result."""
         job = self.store.get(job_id)
+        choice = job["request"].get("voice", "standard")   # V1d; jobs from before it have no voice: standard
         try:
-            return produce(job, self.s, self.factory(), self.store, progress)
+            services = self.factory() if choice == "standard" else self.factory(choice=choice)
+            return produce(job, self.s, services, self.store, progress)
         except VoiceProviderError as exc:
             if self.voice.fallback != "piper" or not self.voice.is_external:
                 raise
@@ -132,13 +134,13 @@ class Worker:
                 meta = self._produce(job_id, progress)
             self.store.update(job_id, status="READY", stage="ready", step=4, result=meta, code=None)
         except (ScriptError, ComposeError) as exc:
-            self.store.update(job_id, status="FAILED", stage="failed", code=exc.code)
+            self.store.fail(job_id, exc.code)
             log.warning("lesson_video.failed", extra={"job": job_id, "code": exc.code})
         except VoiceProviderError as exc:
-            self.store.update(job_id, status="FAILED", stage="failed", code="TTS_PROVIDER_FAILED")
+            self.store.fail(job_id, "TTS_PROVIDER_FAILED")
             log.warning("lesson_video.voice_failed", extra={"job": job_id, "voice_code": exc.code})
         except TtsUnavailable:
-            self.store.update(job_id, status="FAILED", stage="failed", code="TTS_UNAVAILABLE")
+            self.store.fail(job_id, "TTS_UNAVAILABLE")
         except Exception:
             log.exception("lesson_video.internal_error")
-            self.store.update(job_id, status="FAILED", stage="failed", code="INTERNAL_ERROR")
+            self.store.fail(job_id, "INTERNAL_ERROR")

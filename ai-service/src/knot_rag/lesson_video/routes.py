@@ -1,9 +1,11 @@
 """Internal routes of the lesson video (internal token; the NestJS backend is the only caller and
 decides who may see which job):
 
-- GET  /api/v1/lesson-videos/status                  → what is installed / switched on
-- POST /api/v1/lesson-videos                         → 202 {job_id} | 429/503 {error:{code}}
+- GET  /api/v1/lesson-videos/status                  → what is installed / switched on, and the voices
+- POST /api/v1/lesson-videos/voice-preview           → 200 {key, duration_ms, voice} | 422 | 503 {error:{code}}
+- POST /api/v1/lesson-videos                         → 202 {job_id, status, reused} | 429/503 {error:{code}}
 - GET  /api/v1/lesson-videos/{id}                    → job record without the request body
+- POST /api/v1/lesson-videos/{id}/retry              → 202 {job_id} | 404 | 409/429 {error:{code}}
 - GET  /api/v1/lesson-videos/{id}/file | chapters | captions.vtt | chapters.vtt
 """
 
@@ -17,11 +19,21 @@ from pydantic import ConfigDict, Field
 
 from knot_rag.lesson_video.config import LessonVideoSettings
 from knot_rag.lesson_video.store import JOB_ID, JobStore, QuotaError, cache_key
-from knot_rag.lesson_video.voice import VoiceSettings, external_blockers, gemini_voice_id, make_narrator
+from knot_rag.lesson_video.voice import (
+    AHENK_CREDIT,
+    PREVIEW_TEXT,
+    VoiceProviderError,
+    VoiceSettings,
+    external_blockers,
+    gemini_voice_id,
+    make_narrator,
+    settings_for_choice,
+)
 from knot_rag.lesson_video.worker import Worker, llm_settings, production_services
 from knot_rag.schemas.common import Identifier, StrictModel
 from knot_rag.tts.engine import engine_installed, voice_ready
-from knot_rag.tts.ahenk_voice import is_ahenk
+from knot_rag.tts.ahenk_voice import AHENK_VOICE, is_ahenk
+from knot_rag.tts.piper_voice import TtsUnavailable
 from knot_rag.tts.settings import TtsSettings
 
 
@@ -41,6 +53,13 @@ class LessonVideoRequest(StrictModel):
     question: str = Field(default="", max_length=500)
     lang: Literal["tr", "en"] = "tr"
     answer_text: str = Field(default="", max_length=3000)
+    voice: Literal["standard", "ahenk-cep"] = "standard"
+
+
+class VoicePreviewRequest(StrictModel):
+    model_config = ConfigDict(extra="forbid")
+    voice: Literal["standard", "ahenk-cep"] = "standard"
+    lang: Literal["tr", "en"] = "tr"
 
 
 def voice_identity(voice: VoiceSettings, tts: TtsSettings, lang: str, provider: str | None = None) -> str:
@@ -77,6 +96,18 @@ def unavailable_reasons(settings: LessonVideoSettings, tts: TtsSettings, lang: s
     return reasons
 
 
+def ahenk_ready(tts: TtsSettings) -> bool:
+    return engine_installed(AHENK_VOICE) and voice_ready(tts, AHENK_VOICE)
+
+
+def voices_status(settings: LessonVideoSettings, tts: TtsSettings, lang: str, voice: VoiceSettings) -> list[dict]:
+    """The voices a student may pick for this language. Ahenk Cep reads Turkish only."""
+    out = [{"id": "standard", "available": not unavailable_reasons(settings, tts, lang, voice), "langs": ["tr", "en"],
+            "credit": None}]
+    out.append({"id": AHENK_VOICE, "available": lang == "tr" and ahenk_ready(tts), "langs": ["tr"], "credit": AHENK_CREDIT})
+    return out
+
+
 def _error(status: int, code: str) -> JSONResponse:
     return JSONResponse({"error": {"code": code}}, status_code=status)
 
@@ -86,7 +117,7 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
     cfg = settings or LessonVideoSettings()
     tts_cfg = tts or TtsSettings()
     voice_cfg = voice or VoiceSettings()
-    narrators: dict[str, object] = {}  # one narrator per provider: the spend guard keeps its total
+    narrators: dict[tuple[str, str], object] = {}  # one per provider and voice: the spend guard keeps its total
     holder: dict[str, object] = {}
 
     def store() -> JobStore:
@@ -94,7 +125,12 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
             holder["store"] = JobStore(cfg)
         return holder["store"]  # type: ignore[return-value]
 
-    def factory(provider: str | None = None):
+    def narrator_for(provider: str, choice: str):
+        if (provider, choice) not in narrators:  # one narrator per provider and voice: the model loads once
+            narrators[(provider, choice)] = make_narrator(voice_cfg, tts_cfg, provider, choice=choice)
+        return narrators[(provider, choice)]
+
+    def factory(provider: str | None = None, choice: str = "standard"):
         from knot_rag.visuals import Visual, source_pdf
 
         def resolve(ref: dict):
@@ -104,10 +140,8 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
 
         if services_factory is not None:
             return services_factory(resolve)
-        chosen = provider or voice_cfg.provider
-        if chosen not in narrators:
-            narrators[chosen] = make_narrator(voice_cfg, tts_cfg, chosen)
-        return production_services(resolve, narrators[chosen])
+        chosen = "piper" if choice == AHENK_VOICE else (provider or voice_cfg.provider)
+        return production_services(resolve, narrator_for(chosen, choice))
 
     def worker() -> Worker:
         if "worker" not in holder:
@@ -120,26 +154,54 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
     @router.get("/status")
     def status(lang: Literal["tr", "en"] = "tr") -> dict:
         reasons = unavailable_reasons(cfg, tts_cfg, lang, voice_cfg)
-        return {"available": not reasons, "reasons": reasons, "limits": {
+        return {"available": not reasons, "reasons": reasons, "voices": voices_status(cfg, tts_cfg, lang, voice_cfg), "limits": {
             "max_pages": cfg.max_pages, "max_beats": cfg.max_beats, "per_user_active": cfg.per_user_active,
             "per_user_hourly": cfg.per_user_hourly, "retention_days": cfg.retention_days}}
 
+    # `def`: synthesis keeps a CPU busy, FastAPI runs it in its thread pool.
+    @router.post("/voice-preview")
+    def voice_preview(body: VoicePreviewRequest):
+        """About five seconds of one voice, through the shared audio cache (heard once, then served from disk)."""
+        if body.voice == AHENK_VOICE:
+            if body.lang != "tr":
+                return _error(422, "VOICE_NOT_FOR_LANG")
+            if not ahenk_ready(tts_cfg):
+                return _error(503, "UNAVAILABLE_AHENK_MISSING")
+        v_cfg, t_cfg = settings_for_choice(body.voice, voice_cfg, tts_cfg)
+        reasons = unavailable_reasons(cfg, t_cfg, body.lang, v_cfg)
+        if reasons:
+            return _error(503, "UNAVAILABLE_" + reasons[0])
+        provider = "piper" if body.voice == AHENK_VOICE else voice_cfg.provider
+        try:
+            narrator = narrator_for(provider, body.voice)
+            audio = narrator.cached(PREVIEW_TEXT[body.lang], body.lang)
+        except TtsUnavailable:
+            return _error(503, "UNAVAILABLE_TTS_UNAVAILABLE")
+        except VoiceProviderError:
+            return _error(503, "UNAVAILABLE_TTS_PROVIDER_FAILED")
+        return {"key": audio.key, "duration_ms": audio.duration_ms, "voice": narrator.identity(body.lang)}
+
     @router.post("", status_code=202)
     def create(body: LessonVideoRequest):
-        reasons = unavailable_reasons(cfg, tts_cfg, body.lang, voice_cfg)
+        if body.voice == AHENK_VOICE and not ahenk_ready(tts_cfg):
+            return _error(503, "UNAVAILABLE_AHENK_MISSING")
+        v_cfg, t_cfg = settings_for_choice(body.voice, voice_cfg, tts_cfg)
+        reasons = unavailable_reasons(cfg, t_cfg, body.lang, v_cfg)
         if reasons:
             return _error(503, "UNAVAILABLE_" + reasons[0])
         pages = [p.model_dump() for p in body.pages[: cfg.max_pages]]
         model = (llm_settings() or ("", ""))[1]
-        key = cache_key(body.course_id, pages, body.question, body.lang, model, voice_identity(voice_cfg, tts_cfg, body.lang), cfg)
+        # The chosen voice is part of the key: another voice is another video, never the old one.
+        key = cache_key(body.course_id, pages, body.question, body.lang, model, voice_identity(v_cfg, t_cfg, body.lang), cfg)
         request = {"pages": pages, "question": body.question, "lang": body.lang, "answer_text": body.answer_text,
-                   "course_id": body.course_id, "model": model}
+                   "course_id": body.course_id, "model": model, "voice": body.voice}
         try:
             job = store().create(body.user_id, body.course_id, request, key)
         except QuotaError as exc:
             return _error(429, exc.code)
-        worker().notify()
-        return {"job_id": job["id"], "status": job["status"]}
+        if not job.get("reused"):
+            worker().notify()
+        return {"job_id": job["id"], "status": job["status"], "reused": bool(job.get("reused"))}
 
     def job_or_404(job_id: str) -> dict:
         job = store().get(job_id) if JOB_ID.match(job_id) else None
@@ -158,6 +220,18 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
     @router.get("/{job_id}")
     def get(job_id: str) -> dict:
         return store().public(job_or_404(job_id))
+
+    @router.post("/{job_id}/retry", status_code=202)
+    def retry(job_id: str):
+        """The same failed job again (the backend has checked the owner). 409 NOT_RETRYABLE when its failure
+        does not pass by itself or it was retried too often; 429 ACTIVE_JOB_EXISTS when the user has a job running."""
+        job_or_404(job_id)
+        try:
+            job = store().retry(job_id)
+        except QuotaError as exc:
+            return _error(409 if exc.code == "NOT_RETRYABLE" else 429, exc.code)
+        worker().notify()
+        return {"job_id": job["id"], "status": job["status"]}
 
     def artifact(job_id: str, name: str, media: str):
         job = job_or_404(job_id)

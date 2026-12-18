@@ -16,6 +16,7 @@ from knot_rag.generation.providers.openai_compatible import OpenAICompatibleProv
 from knot_rag.generation.providers.policy import is_local_endpoint
 from knot_rag.visual_context import prepare_image
 from knot_rag.claim_check import check_claims
+from knot_rag.evidence.sentences import sentence_support
 from knot_rag.structured import explanation_schema, visual_review_schema
 from knot_rag.steps import generate_steps
 
@@ -408,6 +409,8 @@ def explain(body):
             "answer": rendered,
             "claims": claims,
             "support_summary": support_summary,
+            # Additive: the same check per sentence, with its place in the answer.
+            **sentence_support(rendered, claims, body.evidence),
             "llm_used": True,
             "status": "GENERATED_UNVERIFIED",
             "response_mode": mode,

@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { CurrentUser, Public } from '../auth/auth.decorators';
 import { notFound } from '../common/errors';
 import type { AuthUser } from '../common/request-context';
-import { LessonVideosService } from './lesson-videos.service';
+import { LessonVideosService, VOICE_CHOICES, type VoiceChoice } from './lesson-videos.service';
 import { FILES, JOB_ID } from './signed';
 
 class PageDto {
@@ -20,6 +20,12 @@ class CreateDto {
   @IsOptional() @IsString() @MaxLength(500) question?: string;
   @IsOptional() @IsIn(['tr', 'en']) lang?: 'tr' | 'en';
   @IsOptional() @IsString() @MaxLength(3000) answer_text?: string;
+  @IsOptional() @IsIn([...VOICE_CHOICES]) voice?: VoiceChoice;
+}
+
+class VoicePreviewDto {
+  @IsIn([...VOICE_CHOICES]) voice!: VoiceChoice;
+  @IsOptional() @IsIn(['tr', 'en']) lang?: 'tr' | 'en';
 }
 
 const MEDIA: Record<string, string> = { file: 'video/mp4', 'captions.vtt': 'text/vtt; charset=utf-8', 'chapters.vtt': 'text/vtt; charset=utf-8' };
@@ -44,6 +50,17 @@ export class LessonVideosController {
 
   @Get(':jobId') get(@CurrentUser() u: AuthUser, @Param('courseId') c: string, @Param('jobId') id: string) {
     return this.videos.get(u, c, id);
+  }
+
+  /** V1d: about five seconds of a voice before asking for a video. */
+  @Post('voice-preview') @HttpCode(200)
+  voicePreview(@CurrentUser() u: AuthUser, @Param('courseId') c: string, @Body() b: VoicePreviewDto) {
+    return this.videos.voicePreview(u, c, b.voice, b.lang ?? 'tr');
+  }
+
+  @Post(':jobId/retry') @HttpCode(202)
+  retry(@CurrentUser() u: AuthUser, @Param('courseId') c: string, @Param('jobId') id: string) {
+    return this.videos.retry(u, c, id);
   }
 
   @Get(':jobId/chapters') chapters(@CurrentUser() u: AuthUser, @Param('courseId') c: string, @Param('jobId') id: string) {

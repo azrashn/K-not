@@ -1,0 +1,12 @@
+{
+  "_about": "V1f örneği. request: arayüzün POST /courses/:courseId/lesson-videos gövdesi; response: backend'in yanıtı; ai_service: testler içindir. Veriler uydurmadır.",
+  "request": { "pages": [{ "material_id": "pdf_ornek-aglar", "page": 4 }], "question": "TCP nedir?", "voice": "standard" },
+  "new": {
+    "ai_service": { "job_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "status": "QUEUED", "reused": false },
+    "response": { "jobId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }
+  },
+  "reused": {
+    "ai_service": { "job_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "status": "READY", "reused": true },
+    "response": { "jobId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "reused": true }
+  }
+}
