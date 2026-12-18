@@ -164,7 +164,7 @@ def verify(items: list[Beat], pages: list[PageLines],
     A sentence in another language than a page is first compared the way claim_check can (numbers,
     acronyms, terms kept in parentheses). If no page carries it, it is translated into the page language
     (a translation is used only if it keeps numbers, acronyms and negation) and that translation is
-    compared word by word, the same method the "Beni kontrol et" self-check uses. The spoken text stays
+    compared word by word, the same method the "Kendin Anlat" self-check uses. The spoken text stays
     the original sentence."""
     evidence = [{"text": p.text} for p in pages]
     page_langs = [language_of(p.text) for p in pages]

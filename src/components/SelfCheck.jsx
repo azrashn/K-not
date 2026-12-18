@@ -79,7 +79,7 @@ function Change({ before, claim }) {
   );
 }
 
-// "Beni kontrol et": öğrencinin kendi cümleleri iddialara bölünür ve her biri ders materyalleriyle
+// "Kendin Anlat": öğrencinin kendi cümleleri iddialara bölünür ve her biri ders materyalleriyle
 // karşılaştırılır. Sonuç bir not değil, kayıtlı kaynakla sözcük/sayı karşılaştırmasıdır; doğruluk kanıtı sayılmaz.
 export default function SelfCheck({ courseId, onOpenSource, openSource = null }) {
   const [text, setText] = useState("");

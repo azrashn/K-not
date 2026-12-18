@@ -516,7 +516,7 @@ test("U5: the question box and the answer share the assistant column; tools live
   expect(within(column).getByLabelText("Ders yanıtı 1", { selector: "article" })).toBeInTheDocument();
   // Başlıkta eylem düğmesi kalmadı; araçlar sekmede.
   await user.click(within(column).getByRole("tab", { name: "Araçlar" }));
-  for (const name of [/Alıştırma yap/, /Kapsam haritası/, /Beni kontrol et/, /Tahtada anlat/, /Video olarak anlat/])
+  for (const name of [/Alıştırma yap/, /Kapsam haritası/, /Kendin Anlat/, /Tahtada anlat/, /Video olarak anlat/])
     expect(within(column).getByRole("button", { name })).toBeInTheDocument();
   await user.click(within(column).getByRole("tab", { name: "Sohbet" }));
   expect(within(column).getByLabelText("Ders kaynaklarına sorun")).toBeVisible();

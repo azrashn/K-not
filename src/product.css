@@ -3179,7 +3179,7 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .coverage-page-num { font-family: var(--font-mono); }
 @media (max-width: 480px) { .coverage-material { padding: 12px; } }
 
-/* ── "Beni kontrol et": öğrencinin kendi cümleleri ↔ ders materyali ─────────────────
+/* ── "Kendin Anlat": öğrencinin kendi cümleleri ↔ ders materyali ─────────────────
    Rozet rengi yalnızca durumu söyler (kaynakta var / kısmen / çelişiyor); not ya da puan değildir. */
 .self-check-panel {
   margin: 0 0 16px;

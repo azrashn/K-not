@@ -16,7 +16,7 @@ const CourseQuiz = lazy(() => import('./CourseQuiz'))
 const CourseExams = lazy(() => import('./CourseExams'))
 const CourseSelfCheck = lazy(() => import('./CourseSelfCheck'))
 
-export const TAB_LABEL = { calis: 'Çalış', materyaller: 'Materyaller', alistirma: 'Alıştırma', sinav: 'Sınav', kontrol: 'Beni kontrol et', ilerleme: 'İlerleme' }
+export const TAB_LABEL = { calis: 'Çalış', materyaller: 'Materyaller', alistirma: 'Alıştırma', sinav: 'Sınav', kontrol: 'Kendin Anlat', ilerleme: 'İlerleme' }
 
 function Progress({ courseId }) {
   const { navigate } = useApp()
