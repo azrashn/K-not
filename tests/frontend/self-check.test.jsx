@@ -341,3 +341,15 @@ test("a lone term is not judged: the student is asked what they know about it", 
   await user.click(screen.getByRole("button", { name: "Kontrol et" }));
   expect(await screen.findByText("“TCP” hakkında ne biliyorsun? Ne yaptığını ya da nasıl çalıştığını tam cümlelerle yaz.")).toBeInTheDocument();
 });
+test("kaynakta yok: neden söylenir ve en yakın kaynak sayfasına gidilebilir", async () => {
+  const user = userEvent.setup();
+  const claim = { text: "TCP paketleri şifreler.", label: "NOT_IN_SOURCE", related_only: true, sources: [source()], missing_terms: ["şifreler"], unmatched_numbers: [], conflict: null };
+  api.selfCheck.mockResolvedValue({ ...result, claims: [claim], skipped: [], summary: { IN_SOURCE: 0, NOT_IN_SOURCE: 1, CONFLICTS: 0, PARTIAL: 0, UNCHECKED: 0, total: 1 } });
+  const onOpenSource = vi.fn();
+  render(<SelfCheck courseId="course" onOpenSource={onOpenSource} />);
+  await user.type(screen.getByLabelText("Konuyu kendi cümlelerinle yaz"), "x");
+  await user.click(screen.getByRole("button", { name: "Kontrol et" }));
+  expect(await screen.findByText("Nedeni: incelenen kaynak bölümlerinde şu sözcükler geçmiyor: şifreler.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Kaynağa git · Chapter_3 · Sayfa 4" }));
+  expect(onOpenSource).toHaveBeenCalledWith({ material_id: material.id, id: sid });
+});

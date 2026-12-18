@@ -590,7 +590,9 @@ def _classify(claim: str, evidence: list[dict], short_ok: bool, same_language: b
     # sentence about this", never as support ("on timeout cwnd halves" next to "on timeout cwnd = 1 MSS"
     # lets the student see the difference). The words differ too much for a word match, the topic is the same.
     nearest = _source(best[5], best[3], claim) if (best[1] or 0) >= NEAREST_MIN_COVERAGE else None
-    out = {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None,
+    # Why it was not found, when that can be said for certain: words of the claim that no retrieved passage has.
+    absent = [w for w in claim_content if w not in NEGATION_WORDS and not stem_in(stem(w), evidence_stems)]
+    out = {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": absent[:6], "unmatched_numbers": [], "conflict": None,
             "nearest": nearest}
     # Internal: the comparison positively found that the claim's subject is in no source (see check_statement).
     return {**out, "subject_missing": subject_missing} if subject_missing else out

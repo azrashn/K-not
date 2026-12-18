@@ -6,6 +6,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
 from measure_self_check import ANA, KONTROL, build, run, summary  # noqa: E402
 
+from knot_rag.self_check import SelfCheck, self_check  # noqa: E402
+
 from knot_rag.self_check_norm import repair_ocr  # noqa: E402
 from knot_rag.self_check_synonyms import adapt  # noqa: E402
 
@@ -28,3 +30,12 @@ def test_synonym_is_used_only_when_the_sources_lack_the_students_word():
 
 def test_big_o_notation_is_not_treated_as_a_damaged_ligature():
     assert repair_ocr("karmaşıklık O(log n)", {"karmasiklik"}) == "karmaşıklık O(log n)"
+
+
+def test_not_found_names_the_words_the_sources_do_not_have(monkeypatch):
+    monkeypatch.setenv("SELF_CHECK_JUDGE", "off")
+    index, material = build()
+    body = SelfCheck(course_id="eval-course", materials=[material], text="Kuyruk elemanları şifreleyerek uydulara yollar.")
+    claim = self_check(index, body, translate=lambda texts, lang: [None] * len(texts))["claims"][0]
+    assert claim["label"] == "NOT_IN_SOURCE"
+    assert "uydulara" in claim["missing_terms"]

@@ -277,6 +277,11 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
                           : "Bu iddia için materyallerinde kanıt bulunamadı. Yanlış demek değil."}
                       </p>
                     )}
+                    {c.label === "NOT_IN_SOURCE" && c.missing_terms.length > 0 && (
+                      <p className="self-check-note">
+                        Nedeni: incelenen kaynak bölümlerinde şu sözcükler geçmiyor: {c.missing_terms.join(", ")}.
+                      </p>
+                    )}
                     {c.label === "CONFLICTS" && <p className="self-check-note">{conflictNote(c.conflict)}</p>}
                     {c.label === "PARTIAL" && (c.missing_terms.length > 0 || c.unmatched_numbers.length > 0) && (
                       <p className="self-check-note">
