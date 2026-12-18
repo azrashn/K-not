@@ -6,7 +6,8 @@ import { api } from '../api/endpoints'
 import { errorText } from '../api/messages'
 import { useApp } from '../app/store'
 import { useInShell } from '../app/shell-context'
-import { useCourseDocuments, useResource } from '../hooks/useApi'
+import { useCourse } from '../hooks/useCourse'
+import { useCourseDocuments } from '../hooks/useApi'
 import { DOC_TYPES, TYPE_LABEL, guessDocumentType, readiness, toMaterial, validatePdf } from '../lib/materials'
 import { PageFrame, Btn, TextLink } from '../components/ui'
 import { MobileBar } from '../components/PageBits'
@@ -34,7 +35,7 @@ export default function CourseDetail({ courseId }) {
   const reduce = useReducedMotion()
   const { navigate, takeIntent } = useApp()
   const inShell = useInShell() // ders kabuğunda başlık, geri bağlantısı ve İlerleme ayrı yerde durur
-  const course = useResource((signal) => api.course(courseId, signal), [courseId])
+  const course = useCourse(courseId)
   const { docs, error: docsError, loading: docsLoading, refresh } = useCourseDocuments(courseId)
   const list = useMemo(() => (docs ?? []).map(toMaterial), [docs])
   const r = readiness(list)

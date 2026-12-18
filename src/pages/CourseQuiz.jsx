@@ -4,6 +4,7 @@ import KeyPoints from "../components/KeyPoints";
 import { api } from "../api/endpoints";
 import { useResource } from "../hooks/useApi";
 import { useApp } from "../app/store";
+import { useInShell } from "../app/shell-context";
 import { PageFrame, Btn } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
 import { PageTitle, EmptyState } from "../components/ProductUI";
@@ -59,7 +60,9 @@ const QUIZ_COUNTS = Array.from({ length: 15 }, (_, i) => i + 1);
 const SET_POLL_MS = 2000;
 export default function CourseQuiz({ courseId }) {
   const { navigate, takeIntent } = useApp(),
-    courses = useResource((signal) => api.courses(signal), []);
+    // In the course shell the course is already chosen: no course list is asked for and no selector shown.
+    inShell = useInShell(),
+    courses = useResource((signal) => (inShell ? Promise.resolve([]) : api.courses(signal)), [inShell]);
   const [course, setCourse] = useState(courseId || ""),
     [topic, setTopic] = useState(""),
     [kind, setKind] = useState("MULTIPLE_CHOICE"),
@@ -292,33 +295,35 @@ export default function CourseQuiz({ courseId }) {
             onChange={() => setError("")}
           >
             <h2>Yeni alıştırma</h2>
-            <label>
-              Ders
-              <select
-                aria-label="Ders"
-                value={course}
-                onChange={(e) => {
-                  requestEpoch.current += 1;
-                  setCourse(e.target.value);
-                  setBusy(false);
-                  setAnswer("");
-                  setMaterials([]);
-                  setHistory([]);
-                  setSelectedMaterials([]);
-                  setQuiz(null);
-                  setQuizSet(null);
-                  setResult(null);
-                  setMaterial("");
-                }}
-              >
-                <option value="">Ders seç</option>
-                {courses.data?.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {!inShell && (
+              <label>
+                Ders
+                <select
+                  aria-label="Ders"
+                  value={course}
+                  onChange={(e) => {
+                    requestEpoch.current += 1;
+                    setCourse(e.target.value);
+                    setBusy(false);
+                    setAnswer("");
+                    setMaterials([]);
+                    setHistory([]);
+                    setSelectedMaterials([]);
+                    setQuiz(null);
+                    setQuizSet(null);
+                    setResult(null);
+                    setMaterial("");
+                  }}
+                >
+                  <option value="">Ders seç</option>
+                  {courses.data?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Konu <small>(isteğe bağlı)</small>
               <input
