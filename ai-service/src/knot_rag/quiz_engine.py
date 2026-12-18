@@ -763,11 +763,16 @@ def with_course_distractors(draft, engine, sources: list[dict]):
         course = set().union(*(stem_set(t) for t in texts))
         key = qc.canonical(answer)
         options = list(options)
+        # A term the draft already offers would stand twice and lose the question (DUPLICATE_OPTIONS).
+        offered = {qc.canonical(o) for o in options}
+        found = [term for term in found if qc.canonical(term) not in offered]
         for i, option in enumerate(options):
             if qc.canonical(option) == key:
                 continue
             if _NUMBER_WORD.search(option.lower()):
-                options[i] = _number_option(option, answer, course)
+                repaired = _number_option(option, answer, course)
+                if qc.canonical(repaired) not in offered:
+                    options[i] = repaired
                 continue
             invented = not all(stem_in(stem(tok), course) for tok in content_tokens(option))
             # A verb form or a cut piece of a sentence ("kaçınılmazdır", "indekslerine") is not an answer.

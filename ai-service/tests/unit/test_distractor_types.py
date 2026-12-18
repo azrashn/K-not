@@ -36,3 +36,9 @@ def test_a_garbled_numeric_option_takes_the_words_of_the_answer():
              "options": ["üç yinelenen onay", "beş yinelenen onitur", "iki yinelenen onay", "dört yinelenen onay"]}
     out = with_course_distractors(draft, Engine(["yeniden gönderim"]), [{"text": SOURCE}])
     assert out["options"][1] == "beş yinelenen onay"
+
+
+def test_a_term_the_draft_already_offers_is_not_put_in_twice():
+    draft = {"answer": "UDP", "quote": SOURCE, "question": "Hangisi?", "options": ["UDP", "güvenilir", "TCP", "veri"]}
+    out = with_course_distractors(draft, Engine(["TCP", "DNS", "NAT"]), [{"text": SOURCE}])
+    assert out["options"] == ["UDP", "DNS", "TCP", "NAT"]
