@@ -128,3 +128,11 @@ export function cleanWebCheck(body: any) {
     }));
   return { status: status === "FOUND" && !sources.length ? "NOT_FOUND" : status, sources };
 }
+
+/** Anchor words from the AI service: short strings only, at most 16. */
+export function cleanTerms(body: any) {
+  const terms = (Array.isArray(body?.terms) ? body.terms : [])
+    .filter((t: unknown): t is string => typeof t === "string" && t.trim().length > 0 && t.length <= 40)
+    .slice(0, 16);
+  return { terms };
+}
