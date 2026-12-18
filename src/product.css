@@ -1968,6 +1968,12 @@
   border-color: var(--color-accent);
   color: var(--color-accent-deep);
 }
+/* Kind and count side by side, above the topic hints: both stay above the sticky button at 1280×720. */
+.quiz-count-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 12px;
+}
 .quiz-actions {
   display: flex;
   align-items: center;

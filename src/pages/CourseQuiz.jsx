@@ -329,6 +329,38 @@ export default function CourseQuiz({ courseId }) {
                 placeholder="Boş bırakırsan karışık sorulur"
               />
             </label>
+            <div className="quiz-count-row">
+              <label>
+                Soru türü
+                <select
+                  aria-label="Soru türü"
+                  disabled={busy}
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value)}
+                >
+                  {Object.entries(kindChoices).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Soru sayısı
+                <select
+                  aria-label="Soru sayısı"
+                  disabled={busy}
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                >
+                  {QUIZ_COUNTS.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             {!topic.trim() && (
               <p className="product-note">
                 {watchedOnly
@@ -345,36 +377,6 @@ export default function CourseQuiz({ courseId }) {
                 ))}
               </div>
             )}
-            <label>
-              Soru türü
-              <select
-                aria-label="Soru türü"
-                disabled={busy}
-                value={kind}
-                onChange={(e) => setKind(e.target.value)}
-              >
-                {Object.entries(kindChoices).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Soru sayısı
-              <select
-                aria-label="Soru sayısı"
-                disabled={busy}
-                value={count}
-                onChange={(e) => setCount(Number(e.target.value))}
-              >
-                {QUIZ_COUNTS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
             <label>
               Zorluk
               <select
