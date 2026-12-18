@@ -116,8 +116,8 @@ describe('a quiz set of 2-10 questions', () => {
   test('more questions than the topic\'s sources carry: a smaller set that says so', async () => {
     const { builder } = world();
     const row = await builder.startSet(u, 'c', { topic: 'final', kind: 'OPEN', count: 5 }, 240);
-    expect(row.requested).toBe(1);
-    expect(row.note).toBe('Bu konu için kaynaklar yaklaşık 1 soruya yetiyor; 5 soru istendi.');
+    expect(row.requested).toBe(5); // the asked number is shown, with why fewer come
+    expect(row.note).toBe('Bu konu için kaynaklar yaklaşık 1 soruya yetiyor; 5 soru istendi. Konuyu boş bırakırsan bütün kaynaktan sorulur.');
   });
 
   test('one set per course at a time', async () => {

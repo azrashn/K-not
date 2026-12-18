@@ -2,7 +2,8 @@
  *
  *  One request per source part: that part is the only evidence, so each question is written from the part the
  *  plan gave it. A question that fails is tried again up to maxTries (default MAX_TRIES): the second try with
- *  a spare part of the plan when one is left, otherwise with its own part; later tries go through the parts. The repeat guard spans the whole set: used sentences are never shown
+ *  a spare part of the plan when one is left, otherwise with its own part; later tries go through the parts.
+ *  A part whose sentences all carry a question already is not asked again. The repeat guard spans the whole set: used sentences are never shown
  *  to the model again and a repeated stem is refused before it is stored. The run stops when the model cannot
  *  be reached, or after TIMEOUT_STREAK_LIMIT requests in a row that only timed out. */
 import type { AuthUser } from "../../common/request-context";
@@ -17,6 +18,8 @@ export const REQUEST_BUDGET_SECONDS = 240;
 export const TIMEOUT_STREAK_LIMIT = 2;
 /** Requests a question may take: the planned one and one retry. */
 export const MAX_TRIES = 2;
+/** Questions one request carries: more would not fit its time budget on a local model. */
+export const ITEMS_PER_REQUEST = 2;
 
 export type Produced = { slot: number; quiz_id: string; kind: string; topic: string };
 /** One failed try of one question, kept for the details list. */
@@ -52,15 +55,15 @@ export type RunOptions = {
 
 type Ask = { topic: string; part: SourcePart; slots: PlannedSlot[] };
 
-/** Slots grouped by part, in the order the parts first appear. */
+/** Slots grouped by part (ITEMS_PER_REQUEST at most), in the order the groups first appear. */
 function byPart(entries: { slot: PlannedSlot; topic: string; part: SourcePart }[]): Ask[] {
-  const asks = new Map<string, Ask>();
+  const asks: Ask[] = [];
   for (const e of entries) {
-    const ask = asks.get(e.part.key) ?? { topic: e.topic, part: e.part, slots: [] };
+    let ask = asks.find((a) => a.part.key === e.part.key && a.slots.length < ITEMS_PER_REQUEST);
+    if (!ask) asks.push((ask = { topic: e.topic, part: e.part, slots: [] }));
     ask.slots.push(e.slot);
-    asks.set(e.part.key, ask);
   }
-  return [...asks.values()];
+  return asks;
 }
 
 export async function runPlan(plan: QuestionPlan, o: RunOptions): Promise<RunResult> {
@@ -128,15 +131,20 @@ export async function runPlan(plan: QuestionPlan, o: RunOptions): Promise<RunRes
     if (!all.some((x) => x.part.key === p.part.key)) all.push({ topic: p.topic, part: p.part });
     return all;
   }, [] as { topic: string; part: SourcePart }[]);
+  const spent = (p: SourcePart) => guard.usedIn(p.text) >= p.sentences;
   let pending = failed;
   for (let tryNo = 2; tryNo <= maxTries && pending.length && !state.stopped; tryNo++) {
+    const open = parts.filter((p) => !spent(p.part));
+    if (!open.length) break; // every sentence of the plan carries a question already
     const retry = pending.map((slot, i) => {
       if (tryNo === 2) {
-        const s = spare.shift();
-        return s ? { slot, topic: s.topic, part: s.part } : { slot, topic: slot.topic, part: slot.part };
+        let s = spare.shift();
+        while (s && spent(s.part)) s = spare.shift();
+        if (s) return { slot, topic: s.topic, part: s.part };
+        if (!spent(slot.part)) return { slot, topic: slot.topic, part: slot.part };
       }
-      const own = parts.findIndex((p) => p.part.key === slot.part.key);
-      const p = parts[(Math.max(own, 0) + i + tryNo - 2) % parts.length];
+      const own = open.findIndex((p) => p.part.key === slot.part.key);
+      const p = open[(Math.max(own, 0) + i + tryNo - 2) % open.length];
       return { slot, topic: p.topic, part: p.part };
     });
     const next: PlannedSlot[] = [];

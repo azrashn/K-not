@@ -121,7 +121,7 @@ export class QuizBuilder {
         purpose: "PRACTICE",
         title: topic,
         status: "GENERATING",
-        requested: plan.slots.length,
+        requested: plan.requested, // what the student asked for, not what the sources could be planned for
         topics: [topic],
         items: [],
         failures: [],
