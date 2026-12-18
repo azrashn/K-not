@@ -1,18 +1,18 @@
 /* K-NOT product surfaces: calm hierarchy, one cobalt accent, real learning data. */
 :root {
-  --color-white: #fffdf8;
-  --color-paper: #f6f0e3;
-  --color-rail: #efe7d4;
-  --color-surface: #fffcf5;
-  --color-desk: #eadfc8;
-  --color-sheet: #fffcf5;
-  --color-line: #dccfb4;
-  --color-hair: #e6dcc6;
-  --color-line-strong: #b9ae98;
+  --color-white: #ffffff;
+  --color-paper: #f2f6f3;
+  --color-rail: #e4ece6;
+  --color-surface: #fdfefd;
+  --color-desk: #dde8e0;
+  --color-sheet: #fdfefd;
+  --color-line: #cfdcd2;
+  --color-hair: #e0e9e2;
+  --color-line-strong: #a3b3a8;
 
-  --color-ink: #2f2b26;
-  --color-ink-2: #4a433a;
-  --color-ink-3: #6e6556;
+  --color-ink: #1c2a22;
+  --color-ink-2: #34463b;
+  --color-ink-3: #5f7366;
 
   --color-accent: #2a5c9a;
   --color-accent-deep: #1f4577;
