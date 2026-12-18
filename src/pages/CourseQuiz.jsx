@@ -10,6 +10,7 @@ import { videoErrorText } from "../lib/video";
 import { HISTORY_FILTERS, filterHistory, historyLabel, summarizeHistory } from "../lib/quiz-history";
 import { orderSetQuestions } from "../lib/quiz-set-order";
 import { joinWrappedLines } from "../lib/quiz-text";
+import { locationLabel } from "../lib/source-label";
 import { DIFFICULTY_CHOICES, DIFFICULTY_NOTE, HARD_NOTE } from "../lib/difficulty";
 const labels = {
   MULTIPLE_CHOICE: "Çoktan seçmeli",
@@ -827,6 +828,11 @@ export default function CourseQuiz({ courseId }) {
                     <p>
                       <strong>Kaynakla eşleştirilen yanıt:</strong>{" "}
                       {result.expected}
+                    </p>
+                  )}
+                  {result.source?.location && (
+                    <p className="product-note">
+                      Kaynak: {[result.source.title, locationLabel(result.source.location)].filter(Boolean).join(" · ")}
                     </p>
                   )}
                   {!result.matching && <blockquote>{result.quote}</blockquote>}

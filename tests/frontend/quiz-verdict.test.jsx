@@ -60,3 +60,10 @@ test('an answer that is not graded shows no verdict and no colours', async () =>
   expect(screen.queryByText('YANLIŞ')).toBeNull()
   expect(screen.getByRole('radio', { name: /True/ }).closest('label')).not.toHaveClass('correct')
 })
+
+test('after answering, the source and its page are named above the quote', async () => {
+  const user = userEvent.setup()
+  api.answerQuiz.mockResolvedValue({ ...base, score: 0, source: { title: 'Ağ notu', location: { kind: 'page', page: 7 } } })
+  await answer(user, 'False')
+  expect(await screen.findByText('Kaynak: Ağ notu · Sayfa 7')).toBeInTheDocument()
+})
