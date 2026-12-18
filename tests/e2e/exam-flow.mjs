@@ -282,7 +282,7 @@ async function main() {
     // Automated accessibility scan of the main screens (serious and critical findings fail the run).
     const screens = [
       ['courses list', async () => { await page.goto(`${web}/#/dersler`); await page.getByText('Veri Yapıları', { exact: true }).first().waitFor() }],
-      ['study screen, nothing open', async () => { await page.goto(`${web}/#/dersler/${courseId}/ogrenme`); await page.getByText('Buradan başla').waitFor() }],
+      ['study screen, nothing open', async () => { await page.goto(`${web}/#/dersler/${courseId}/ogrenme`); await page.getByText('Ne öğrenmek istiyorsun?').waitFor() }],
       ['study screen with a material', async () => { await page.getByRole('button', { name: 'Birlikte öğren' }).click(); await page.getByRole('tab', { name: 'Özet' }).click(); await page.getByRole('region', { name: 'Kaynaklı özet' }).waitFor() }],
       ['practice page', async () => { await page.goto(`${web}/#/dersler/${courseId}/quiz`); await page.getByLabel('Konu', { exact: true }).waitFor() }],
       ['exam builder with an exam', async () => { await page.goto(`${web}/#/dersler/${courseId}/sinavlar`); await page.getByRole('button', { name: /yeni sınav/ }).first().click(); await page.locator('.exam-sheet').waitFor() }],

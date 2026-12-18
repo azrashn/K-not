@@ -20,7 +20,7 @@ export default function WorkspaceStart({ materials, lastId, onOpen }) {
   return (
     <div className="viewer-empty workspace-start">
       <span aria-hidden>▤</span>
-      <h3>Buradan başla</h3>
+      <h3>Ne öğrenmek istiyorsun?</h3>
       <p>
         {resumed ? "En son bu materyaldeydin:" : "Önerilen ilk materyal:"}{" "}
         <strong>{material.title}</strong> <span className="source-badge">{KIND[material.kind] || material.kind}</span>

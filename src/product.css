@@ -3491,3 +3491,22 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 
 /* v2: dikey menü sekmeleri — 'Sonuçlarım' sığsın; sağa taşan kısım içeriği kaydırmasın */
 .nav-tab:not(.nav-tab-row) { padding-left: 4px; padding-right: 14px; width: 88px; }
+
+/* v2: Alıştırma / Sınav / Çalış boş durumu */
+[aria-label="Alıştırma filtresi"] { display: inline-flex; gap: 0; border: 1px solid var(--color-hair); border-radius: 8px; overflow: hidden; background: var(--color-paper-2, transparent); }
+[aria-label="Alıştırma filtresi"] > .source-badge { font-family: var(--font-sans); font-size: 13px; padding: 5px 12px; border: 0; border-radius: 0; background: transparent; color: var(--color-ink-2, var(--color-ink)); cursor: pointer; }
+[aria-label="Alıştırma filtresi"] > .source-badge + .source-badge { border-left: 1px solid var(--color-hair); }
+[aria-label="Alıştırma filtresi"] > .source-badge[aria-pressed='true'] { background: var(--color-accent-tint); color: var(--color-accent-deep); font-weight: 600; }
+[aria-label="Alıştırma filtresi"] > .source-badge:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.quiz-question > .product-note { max-width: 62ch; font-size: 13px; color: var(--color-ink-3); border-left: 2px solid var(--color-hair); padding-left: 10px; }
+.quiz-question h2 { letter-spacing: -0.03em; }
+.quiz-option { border-width: 1px; }
+.quiz-option.selected { border-color: var(--color-accent); background: var(--color-accent-tint); }
+.workspace-start h3 { letter-spacing: -0.03em; font-family: var(--font-serif, inherit); font-size: 26px; }
+
+/* v2 mobil: alttaki sekme çubuğu soru kutusunu örtmesin */
+@media (max-width: 1023px) {
+  .workspace-grid { padding-bottom: 64px; }
+  .chat-composer { margin-bottom: 4px; }
+}
+@media (max-width: 640px) { .composer-hint { display: none; } .composer-meta { justify-content: flex-start; } }
