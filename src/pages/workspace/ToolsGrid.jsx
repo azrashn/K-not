@@ -28,7 +28,7 @@ export default function ToolsGrid({
         }
       />
       <Tile title="Kapsam haritası" hint="Hangi konular işlendi" onClick={() => navigate(`/dersler/${courseId}/ilerleme`)} />
-      <Tile title="Beni kontrol et" hint="Kendi cümlelerini kaynakla karşılaştır" onClick={() => navigate(`/dersler/${courseId}/kontrol`)} />
+      <Tile title="Kendin Anlat" hint="Kendi cümlelerini kaynakla karşılaştır" onClick={() => navigate(`/dersler/${courseId}/kontrol`)} />
       <Tile
         title="Tahtada anlat"
         hint={boardPending ? "Tahta hazırlanıyor…" : boardable ? "Son cevabı adım adım göster" : "Önce bir soru sor"}

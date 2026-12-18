@@ -123,11 +123,11 @@ test("the text survives while loading; no claims found shows an empty state; edi
   expect(screen.getByText(/bu sonuç önceki metne aittir/)).toBeInTheDocument();
 });
 
-test("workspace: the Araçlar tile leads to the Beni kontrol et tab", async () => {
+test("workspace: the Araçlar tile leads to the Kendin Anlat tab", async () => {
   const user = userEvent.setup();
   render(<LearningWorkspace courseId="course" />);
   await user.click(await screen.findByRole("tab", { name: "Araçlar" }));
-  await user.click(await screen.findByRole("button", { name: /Beni kontrol et/ }));
+  await user.click(await screen.findByRole("button", { name: /Kendin Anlat/ }));
   expect(navigate).toHaveBeenCalledWith("/dersler/course/kontrol");
 });
 
