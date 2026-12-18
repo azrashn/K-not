@@ -137,10 +137,11 @@ export default function LearningAnalytics() {
               <div className="section-heading">
                 <h2>Çalışmaya dön</h2>
               </div>
-              {data.activities.map((a) => (
+              {data.activities.map((a, i) => (
                 <button
                   key={a.courseId}
-                  className="resume-row"
+                  data-hue={i % 5}
+                  className="resume-row result-course"
                   onClick={() =>
                     navigate(`/dersler/${a.courseId}/calis`, { resume: a })
                   }
