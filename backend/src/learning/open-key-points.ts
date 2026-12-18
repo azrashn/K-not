@@ -53,7 +53,7 @@ const words = (s: string) => s.split(/\s+/).length;
 export type KeyPoint = { text: string; main: boolean };
 
 /** The quoted sentence, the related ones and, while the list is shorter than KEY_POINTS_MIN, its neighbours
- *  of the same section; in source order. */
+ *  of the same section. The quoted sentence comes first, the others follow in source order. */
 export function openKeyPoints(source: string, quote: string, question: string): KeyPoint[] {
   const wanted = flat(String(quote ?? ""));
   if (!wanted) return [];
@@ -75,5 +75,6 @@ export function openKeyPoints(source: string, quote: string, question: string): 
   return [...picked]
     .sort((a, b) => a - b)
     .slice(0, KEY_POINTS_MAX)
-    .map((i) => ({ text: all[i].text, main: quoted.includes(i) }));
+    .map((i) => ({ text: all[i].text, main: quoted.includes(i) }))
+    .sort((a, b) => Number(b.main) - Number(a.main));
 }
