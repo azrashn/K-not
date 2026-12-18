@@ -1,5 +1,8 @@
+import pytest
+
+from knot_rag import quiz_checks as qc
 from knot_rag.distractors import _with_case, acronyms, is_acronym, terms, usable_option
-from knot_rag.quiz_engine import with_course_distractors
+from knot_rag.quiz_engine import check_option_forms, with_course_distractors, with_source_spelling
 
 SOURCE = ("UDP bağlantı kurmadan veri gönderir. TCP güvenilir bir protokoldür. DNS alan adlarını çevirir. "
           "NAT tek adresi paylaştırır. Üç yinelenen onay alındığında yeniden gönderim yapılır.")
@@ -47,3 +50,23 @@ def test_a_term_the_draft_already_offers_is_not_put_in_twice():
 def test_a_protocol_name_keeps_its_capitals():
     assert _with_case("DHCP sunucusu", "durumsuz") == "DHCP sunucusu"
     assert _with_case("Paket kaybı", "durumsuz") == "paket kaybı"
+
+
+def test_a_cut_piece_of_a_sentence_is_not_a_wrong_option():
+    with pytest.raises(qc.QuizCheckError):
+        check_option_forms(["paket kaybı", "bağlantısını", "gönderim", "bekleme"], 0)
+    with pytest.raises(qc.QuizCheckError):
+        check_option_forms(["bilgisayardaki", "ağ erişimi", "protokol", "bağlantı"], 1)
+
+
+def test_options_that_share_the_ending_of_the_answer_pass():
+    check_option_forms(["verisini", "başlığını", "adresini", "portunu"], 0)
+    check_option_forms(["eşik", "pencere", "gidiş dönüş", "tampon"], 0)
+
+
+def test_a_vowel_added_inside_the_answer_is_taken_out():
+    draft = {"answer": "paketi kaybı", "quote": "Paket kaybı tıkanıklık işaretidir.", "options": ["paketi kaybı", "onay"]}
+    out = with_source_spelling(draft)
+    assert (out["answer"], out["options"]) == ("paket kaybı", ["paket kaybı", "onay"])
+    same = {"answer": "veri iletimi", "quote": "Veri iletimi sağlanır.", "options": ["veri iletimi"]}
+    assert with_source_spelling(same) == same

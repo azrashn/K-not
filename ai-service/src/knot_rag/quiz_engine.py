@@ -597,11 +597,15 @@ class Run:
     def check(self, slot: int, item: QuizItem, draft, attempt: int, started: float) -> None:
         draft = resolve_quote(draft, self.sentences)
         if item.kind == "MULTIPLE_CHOICE" and item.variant is None:
+            if self.req.language == "tr":
+                draft = with_source_spelling(draft)
             draft = with_course_distractors(draft, self.distractors, self.sources)
         result = qc.check_question(item.kind, draft, self.req.evidence,
                                    variant=item.variant,
                                    language=self.req.language, existing_stems=self.stems(),
                                    used_quotes=self.used_quotes())
+        if result["kind"] == "MULTIPLE_CHOICE" and self.req.language == "tr":
+            check_option_forms(result["options"], int(result["expected"]))
         check_single_material(result["question"], result["source_index"], self.req.evidence)
         for quote in result.get("quotes") or [result["quote"]]:
             check_on_topic(quote, self.sentences, self.req.topic)
@@ -741,6 +745,30 @@ def mentions_topic(roots: set[str], text: str) -> bool:
     return any(_same_word(r, w) for r in roots for w in words)
 
 
+def with_source_spelling(draft):
+    """"paketi kaybı" where the quoted sentence says "Paket kaybı": a vowel the model added inside the
+    answer is taken out, in the answer and in the option that repeats it. Only that: every word must be
+    the quote's own, or the quote's with one extra vowel before the last word."""
+    if not isinstance(draft, dict):
+        return draft
+    answer, quote = draft.get("answer"), draft.get("quote")
+    if not isinstance(answer, str) or not isinstance(quote, str):
+        return draft
+    words, said = answer.split(), re.findall(r"\w+", quote)
+    fold = lambda w: w.replace("İ", "i").replace("I", "ı").lower()
+    for at in range(len(said) - len(words) + 1):
+        span = said[at:at + len(words)]
+        pairs = list(zip(words, span))
+        added = [w for w, s in pairs[:-1] if len(w) == len(s) + 1 and fold(w[:-1]) == fold(s) and fold(w[-1]) in "ıiuü"]
+        if added and fold(pairs[-1][0]) == fold(pairs[-1][1]) and all(w in added or fold(w) == fold(s) for w, s in pairs):
+            fixed = " ".join(w[:-1] if w in added else w for w in words)
+            options = draft.get("options")
+            if isinstance(options, list):
+                options = [fixed if o == answer else o for o in options]
+            return {**draft, "answer": fixed, "options": options}
+    return draft
+
+
 def with_course_distractors(draft, engine, sources: list[dict]):
     """The draft with wrong options from the course's own terms put first among the spare options (see
     distractors.py). The checks replace a wrong option that is also true with the first spare that passes,
@@ -783,6 +811,25 @@ def with_course_distractors(draft, engine, sources: list[dict]):
         draft = {**draft, "options": options}
     model_spares = [s for s in draft.get("spare_options") or [] if isinstance(s, str)]
     return {**draft, "spare_options": found + model_spares}
+
+
+# A last word cut out of a sentence with its ending: "başlangıcını", "bilgisayardaki", "ulaşınca".
+_CUT_FORM = re.compile(r"(?:\w{3}[ıiuü]n[ıiuü]|\w{3}[dt][ae]ki|\w{3}[ıiuü]nc[ae])$")
+
+
+def check_option_forms(options: list[str], correct: int) -> None:
+    """BAD_FORMAT when a wrong option is a cut piece of a sentence and the right one is not: it can be
+    ruled out unread. When the answer carries the same kind of ending the options are alike."""
+    def cut(option: str) -> bool:
+        words = option.split()
+        return bool(words) and bool(_CUT_FORM.search(words[-1].lower().rstrip(".")))
+
+    if cut(options[correct]):
+        return
+    broken = [o for i, o in enumerate(options) if i != correct and cut(o)]
+    if broken:
+        raise qc.QuizCheckError(qc.BAD_FORMAT, "a wrong option is a piece of a sentence with its ending: "
+                                               + " | ".join(broken))
 
 
 _DIGIT_NAMES = frozenset("bir iki üç dört beş altı yedi sekiz dokuz on yüz bin yarı kat çeyrek".split())
