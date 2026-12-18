@@ -126,7 +126,17 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
     [countTouched, setCountTouched] = useState(false),
     [topicsText, setTopicsText] = useState(""),
     [difficulty, setDifficulty] = useState("medium");
+  // What is waiting for "Evet, sil": deleting a style or an exam cannot be undone.
+  const [confirming, setConfirming] = useState(null);
   const alive = useRef(true);
+  // The exam opens below the forms on a narrow screen (and below the list on a wide one): bring it into view.
+  const detail = useRef(null);
+  const reveal = useRef(false);
+  useEffect(() => {
+    if (!reveal.current || !exam) return;
+    reveal.current = false;
+    detail.current?.scrollIntoView?.({ block: "start" });
+  }, [exam]);
   const selected = styles.filter((s) => styleIds.includes(s.id));
 
   useEffect(() => {
@@ -230,6 +240,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
   }
 
   async function removeStyle(id) {
+    setConfirming(null);
     try {
       await api.deleteExamStyle(courseId, id);
       setStyles((list) => list.filter((x) => x.id !== id));
@@ -259,6 +270,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
         ...(difficulty !== "medium" ? { difficulty } : {}),
       });
       setExams((list) => [created, ...list]);
+      reveal.current = true;
       setExam({ ...created, questions: [] });
       setKey(null);
       setShowKey(false);
@@ -272,7 +284,9 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
   async function open(id) {
     setError("");
     try {
-      setExam(await api.exam(courseId, id));
+      const found = await api.exam(courseId, id);
+      reveal.current = true;
+      setExam(found);
       setKey(null);
       setShowKey(false);
     } catch (err) {
@@ -281,6 +295,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
   }
 
   async function removeExam(id) {
+    setConfirming(null);
     try {
       await api.deleteExam(courseId, id);
       setExams((list) => list.filter((x) => x.id !== id));
@@ -362,9 +377,17 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                 <strong>{s.name}</strong>
                 <small>{describeExamStyle(s.profile)}</small>
                 {describeExamAsks(s.profile) && <small>{describeExamAsks(s.profile)}</small>}
-                <button type="button" className="product-link" onClick={() => removeStyle(s.id)}>
-                  Stili sil
-                </button>
+                {confirming === `style:${s.id}` ? (
+                  <div role="alertdialog" aria-label="Sınav stilini silmeyi onayla" className="quiz-confirm">
+                    <p>Bu sınav stili silinecek; geri alınamaz.</p>
+                    <button type="button" className="quiz-danger" onClick={() => removeStyle(s.id)}>Evet, sil</button>
+                    <button type="button" className="product-link" onClick={() => setConfirming(null)}>Vazgeç</button>
+                  </div>
+                ) : (
+                  <button type="button" className="product-link" onClick={() => setConfirming(`style:${s.id}`)}>
+                    Stili sil
+                  </button>
+                )}
               </div>
             ))}
           </section>
@@ -458,9 +481,17 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                     <strong>{x.title}</strong>
                     <small>{examStatusText(x)}</small>
                   </button>
-                  <button type="button" className="product-link" onClick={() => removeExam(x.id)} aria-label={`${x.title} sınavını sil`}>
-                    Sil
-                  </button>
+                  {confirming === `exam:${x.id}` ? (
+                    <div role="alertdialog" aria-label="Sınavı silmeyi onayla" className="quiz-confirm">
+                      <p>Bu sınav silinecek; geri alınamaz.</p>
+                      <button type="button" className="quiz-danger" onClick={() => removeExam(x.id)}>Evet, sil</button>
+                      <button type="button" className="product-link" onClick={() => setConfirming(null)}>Vazgeç</button>
+                    </div>
+                  ) : (
+                    <button type="button" className="product-link" onClick={() => setConfirming(`exam:${x.id}`)} aria-label={`${x.title} sınavını sil`}>
+                      Sil
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -470,7 +501,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
               Soldan bir geçmiş sınav ekleyip yeni sınav hazırla ya da hazırlanmış bir sınavı seç.
             </EmptyState>
           ) : (
-            <article className="product-panel exam-detail" aria-label="Sınav">
+            <article ref={detail} className="product-panel exam-detail" aria-label="Sınav">
               <div className="exam-head no-print">
                 <h2>{exam.title}</h2>
                 <p role="status" className="product-note">{examStatusText(exam)}</p>

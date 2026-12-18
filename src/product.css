@@ -1637,6 +1637,7 @@
   background: var(--color-surface);
 }
 .exam-list .resume-row {
+  flex-wrap: wrap;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
