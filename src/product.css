@@ -3490,4 +3490,4 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .chat-composer:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* v2: dikey menü sekmeleri — 'Sonuçlarım' sığsın; sağa taşan kısım içeriği kaydırmasın */
-.nav-tab:not(.nav-tab-row) { padding-left: 2px; padding-right: 12px; }
+.nav-tab:not(.nav-tab-row) { padding-left: 4px; padding-right: 14px; width: 88px; }
