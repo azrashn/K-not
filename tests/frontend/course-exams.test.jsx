@@ -82,6 +82,8 @@ test('generating an exam shows progress until it is ready, then the questions', 
     .mockResolvedValue(ready)
   render(<CourseExams courseId="c" pollMs={10} />)
   expect(await screen.findByRole('checkbox', { name: /Final 2025/ })).toBeChecked()
+  // the size is prefilled by an effect after the styles load: wait for it before typing over it
+  await waitFor(() => expect(screen.getByLabelText('Soru sayısı')).toHaveValue(4))
   await user.clear(screen.getByLabelText('Soru sayısı'))
   await user.type(screen.getByLabelText('Soru sayısı'), '2')
   await user.type(screen.getByLabelText('Konular'), 'BFS')
