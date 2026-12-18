@@ -3510,3 +3510,37 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
   .chat-composer { margin-bottom: 4px; }
 }
 @media (max-width: 640px) { .composer-hint { display: none; } .composer-meta { justify-content: flex-start; } }
+
+/* v2: Quiz / Sınav / Kendin Anlat ders seçimi — klasör kartları */
+.exam-course-list ul { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px 18px; }
+.tool-course { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; cursor: pointer; }
+.tool-course-tab { position: relative; z-index: 1; align-self: flex-start; max-width: 100%; margin-bottom: -1px; padding: 6px 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--color-line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--color-tab); font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--color-ink-2); }
+.tool-course-body { display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 18px 20px; border: 1px solid var(--color-line); border-radius: 0 12px 12px 12px; background: var(--color-sheet); box-shadow: var(--shadow-card); }
+.tool-course-name { font-family: var(--font-serif); font-size: 22px; font-weight: 500; line-height: 1.15; letter-spacing: -0.03em; }
+.tool-course-go { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--color-hair); font-size: 13px; font-weight: 600; color: var(--color-accent-deep); }
+.tool-course:hover .tool-course-body, .tool-course:hover .tool-course-tab { border-color: var(--color-accent); }
+.tool-course:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 8px; }
+@media (prefers-reduced-motion: no-preference) { .tool-course { transition: transform 150ms var(--ease-out); } .tool-course:hover { transform: translateY(-2px); } }
+
+/* v2: renk uyumu — nane zemin, mavi vurgu, birkaç ince ton */
+:root {
+  --color-tab: #e6eee8;          /* klasör sekmesi, sönük zemin */
+  --color-wash: #eaf1ec;         /* hover satırı, rozet zemini */
+  --shadow-card: 0 1px 0 rgba(28, 42, 34, 0.04), 0 10px 22px -18px rgba(28, 42, 34, 0.35);
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --color-tab: #2b2a27; --color-wash: #2a2723;
+  --shadow-card: 0 1px 0 rgba(0, 0, 0, 0.2), 0 10px 22px -18px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+::selection { background: var(--color-accent-tint); color: var(--color-ink); }
+html { scrollbar-color: var(--color-line-strong) transparent; }
+.course-folder-tab { background: var(--color-tab); color: var(--color-ink-2); }
+.course-folder-body { box-shadow: var(--shadow-card); }
+.source-badge { background: var(--color-wash); border-color: var(--color-hair); color: var(--color-ink-2); }
+.product-panel, .quiz-question { border-color: var(--color-line); box-shadow: var(--shadow-card); }
+.resume-row:hover, .exam-course:hover { background: var(--color-wash); }
+input:not([type='checkbox']):not([type='radio']), textarea, select { border-color: var(--color-line); }
+input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; border-color: var(--color-accent); }
+.course-tab[aria-current='page'], .course-tabs button[aria-pressed='true'] { color: var(--color-accent-deep); }

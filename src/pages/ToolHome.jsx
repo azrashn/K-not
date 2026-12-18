@@ -5,9 +5,18 @@ import { useApp } from "../app/store";
 import { PageFrame } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
 import { PageTitle, EmptyState } from "../components/ProductUI";
+import { visibleCode } from "../lib/course-code";
 
 // Menüdeki Quiz, Sınav ve Kendin Anlat girişleri: bu araçlar derse bağlıdır. Tek ders varsa doğrudan
 // onun sayfası açılır, birden fazlaysa önce ders seçilir.
+// Her aracın kartında o araca ait sayılar görünür; tahmin ya da yüzde yok.
+const statsOf = (c, tool) => {
+  const sources = [c.material_count ?? c.documents?.total ?? 0, "kaynak"];
+  if (tool === "alistirma") return [sources, [c.practice_count ?? 0, "alıştırma"]];
+  if (tool === "sinav") return [sources, [c.exam_count ?? 0, "sınav"]];
+  return [sources];
+};
+
 const TOOLS = {
   alistirma: {
     name: "Quiz",
@@ -16,6 +25,7 @@ const TOOLS = {
     intro: "Ders kaynaklarından alıştırma soruları hazırlanır; yanıtından sonra kaynağını görürsün.",
     empty: "Alıştırma yapmak için önce bir derse kayıtlı olmalısın.",
     tone: undefined,
+    go: "Alıştırma yap",
   },
   sinav: {
     name: "Sınav",
@@ -24,6 +34,7 @@ const TOOLS = {
     intro: "Geçmiş bir sınavı yükle; sorularının biçimi öğrenilir ve ders kaynaklarından benzer yeni bir sınav hazırlanır.",
     empty: "Sınav hazırlamak için önce bir derse kayıtlı olmalısın.",
     tone: "red",
+    go: "Sınav hazırla",
   },
   kontrol: {
     name: "Kendin Anlat",
@@ -32,6 +43,7 @@ const TOOLS = {
     intro: "Konuyu kendi cümlelerinle yaz; hangi kısımların kaynakta bulunduğunu görürsün.",
     empty: "Kendin Anlat için önce bir derse kayıtlı olmalısın.",
     tone: undefined,
+    go: "Anlatmaya başla",
   },
 };
 
@@ -64,10 +76,21 @@ export default function ToolHome({ tool = "sinav" }) {
           <ul>
             {list.map((c) => (
               <li key={c.id}>
-                <button type="button" className="exam-course" onClick={() => navigate(`/dersler/${c.id}/${tool}`)}>
-                  {!/^P-[0-9a-f]{8}-/.test(c.code || "") && <span className="source-badge">{c.code}</span>}
-                  <strong>{c.name}</strong>
-                  <span className="product-note">{c.term}</span>
+                <button type="button" className="tool-course" onClick={() => navigate(`/dersler/${c.id}/${tool}`)}>
+                  <span className="tool-course-tab">{visibleCode(c.code) || c.category || "Ders"}</span>
+                  <span className="tool-course-body">
+                    <strong className="tool-course-name">{c.name}</strong>
+                    {c.term && <span className="product-note">{c.term}</span>}
+                    <dl className="course-nums">
+                      {statsOf(c, tool).map(([n, label]) => (
+                        <div key={label}>
+                          <dd className="num">{n}</dd>
+                          <dt>{label}</dt>
+                        </div>
+                      ))}
+                    </dl>
+                    <span className="tool-course-go">{t.go} →</span>
+                  </span>
                 </button>
               </li>
             ))}
