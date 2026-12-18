@@ -1,18 +1,18 @@
 /* K-NOT product surfaces: calm hierarchy, one cobalt accent, real learning data. */
 :root {
-  --color-white: #ffffff;
-  --color-paper: #f2f6f3;
-  --color-rail: #e4ece6;
-  --color-surface: #fdfefd;
-  --color-desk: #dde8e0;
-  --color-sheet: #fdfefd;
-  --color-line: #cfdcd2;
-  --color-hair: #e0e9e2;
-  --color-line-strong: #a3b3a8;
+  --color-white: #fffefb;
+  --color-paper: #faf7f2;
+  --color-rail: #f0ebe2;
+  --color-surface: #fffefb;
+  --color-desk: #efe8da;
+  --color-sheet: #fffefb;
+  --color-line: #e2dccf;
+  --color-hair: #ece6da;
+  --color-line-strong: #b9b2a3;
 
-  --color-ink: #1c2a22;
-  --color-ink-2: #34463b;
-  --color-ink-3: #5f7366;
+  --color-ink: #2b2823;
+  --color-ink-2: #4a443b;
+  --color-ink-3: #6f685b;
 
   --color-accent: #2a5c9a;
   --color-accent-deep: #1f4577;
@@ -3526,7 +3526,7 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 :root {
   --color-tab: #e6eee8;          /* klasör sekmesi, sönük zemin */
   --color-wash: #eaf1ec;         /* hover satırı, rozet zemini */
-  --shadow-card: 0 1px 0 rgba(28, 42, 34, 0.04), 0 10px 22px -18px rgba(28, 42, 34, 0.35);
+  --shadow-card: 0 1px 0 rgba(43, 40, 35, 0.04), 0 10px 22px -18px rgba(43, 40, 35, 0.3);
   color-scheme: light;
 }
 :root[data-theme='dark'] {
@@ -3546,7 +3546,7 @@ input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-v
 .course-tab[aria-current='page'], .course-tabs button[aria-pressed='true'] { color: var(--color-accent-deep); }
 
 /* v2: ufak renk dokunuşları — tek mavi vurgunun açık tonları */
-:root { --color-tab: #dce9f4; --color-wash: #e7f0f5; }
+:root { --color-tab: #dce9f4; --color-wash: #f4efe5; }
 :root[data-theme='dark'] { --color-tab: #26303a; --color-wash: #252d33; }
 .course-folder-tab, .tool-course-tab { color: var(--color-accent-deep); border-color: var(--color-accent-line); }
 :root[data-theme='dark'] .course-folder-tab, :root[data-theme='dark'] .tool-course-tab { color: var(--color-ink); border-color: var(--color-line); }
