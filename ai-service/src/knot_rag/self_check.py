@@ -22,9 +22,10 @@ from pydantic import Field
 from knot_rag.claim_check import LIGHT_WORDS, MIN_TERMS, check_claim
 from knot_rag.text import NEGATION_WORDS, STOPWORDS, content_tokens, fold, has_negation, normalize_text, numbers, stem, stem_in, stem_set, stems_match
 from knot_rag import self_check_glossary as glossary
+from knot_rag.self_check_synonyms import adapt as adapt_synonyms
 from knot_rag.self_check_denial import compounds, explicit_conflict
 from knot_rag.self_check_judge import judge, judge_enabled
-from knot_rag.self_check_rules import RULE_KINDS, antonym_conflict, direction_confirmed, roles as claim_roles, rule_conflict
+from knot_rag.self_check_rules import RULE_KINDS, antonym_conflict, direction_confirmed, order_of_another_thing, roles as claim_roles, rule_conflict
 from knot_rag.self_check_norm import canon, is_readable, polar_word_present, polar_words, repair_ocr, slide_units as _sentences
 from knot_rag.self_check_translate import dictionary_translate, language_of, model_translate
 from knot_rag.unified import Manifest, Search, UnifiedIndex
@@ -397,6 +398,16 @@ SHORT_CLAIM_WORDS = 4
 
 
 def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_language: bool = False) -> dict:
+    """`_classify` after putting the sources' own synonyms into the claim; missing terms are reported in
+    the student's words again."""
+    claim, restore = adapt_synonyms(claim, [e["text"] for e in evidence])
+    result = _classify(claim, evidence, short_ok, same_language)
+    if restore and result.get("missing_terms"):
+        result["missing_terms"] = [restore.get(fold(t).translate(_FOLD), t) for t in result["missing_terms"]]
+    return result
+
+
+def _classify(claim: str, evidence: list[dict], short_ok: bool, same_language: bool) -> dict:
     """{label, sources, missing_terms, unmatched_numbers, conflict} for one claim and its retrieved evidence.
     `same_language`: the claim and the materials are known to be in one language (the claim is written in it
     or was translated into it). check_claim's "other language" shortcut (acronyms only) is then not
@@ -504,6 +515,8 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
                 # what the claim is about is in no source: the rest of its words do not make it partly found
                 support = {**support, "label": "UNSUPPORTED", "reason": "SUBJECT_NOT_IN_SOURCE"}
                 subject_missing = gone
+            if support["label"] in _GOOD and order_of_another_thing(claim, window):
+                support = {**support, "label": "UNSUPPORTED", "reason": "SUBJECT_NOT_IN_SOURCE"}
             # Polarity is compared one sentence at a time: a negation in a neighbouring sentence of a
             # wider window says nothing about this claim. A good single sentence also settles it.
             c = _conflict(claim, window, size, all_numbers, all_pairs)
@@ -577,7 +590,9 @@ def classify(claim: str, evidence: list[dict], short_ok: bool = False, same_lang
     # sentence about this", never as support ("on timeout cwnd halves" next to "on timeout cwnd = 1 MSS"
     # lets the student see the difference). The words differ too much for a word match, the topic is the same.
     nearest = _source(best[5], best[3], claim) if (best[1] or 0) >= NEAREST_MIN_COVERAGE else None
-    out = {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": [], "unmatched_numbers": [], "conflict": None,
+    # Why it was not found, when that can be said for certain: words of the claim that no retrieved passage has.
+    absent = [w for w in claim_content if w not in NEGATION_WORDS and not stem_in(stem(w), evidence_stems)]
+    out = {"label": "NOT_IN_SOURCE", "sources": [], "missing_terms": absent[:6], "unmatched_numbers": [], "conflict": None,
             "nearest": nearest}
     # Internal: the comparison positively found that the claim's subject is in no source (see check_statement).
     return {**out, "subject_missing": subject_missing} if subject_missing else out

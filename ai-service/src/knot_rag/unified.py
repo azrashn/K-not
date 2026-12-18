@@ -1041,6 +1041,18 @@ def install(app, components, auth):
             raise RequestValidationError(exc.errors(include_url=False)) from exc
         return self_check(index, request)
 
+    @router.post("/self-check/terms")
+    def self_check_terms_route(body: dict = Body(...)):
+        from pydantic import ValidationError
+        from fastapi.exceptions import RequestValidationError
+        from knot_rag.self_check_terms import material_terms
+
+        try:
+            request = Manifest.model_validate(body)
+        except ValidationError as exc:
+            raise RequestValidationError(exc.errors(include_url=False)) from exc
+        return material_terms(index, request)
+
     @router.post("/self-check/web")
     def self_check_web_route(body: dict = Body(...)):
         from knot_rag.self_check_web import web_check

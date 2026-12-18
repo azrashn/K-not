@@ -265,10 +265,69 @@ def direction_confirmed(claim: str, units: list[str]) -> bool:
     return False
 
 
+# ── serving order ─────────────────────────────────────────────────────────────────────────────
+# "ilk giren ilk çıkar" against "son giren ilk çıkar": the words are the same, so a word match cannot see it.
+_ORDER = re.compile(r"\b(ilk|son) giren (?:\w+ )?(ilk|son) cik|\b(first|last)[ -]in[ ,-]+(first|last)[ -]out")
+
+
+def _order(text: str) -> tuple[str, str] | None:
+    found = _ORDER.findall(text.translate(_ASCII).lower())
+    pairs = {tuple({"first": "ilk", "last": "son"}.get(w, w) for w in m if w) for m in found}
+    return next(iter(pairs)) if len(pairs) == 1 else None
+
+
+def order_conflict(claim: str, window: str) -> dict | None:
+    a, b = _order(claim), _order(window)
+    if not a or not b or a == b or has_negation(claim) or has_negation(window):
+        return None
+    words = _w(claim)
+    # both sentences must be about the same thing: the claim's first word (the subject) is in the source
+    if not words or stem(words[0])[:4] not in {stem(t)[:4] for t in _w(window)}:
+        return None
+    # an opposite-wording conflict: reported with the kind the backend and the page already know
+    return {"kind": "ANTONYM", "claim": [" ".join(a)], "source": [" ".join(b)]}
+
+
+def order_of_another_thing(claim: str, window: str) -> bool:
+    """The claim states a serving order and the window never names its subject: a page about the queue
+    must not confirm what the student says about the stack."""
+    words = _w(claim)
+    return bool(_order(claim) and words) and stem(words[0])[:4] not in {stem(t)[:4] for t in _w(window)}
+
+
+# ── one property of a named thing ─────────────────────────────────────────────────────────────
+_NOT_AFTER = r"\w* (?:degil\w*|olmayan)"
+
+
+def property_conflict(claim: str, window: str) -> dict | None:
+    """"UDP güvenilir bir protokoldür" against "UDP güvenilir değildir", and "TCP güvenilir olmayan …"
+    against "TCP güvenilir bir protokoldür". Only for a named subject (acronym) with ONE property."""
+    subject = {a.lower() for a in _ACRONYM.findall(claim)}
+    if not subject or {a.lower() for a in _ACRONYM.findall(window)} != subject:
+        return None
+    folded_claim = claim.translate(_ASCII).lower()
+    folded = window.translate(_ASCII).lower()
+    skip = subject | {"bir", "olmayan", "degil", "degildir"}
+    props = [t for t in _w(claim) if t not in skip and len(t) >= 4 and not _category(t)]
+    if len(props) != 1:
+        return None
+    prop = re.escape(props[0])
+    claim_denies = bool(re.search(prop + _NOT_AFTER, folded_claim))
+    source_denies = bool(re.search(r"\b" + prop + _NOT_AFTER, folded))
+    if claim_denies:
+        conflict = bool(re.search(r"\b" + prop, folded)) and not source_denies and not has_negation(window)
+    else:
+        conflict = source_denies and not has_negation(claim)
+    if not conflict:
+        return None
+    return {"kind": "NEGATION", "claim_negated": claim_denies, "source_negated": source_denies}
+
+
 def rule_conflict(claim: str, window: str, size: int) -> dict | None:
     """First clear rule-based contradiction of the claim with this source window, or None."""
     if size == 1:
-        return direction_conflict(claim, window) or comparison_conflict(claim, window) or antonym_conflict(claim, window)
+        return (order_conflict(claim, window) or property_conflict(claim, window) or direction_conflict(claim, window)
+                or comparison_conflict(claim, window) or antonym_conflict(claim, window))
     if size in (2, 3):
         return antonym_conflict(claim, window)
     return None
