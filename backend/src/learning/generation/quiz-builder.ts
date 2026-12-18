@@ -18,7 +18,7 @@ import { planQuestions, quizItems, type QuestionPlan, type QuizKindChoice } from
 import { RepeatGuard } from "./repeat-guard";
 import { runInBackground, startNote } from "./set-runner";
 import { loadPool, type SourcePool } from "./source-pool";
-import { mixedTopics, quizTopic } from "./topic-planner";
+import { mixedTopics, outsideParts, quizTopic } from "./topic-planner";
 
 export const NOTHING_TO_ASK = "Bu konuda soru hazırlamaya uygun kaynak metni bulunamadı.";
 export const NOT_WATCHED =
@@ -82,7 +82,10 @@ export class QuizBuilder {
     const pool = await loadPool(
       this.knowledge, u, c, { scope: b.scope, material_id: b.material_id, watched_only: b.watched_only }, this.policy, eligible,
     );
-    const plan = planQuestions(items, blank ? mixedTopics(pool) : [quizTopic(b.topic, pool, retrieved)], !blank);
+    const topic = blank ? null : quizTopic(b.topic, pool, retrieved);
+    // A set the topic cannot carry is completed from the rest of the course; a single question stays on topic.
+    const plan = planQuestions(items, topic ? [topic] : mixedTopics(pool), Boolean(topic),
+      topic ? outsideParts(pool, topic.parts) : []);
     if (!plan.slots.length) throw new ApiError("VALIDATION_ERROR", NOTHING_TO_ASK);
     return { pool, plan };
   }

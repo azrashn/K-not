@@ -8,7 +8,7 @@ import { ApiError } from "../../common/errors";
 import { planExamItems, type QuestionKind } from "../exam-plan";
 import type { ExamProfile } from "../exam-style";
 import type { SourcePart } from "./source-pool";
-import type { PlannedTopic } from "./topic-planner";
+import { partLabel, type PlannedTopic } from "./topic-planner";
 
 export type PlanItem = { kind: QuestionKind | "CLOZE" | "MATCHING"; variant?: "CALCULATION" };
 export type PlannedSlot = { slot: number; kind: PlanItem["kind"]; variant?: "CALCULATION"; topic: string; part: SourcePart };
@@ -54,8 +54,13 @@ const hasNumbers = (text: string) => /\d/.test(text.replace(YEAR, " "));
 /** "Kaynaklar yaklaşık N soruya yetiyor; M soru istendi." (for a quiz topic: "Bu konu için …"). */
 export function capacityNote(planned: number, requested: number, forTopic = false): string | null {
   if (planned >= requested) return null;
-  const note = `${forTopic ? "Bu konu için kaynaklar" : "Kaynaklar"} yaklaşık ${planned} soruya yetiyor; ${requested} soru istendi.`;
-  return forTopic ? `${note} Konuyu boş bırakırsan bütün kaynaktan sorulur.` : note;
+  return `${forTopic ? "Bu konu için kaynaklar" : "Kaynaklar"} yaklaşık ${planned} soruya yetiyor; ${requested} soru istendi.`;
+}
+
+/** "Bu konu için kaynaklar yaklaşık 4 soruya yetiyor; kalan 2 soru dersin diğer bölümlerinden soruluyor." */
+export function completedNote(inTopic: number, outside: number, missing: number): string {
+  const note = `Bu konu için kaynaklar yaklaşık ${inTopic} soruya yetiyor; kalan ${outside} soru dersin diğer bölümlerinden soruluyor.`;
+  return missing > 0 ? `${note} Yine de ${missing} soru için yeterli kaynak yok.` : note;
 }
 
 /**
@@ -63,8 +68,11 @@ export function capacityNote(planned: number, requested: number, forTopic = fals
  * question (capacity 2), later rounds the further questions of long parts; within a round topics are tried in
  * turn after the last one used. A calculation
  * prefers a part with a number (the ai-service turns it into a short answer otherwise).
+ *
+ * `extra`: parts outside a quiz topic, nearest first. They take the questions the topic's own parts cannot
+ * carry, each under its own label (never the topic's), and the note says how many. An exam passes none.
  */
-export function planQuestions(items: PlanItem[], topics: PlannedTopic[], forTopic = false): QuestionPlan {
+export function planQuestions(items: PlanItem[], topics: PlannedTopic[], forTopic = false, extra: SourcePart[] = []): QuestionPlan {
   const used = new Map<string, number>();
   const free = (p: SourcePart, round: number) =>
     (used.get(p.key) ?? 0) < Math.min(round, round <= 2 ? p.capacity : deepCapacity(p));
@@ -86,12 +94,27 @@ export function planQuestions(items: PlanItem[], topics: PlannedTopic[], forTopi
     return null;
   };
 
+  const pickExtra = (item: PlanItem): SourcePart | null => {
+    const fits = item.kind === "MATCHING"
+      ? (p: SourcePart) => p.sentences >= MATCHING_MIN_SENTENCES && !used.has(p.key)
+      : () => true;
+    for (const round of rounds) {
+      const part = extra.find((p) => free(p, round) && fits(p));
+      if (part) return part;
+    }
+    return null;
+  };
+
+  let outside = 0;
   for (const item of items) {
     const found = pick(item);
-    if (!found) break; // nothing left: every later item would fail the same way
-    used.set(found.part.key, item.kind === "MATCHING" ? found.part.capacity : (used.get(found.part.key) ?? 0) + 1);
-    cursor = found.t + 1;
-    slots.push({ slot: slots.length, kind: item.kind, ...(item.variant ? { variant: item.variant } : {}), topic: topics[found.t].label, part: found.part });
+    const part = found?.part ?? pickExtra(item);
+    if (!part) break; // nothing left: every later item would fail the same way
+    used.set(part.key, item.kind === "MATCHING" ? part.capacity : (used.get(part.key) ?? 0) + 1);
+    if (found) cursor = found.t + 1;
+    else outside += 1;
+    slots.push({ slot: slots.length, kind: item.kind, ...(item.variant ? { variant: item.variant } : {}),
+      topic: found ? topics[found.t].label : partLabel(part.text), part });
   }
 
   const spare: QuestionPlan["spare"] = [];
@@ -103,5 +126,12 @@ export function planQuestions(items: PlanItem[], topics: PlannedTopic[], forTopi
           seen.add(part.key);
           spare.push({ topic: topic.label, part });
         }
-  return { slots, requested: items.length, note: capacityNote(slots.length, items.length, forTopic), spare };
+  // Retries may leave the topic only when the plan already had to (the note then says so).
+  if (outside)
+    for (const part of extra)
+      if (!seen.has(part.key) && free(part, 1)) spare.push({ topic: partLabel(part.text), part });
+  const note = outside
+    ? completedNote(slots.length - outside, outside, items.length - slots.length)
+    : capacityNote(slots.length, items.length, forTopic);
+  return { slots, requested: items.length, note, spare };
 }

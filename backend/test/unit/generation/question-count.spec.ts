@@ -4,7 +4,7 @@ import { runPlan } from '../../../src/learning/generation/generation-run';
 import { planQuestions, quizItems } from '../../../src/learning/generation/question-plan';
 import { RepeatGuard } from '../../../src/learning/generation/repeat-guard';
 import { buildPool, sentenceSpans } from '../../../src/learning/generation/source-pool';
-import { examTopics } from '../../../src/learning/generation/topic-planner';
+import { examTopics, outsideParts } from '../../../src/learning/generation/topic-planner';
 import { SET_MAX_TRIES } from '../../../src/learning/generation/quiz-builder';
 
 const u = { id: 'u', role: 'USER' } as any;
@@ -82,6 +82,26 @@ describe('the asked number of questions', () => {
     const result = await runPlan(plan, { generator, user: u, course: 'c', guard, maxTries: SET_MAX_TRIES });
     expect(result.produced).toHaveLength(4);
     expect(generator.generate.mock.calls.filter(([, , r]: any[]) => r.sources[0].id === 'short')).toHaveLength(1);
+  });
+
+  test('a topic on one page: the rest comes from the other pages, under their own names', () => {
+    const pool = poolOf(4, 12);
+    const own = pool.parts.slice(2, 3);
+    const plan = planQuestions(quizItems('MULTIPLE_CHOICE', 15), [{ label: 'kuyruk', parts: own }], true,
+      outsideParts(pool, own));
+    expect(plan.slots).toHaveLength(15);
+    expect(plan.slots.slice(0, 6).every((s) => s.part.key === 'p2' && s.topic === 'kuyruk')).toBe(true);
+    expect(plan.slots.slice(6).some((s) => s.topic === 'kuyruk' || s.part.key === 'p2')).toBe(false);
+    expect(plan.slots[6].part.key).toBe('p1'); // the page next to the topic's
+    expect(plan.note).toBe('Bu konu için kaynaklar yaklaşık 6 soruya yetiyor; kalan 9 soru dersin diğer bölümlerinden soruluyor.');
+  });
+
+  test('a topic that carries the request never leaves it, not even on a retry', () => {
+    const pool = poolOf(4, 12);
+    const own = pool.parts.slice(2, 3);
+    const plan = planQuestions(quizItems('OPEN', 2), [{ label: 'kuyruk', parts: own }], true, outsideParts(pool, own));
+    expect([...plan.slots, ...plan.spare].every((s) => s.part.key === 'p2')).toBe(true);
+    expect(plan.note).toBeNull();
   });
 
   test('sources with too few sentences still say so instead of repeating', async () => {

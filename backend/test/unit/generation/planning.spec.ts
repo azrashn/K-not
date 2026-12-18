@@ -134,7 +134,7 @@ describe('question plan', () => {
   test('a quiz topic with fewer parts than questions says so for the topic', () => {
     const plan = planQuestions(quizItems('OPEN', 4), [quizTopic('kalıtım', pool)], true);
     expect(plan.slots.map((s) => s.part.key)).toEqual(['n2', 'n3']);
-    expect(plan.note).toBe('Bu konu için kaynaklar yaklaşık 2 soruya yetiyor; 4 soru istendi. Konuyu boş bırakırsan bütün kaynaktan sorulur.');
+    expect(plan.note).toBe('Bu konu için kaynaklar yaklaşık 2 soruya yetiyor; 4 soru istendi.');
   });
 
   test('the exam plan keeps the past exam mix of kinds', () => {
