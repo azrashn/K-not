@@ -70,7 +70,7 @@ test('after answering, the source and its page are named above the quote', async
 
 test('an open answer is compared by the student: source sentences with marks, no verdict', async () => {
   const user = userEvent.setup()
-  api.answerQuiz.mockResolvedValue({ ...base, id: 'a1', score: null, expected: null, key_points: ['Birinci kaynak cümlesi.', 'İkinci kaynak cümlesi.'] })
+  api.answerQuiz.mockResolvedValue({ ...base, id: 'a1', score: null, expected: null, key_points: [{ text: 'Birinci kaynak cümlesi.', main: true }, { text: 'İkinci kaynak cümlesi.', main: false }] })
   await answer(user, 'True')
   const first = await screen.findByRole('group', { name: '1. cümle için işaretin' })
   expect(screen.getByRole('group', { name: '2. cümle için işaretin' })).toBeInTheDocument()

@@ -3,6 +3,7 @@
 import { rubricTerms } from "./answer-match";
 
 export const KEY_POINTS_MAX = 4;
+export const KEY_POINTS_MIN = 3;
 /** A sentence beside the quoted one is listed only when it shares this many key terms with the question
  *  and the quote; an unrelated sentence would read as something the student left out. */
 const SHARED_TERMS = 2;
@@ -12,45 +13,67 @@ const MIN_WORDS = 4;
 const LIST_MARK = /^\s*(?:[-*•▪]|\d{1,2}[.)])\s+/u;
 const ENDED = /[.!?…:]["'”’)\]]*$/u;
 
-/** Sentences of a source text. A line break ends one only at a blank line, a list item or after a full
- *  stop: PDF text is wrapped in the middle of sentences. */
-function sentencesOf(text: string): string[] {
-  const blocks: string[] = [];
+/** Sentences of a source text, each with the number of the section (heading) it stands under. A line break
+ *  ends a sentence only at a blank line, a list item, a heading or after a full stop: PDF text is wrapped in
+ *  the middle of sentences. */
+function sentencesOf(text: string): { text: string; section: number }[] {
+  const blocks: { text: string; section: number }[] = [];
   let open = "";
+  let section = 0;
   let lastWords = 0;
+  const close = () => {
+    if (open) blocks.push({ text: open, section });
+    open = "";
+  };
   for (const line of String(text ?? "").split("\n")) {
     const next = line.trim();
+    const marked = next.startsWith("#");
     // A short line followed by a capital is a heading, not a wrapped sentence.
     const heading = lastWords < MIN_WORDS && /^\p{Lu}/u.test(next);
-    if (open && (!next || LIST_MARK.test(line) || ENDED.test(open) || heading)) {
-      blocks.push(open);
-      open = "";
+    if (open && (!next || marked || LIST_MARK.test(line) || ENDED.test(open) || heading)) {
+      if (heading && !ENDED.test(open)) section++;
+      close();
     }
     lastWords = next.split(/\s+/).length;
-    if (next) open = open ? `${open} ${next}` : next.replace(LIST_MARK, "");
+    if (marked) {
+      section++;
+      lastWords = 0;
+    } else if (next) open = open ? `${open} ${next}` : next.replace(LIST_MARK, "");
   }
-  if (open) blocks.push(open);
-  return blocks.flatMap((b) => b.split(/(?<=[.!?…])\s+(?=[\p{Lu}\p{N}"“(])/u)).map((s) => s.trim()).filter(Boolean);
+  close();
+  return blocks.flatMap((b) =>
+    b.text.split(/(?<=[.!?…])\s+(?=[\p{Lu}\p{N}"“(])/u).map((s) => ({ text: s.trim(), section: b.section })).filter((s) => s.text));
 }
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+const words = (s: string) => s.split(/\s+/).length;
 
-/** The quoted sentence and up to three related ones, in source order. */
-export function openKeyPoints(source: string, quote: string, question: string): string[] {
+/** `main`: the sentence the question rests on. The others only stand in the same section, and the screen
+ *  says so: they may not be part of the answer. */
+export type KeyPoint = { text: string; main: boolean };
+
+/** The quoted sentence, the related ones and, while the list is shorter than KEY_POINTS_MIN, its neighbours
+ *  of the same section; in source order. */
+export function openKeyPoints(source: string, quote: string, question: string): KeyPoint[] {
   const wanted = flat(String(quote ?? ""));
   if (!wanted) return [];
   const all = sentencesOf(source);
-  const quoted = new Set(all.flatMap((s, i) => (flat(s).includes(wanted) || (wanted.includes(flat(s)) && s.split(/\s+/).length >= MIN_WORDS) ? [i] : [])));
-  if (!quoted.size) return [wanted];
+  const quoted = all.flatMap((s, i) =>
+    flat(s.text).includes(wanted) || (wanted.includes(flat(s.text)) && words(s.text) >= MIN_WORDS) ? [i] : []);
+  if (!quoted.length) return [{ text: wanted, main: true }];
   const terms = new Set(rubricTerms(question).concat(rubricTerms(wanted)));
-  const anchor = Math.min(...quoted);
-  const related = all
-    .map((s, i) => ({ i, shared: rubricTerms(s).filter((t) => terms.has(t)).length, words: s.split(/\s+/).length }))
-    .filter((x) => !quoted.has(x.i) && x.words >= MIN_WORDS && x.shared >= SHARED_TERMS)
-    .sort((a, b) => b.shared - a.shared || Math.abs(a.i - anchor) - Math.abs(b.i - anchor))
-    .slice(0, Math.max(0, KEY_POINTS_MAX - quoted.size));
-  return [...quoted, ...related.map((x) => x.i)]
+  const anchor = quoted[0];
+  const near = (i: number) => Math.abs(i - anchor) + (i < anchor ? 0.5 : 0); // the following sentence first
+  const others = all
+    .map((s, i) => ({ i, shared: rubricTerms(s.text).filter((t) => terms.has(t)).length, ...s }))
+    .filter((x) => !quoted.includes(x.i) && words(x.text) >= MIN_WORDS && ENDED.test(x.text));
+  const picked = new Set(quoted);
+  for (const x of others.filter((o) => o.shared >= SHARED_TERMS).sort((a, b) => b.shared - a.shared || near(a.i) - near(b.i)))
+    if (picked.size < KEY_POINTS_MAX) picked.add(x.i);
+  for (const x of others.filter((o) => o.section === all[anchor].section).sort((a, b) => near(a.i) - near(b.i)))
+    if (picked.size < KEY_POINTS_MIN) picked.add(x.i);
+  return [...picked]
     .sort((a, b) => a - b)
     .slice(0, KEY_POINTS_MAX)
-    .map((i) => all[i]);
+    .map((i) => ({ text: all[i].text, main: quoted.includes(i) }));
 }

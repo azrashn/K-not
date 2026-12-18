@@ -10,11 +10,12 @@ export default function KeyPoints({ points }) {
   return (
     <div className="key-points">
       <p><strong>Cevabını kaynakla karşılaştır</strong></p>
-      <p className="product-note">Her cümle için kendin işaretle. İşaretlerin puanlanmaz ve kaydedilmez.</p>
+      <p className="product-note">Her cümle için kendin işaretle. İşaretlerin puanlanmaz ve kaydedilmez. “Aynı bölümden” yazan cümleler cevabın parçası olmayabilir.</p>
       <ol>
         {points.map((point, i) => (
           <li key={i}>
-            <blockquote><RichInline text={point} /></blockquote>
+            <span className="source-badge">{point.main ? "Sorunun dayandığı cümle" : "Aynı bölümden"}</span>
+            <blockquote><RichInline text={point.text} /></blockquote>
             <div role="group" aria-label={`${i + 1}. cümle için işaretin`}>
               {MARKS.map((mark) => (
                 <button
