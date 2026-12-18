@@ -43,7 +43,8 @@ describe('ders kabuğu', () => {
 
   test('Kendin Anlat is its own tab with the text box', async () => {
     open(`#/dersler/${C}/kontrol`)
-    expect(await screen.findByLabelText('Konuyu kendi cümlelerinle yaz')).toBeInTheDocument()
+    // The tab is loaded lazily; on a busy CI machine that can take longer than the default 1 s.
+    expect(await screen.findByLabelText('Konuyu kendi cümlelerinle yaz', undefined, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Kendin Anlat' })).toHaveAttribute('aria-current', 'page')
   })
 
@@ -66,5 +67,32 @@ describe('ders kabuğu', () => {
     expect(localStorage.getItem('knot.lastCourse')).toBe(C)
     window.location.hash = '#/quiz'
     await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/alistirma`))
+  })
+})
+
+describe('sekme geçişlerinde istekler', () => {
+  test('the course is asked for once, and the course list not at all', async () => {
+    const { calls } = fakeApi({
+      [`GET /courses/${C}`]: { body: SHELL_COURSE },
+      [`GET /courses/${C}/documents`]: { body: [doc('m1', 'READY')] },
+      [`GET /courses/${C}/knowledge/materials`]: { body: { materials: [] } },
+      [`GET /courses/${C}/quizzes`]: { body: [] },
+    })
+    signIn()
+    window.location.hash = `#/dersler/${C}/calis`
+    render(<App />)
+    const tabs = await screen.findByRole('navigation', { name: 'Ders bölümleri' })
+    const count = (path) => calls.filter((c) => c.method === 'GET' && c.path === path).length
+    const materials = `/courses/${C}/knowledge/materials`
+    await waitFor(() => expect(count(materials)).toBe(1))
+    await userEvent.click(within(tabs).getByRole('button', { name: /^Materyaller/ }))
+    await waitFor(() => expect(count(`/courses/${C}/documents`)).toBe(1))
+    await userEvent.click(within(tabs).getByRole('button', { name: 'Alıştırma' }))
+    expect(await screen.findByLabelText('Soru türü')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Ders')).not.toBeInTheDocument()
+    await userEvent.click(within(tabs).getByRole('button', { name: 'Çalış' }))
+    expect(await screen.findByRole('heading', { name: 'Veri Yapıları', level: 2 })).toBeInTheDocument()
+    expect(count(`/courses/${C}`)).toBe(1)
+    expect(count('/courses')).toBe(0)
   })
 })

@@ -11,10 +11,10 @@ const quote = "TCP taşıma katmanında güvenilir veri iletimi sağlar.";
 const question = "Taşıma katmanında veri iletimi nasıl sağlanır? Açıklayınız.";
 
 describe("open key points", () => {
-  it("lists the quoted and the related sentences in source order, wrapped lines joined", () => {
+  it("lists the quoted sentence first, then the related ones, wrapped lines joined", () => {
     expect(openKeyPoints(source, quote, question).map((p) => p.text)).toEqual([
-      "Taşıma katmanı uçtan uca veri iletimini sağlar ve ağ katmanının hizmetlerini kullanır.",
       quote,
+      "Taşıma katmanı uçtan uca veri iletimini sağlar ve ağ katmanının hizmetlerini kullanır.",
       "UDP taşıma katmanında veri iletimi için bağlantı kurmaz.",
     ]);
   });

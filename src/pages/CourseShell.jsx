@@ -101,7 +101,7 @@ export default function CourseShell({ courseId, tab }) {
   return (
     <div className="flex h-full min-w-0 flex-col" data-course-shell>
       <MobileBar />
-      <ShellContext.Provider value>
+      <ShellContext.Provider value={course}>
         <header className="course-shell-top shrink-0 px-5 pt-3 sm:px-10 lg:pt-8">
           <div className="mx-auto w-full max-w-[110rem]">
             <button type="button" onClick={() => navigate('/dersler')} className="press -ml-2 rounded-md px-2 py-1 text-[14px] text-ink-3 hover:bg-ink/[0.05] hover:text-ink">← Dersler</button>
