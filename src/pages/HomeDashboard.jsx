@@ -261,6 +261,12 @@ export default function HomeDashboard() {
             <button onClick={() => navigate('/quiz')}>
               Alıştırma başlat <span>↗</span>
             </button>
+            <button onClick={() => navigate('/sinav')}>
+              Sınav hazırla <span>↗</span>
+            </button>
+            <button onClick={() => navigate('/kendin-anlat')}>
+              Kendin Anlat <span>↗</span>
+            </button>
             <button onClick={() => navigate('/sonuclar')}>
               Çalışmalarını incele <span>↗</span>
             </button>

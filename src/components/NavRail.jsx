@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { House, BookOpen, ChartLineUp, SignOut, Moon, Sun } from '@phosphor-icons/react'
+import { House, BookOpen, ListChecks, ClipboardText, ChatCircleText, ChartLineUp, SignOut, Moon, Sun } from '@phosphor-icons/react'
 import { useAuth } from '../app/auth'
 
 export const NAV = [
   { id: 'home', label: 'Bugün', Icon: House },
   { id: 'courses', label: 'Dersler', Icon: BookOpen },
+  { id: 'quiz', label: 'Quiz', Icon: ListChecks },
+  { id: 'exam', label: 'Sınav', Icon: ClipboardText },
+  { id: 'selfcheck', label: 'Kendin Anlat', Icon: ChatCircleText },
   { id: 'results', label: 'Sonuçlarım', Icon: ChartLineUp },
 ]
 

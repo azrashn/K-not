@@ -47,7 +47,7 @@ describe('ders kabuğu', () => {
   test('Kendin Anlat is its own tab with the text box', async () => {
     open(`#/dersler/${C}/kontrol`)
     expect(await screen.findByLabelText('Konuyu kendi cümlelerinle yaz')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Kendin Anlat' })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation', { name: 'Ders bölümleri' })).getByRole('button', { name: 'Kendin Anlat' })).toHaveAttribute('aria-current', 'page')
   })
 
   test('an old address is rewritten in the address bar and lands on the new tab', async () => {
@@ -56,11 +56,11 @@ describe('ders kabuğu', () => {
     expect(await topTab('Alıştırma')).toHaveAttribute('aria-current', 'page')
   })
 
-  test('the side menu offers Bugün, Dersler and Sonuçlarım only', async () => {
+  test('the side menu offers Bugün, Dersler, Quiz, Sınav, Kendin Anlat and Sonuçlarım', async () => {
     open('#/dersler')
     const nav = await screen.findByRole('navigation', { name: 'Ana gezinme' })
-    expect(within(nav).getAllByRole('button').map((b) => b.getAttribute('aria-label')).slice(0, 4))
-      .toEqual(['K-not Bugün', 'Bugün', 'Dersler', 'Sonuçlarım'])
+    expect(within(nav).getAllByRole('button').map((b) => b.getAttribute('aria-label')).slice(0, 7))
+      .toEqual(['K-not Bugün', 'Bugün', 'Dersler', 'Quiz', 'Sınav', 'Kendin Anlat', 'Sonuçlarım'])
   })
 
   test('the last studied course is remembered for the general #/quiz address', async () => {

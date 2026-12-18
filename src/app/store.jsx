@@ -33,8 +33,8 @@ export function canonicalHash(hash, last = lastCourse()) {
   if (parts[0] === 'dersler' && parts[1] && TAB_ALIAS[parts[2]]) {
     return `#/dersler/${parts[1]}/${TAB_ALIAS[parts[2]]}${parts.length > 3 ? '/' + parts.slice(3).join('/') : ''}`
   }
-  if (parts.length === 1 && (parts[0] === 'quiz' || parts[0] === 'sinav')) {
-    const tab = parts[0] === 'quiz' ? 'alistirma' : 'sinav'
+  if (parts.length === 1 && (parts[0] === 'quiz' || parts[0] === 'sinav' || parts[0] === 'kendin-anlat')) {
+    const tab = parts[0] === 'quiz' ? 'alistirma' : parts[0] === 'sinav' ? 'sinav' : 'kontrol'
     return last ? `#/dersler/${last}/${tab}` : '#/dersler'
   }
   if (parts[0] === 'analitik' || parts[0] === 'analiz') return '#/sonuclar'
@@ -50,15 +50,23 @@ export function parseHash(hash) {
     const tab = COURSE_TABS.includes(parts[2]) ? parts[2] : DEFAULT_TAB
     return { section: 'courses', view: 'course', courseId: id, tab }
   }
-  if (parts[0] === 'sinav' && parts[1] === 'sec') return { section: 'courses', view: 'exams-home' }
+  if (parts[1] === 'sec' && TOOL_OF_PATH[parts[0]]) return { section: 'courses', view: 'tool-home', tool: TOOL_OF_PATH[parts[0]] }
   if (parts[0] === 'sonuclar') return { section: 'results', view: 'analytics' }
   if (parts.length === 0) return { section: 'home', view: 'home' }
   return { section: 'home', view: 'notfound' }
 }
 
+const TOOL_OF_PATH = { quiz: 'alistirma', sinav: 'sinav', 'kendin-anlat': 'kontrol' }
 const MOCK_COURSE_PATH = /^\/dersler\/(veri-yapilari|algoritmalar|veritabani|yazilim)(\/|$)/
 
-const SECTION_PATH = { home: '/', courses: '/dersler', results: '/sonuclar' }
+// Menüdeki Quiz / Sınav / Kendin Anlat girişleri önce ders seçtirir (tek ders varsa doğrudan açılır).
+const SECTION_PATH = { home: '/', courses: '/dersler', quiz: '/quiz/sec', exam: '/sinav/sec', selfcheck: '/kendin-anlat/sec', results: '/sonuclar' }
+// Ders sekmesine göre menüde hangi giriş yanar.
+export const sectionOf = (route) => {
+  if (route.view === 'course') return { alistirma: 'quiz', sinav: 'exam', kontrol: 'selfcheck' }[route.tab] || 'courses'
+  if (route.view === 'tool-home') return { alistirma: 'quiz', sinav: 'exam', kontrol: 'selfcheck' }[route.tool]
+  return route.section
+}
 export const pathFor = (section) => SECTION_PATH[section]
 
 // Gezinme dışında paylaşılan durum yok: dersler, materyaller ve yanıtlar gerçek API'den gelir (src/api).
