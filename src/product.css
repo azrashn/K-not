@@ -515,6 +515,12 @@
   font-size: 14px;
   margin: 15px 0 20px;
 }
+.key-points ol { display: grid; gap: 10px; margin: 10px 0 20px; padding: 0; list-style: none; }
+.key-points li { padding: 10px; border: 1px solid var(--color-line); border-radius: 10px; }
+.key-points blockquote { margin: 6px 0 8px; overflow-wrap: anywhere; }
+.key-points li > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.key-points button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--color-line-strong); border-radius: 6px; background: var(--color-sheet); color: var(--color-ink); font-size: 14px; cursor: pointer; }
+.key-points button[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-tint); color: var(--color-accent); font-weight: 600; }
 .quiz-verdict {
   display: inline-flex;
   align-items: center;
@@ -1637,6 +1643,7 @@
   background: var(--color-surface);
 }
 .exam-list .resume-row {
+  flex-wrap: wrap;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -1968,6 +1975,12 @@
   border-color: var(--color-accent);
   color: var(--color-accent-deep);
 }
+/* Kind and count side by side, above the topic hints: both stay above the sticky button at 1280×720. */
+.quiz-count-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 12px;
+}
 .quiz-actions {
   display: flex;
   align-items: center;
@@ -1981,6 +1994,10 @@
   cursor: pointer;
   font-size: 14px;
   font-weight: 550;
+}
+/* <small> alone would be 11.2px; the smallest label size is 12px. */
+.quiz-layout small {
+  font-size: 12px;
 }
 .quiz-advanced summary small {
   display: block;

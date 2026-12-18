@@ -151,8 +151,14 @@ test('removing a style and an exam calls the server', async () => {
   api.exams.mockResolvedValue([{ ...ready, questions: undefined }])
   render(<CourseExams courseId="c" />)
   await user.click(await screen.findByRole('button', { name: 'Stili sil' }))
+  expect(api.deleteExamStyle).not.toHaveBeenCalled() // asked first
+  await user.click(screen.getByRole('button', { name: 'Evet, sil' }))
   expect(api.deleteExamStyle).toHaveBeenCalledWith('c', style.id)
   await user.click(await screen.findByRole('button', { name: /sınavını sil/ }))
+  await user.click(screen.getByRole('button', { name: 'Vazgeç' }))
+  expect(api.deleteExam).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: /sınavını sil/ }))
+  await user.click(screen.getByRole('button', { name: 'Evet, sil' }))
   expect(api.deleteExam).toHaveBeenCalledWith('c', 'x1')
 })
 
@@ -237,6 +243,7 @@ describe('choosing several past exams', () => {
     render(<CourseExams courseId="c" />)
     await screen.findByRole('checkbox', { name: /Final 2025/ })
     await user.click(screen.getByRole('button', { name: 'Stili sil' }))
+    await user.click(screen.getByRole('button', { name: 'Evet, sil' }))
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Final 2025/ })).toBeNull())
     expect(screen.getByRole('button', { name: 'Sınavı hazırla' })).toBeDisabled()
   })

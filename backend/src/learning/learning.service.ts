@@ -11,6 +11,7 @@ import { validSourceCompletion } from "./quiz-validation";
 import { quizHistoryItem } from "./quiz-history";
 import { buildExamProfile, examStyleHint, ExamProfile } from "./exam-style";
 import { matchAnswer, rubricCoverage, rubricTerms } from "./answer-match";
+import { openKeyPoints } from "./open-key-points";
 import { findQuizSources } from "./quiz-sources";
 import { publicQuiz } from "./quiz-public";
 import { QuizGenerator } from "./quiz-generator";
@@ -390,6 +391,8 @@ export class LearningService {
           : data.expected,
       quote: data.quote,
       source: data.source,
+      // Open answers are never graded: the student marks these source sentences (not stored).
+      key_points: reflection ? openKeyPoints(data.source?.text ?? "", data.quote ?? "", data.question ?? "") : null,
       explanation: data.explanation || null,
       objective: data.objective || null,
       feedback_mode: data.quality?.feedback_mode || "MODEL_REVIEWED",

@@ -111,6 +111,18 @@ export function quizTopic(topic: string, pool: SourcePool, retrieved: string[] =
   return { label, parts };
 }
 
+/** The pool's parts that are not the topic's own, nearest first: the topic's materials before the others,
+ *  within them the pages next to the topic's pages first. */
+export function outsideParts(pool: SourcePool, own: SourcePart[]): SourcePart[] {
+  const keys = new Set(own.map((p) => p.key));
+  const materials = new Set(own.map((p) => p.material_id));
+  const other = (p: SourcePart) => Number(!materials.has(p.material_id));
+  const distance = (p: SourcePart) => Math.min(...own.map((o) => Math.abs(o.order - p.order)));
+  return pool.parts
+    .filter((p) => !keys.has(p.key))
+    .sort((a, b) => other(a) - other(b) || distance(a) - distance(b));
+}
+
 /** A pair of numbers with no common factor: stepping through n positions by `stride` visits each exactly once. */
 function coprimeStride(n: number): number {
   const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
