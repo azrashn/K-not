@@ -1982,6 +1982,10 @@
   font-size: 14px;
   font-weight: 550;
 }
+/* <small> alone would be 11.2px; the smallest label size is 12px. */
+.quiz-layout small {
+  font-size: 12px;
+}
 .quiz-advanced summary small {
   display: block;
   font-weight: 400;
