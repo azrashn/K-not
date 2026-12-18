@@ -113,11 +113,11 @@ describe('a quiz set of 2-10 questions', () => {
     expect(done.items).toHaveLength(4);
   });
 
-  test('more questions than the topic\'s sources carry: a smaller set that says so', async () => {
+  test('more questions than the topic carries: completed from the rest of the course, and said', async () => {
     const { builder } = world();
     const row = await builder.startSet(u, 'c', { topic: 'final', kind: 'OPEN', count: 5 }, 240);
-    expect(row.requested).toBe(1);
-    expect(row.note).toBe('Bu konu için kaynaklar yaklaşık 1 soruya yetiyor; 5 soru istendi.');
+    expect(row.requested).toBe(5);
+    expect(row.note).toBe('Bu konu için kaynaklar yaklaşık 1 soruya yetiyor; kalan 4 soru dersin diğer bölümlerinden soruluyor.');
   });
 
   test('one set per course at a time', async () => {

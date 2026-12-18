@@ -82,7 +82,7 @@ def test_videos_made_with_drawn_captions_are_not_served_again(tmp_path, monkeypa
     from knot_rag.lesson_video import store
 
     s = LessonVideoSettings(out_dir=tmp_path)
-    assert PIPELINE_VERSION == "lv5"
+    assert PIPELINE_VERSION == "lv6"
     page = {"material_id": "pdf_a", "version": "0" * 64, "storage_key": "documents/a/original.pdf", "page": 1,
             "label": "Notlar · s.1"}
     voice = {"provider": "piper", "voice": "v"}

@@ -28,6 +28,12 @@ const NOTES = [
   'Genişlik öncelikli arama (BFS) bir kuyruk kullanır ve düğümleri seviye seviye ziyaret eder.',
   'Derinlik öncelikli arama (DFS) bir yığın kullanır ve bir dalın sonuna kadar iner.',
   'Dijkstra algoritması negatif kenar ağırlıkları ile doğru çalışmaz; ağırlıklar eksi olmamalıdır.',
+  // A part under eight sentences carries at most two questions (question-plan.ts); the exam below needs four.
+  'BFS ağırlıksız bir grafta iki düğüm arasındaki en kısa yolu bulur.',
+  'DFS bir grafta döngü olup olmadığını denetlemek için kullanılabilir.',
+  'Dijkstra algoritması her adımda en küçük uzaklıklı düğümü seçer.',
+  'BFS ve DFS algoritmaları her düğümü en fazla bir kez ziyaret eder.',
+  'Öncelik kuyruğu Dijkstra algoritmasının daha hızlı çalışmasını sağlar.',
 ].join('\n\n')
 
 const PAST_EXAM = [
@@ -80,6 +86,7 @@ async function main() {
 
     await step('exams have their own menu entry, separate from Quiz', async () => {
       await page.goto(`${web}/#/dersler/${courseId}/alistirma`)
+      await page.getByRole('heading', { name: 'Alıştırmalar', exact: true }).first().waitFor()
       check(!(await page.getByRole('button', { name: 'Sınav hazırla →' }).count()), 'the quiz page must not hold the exam builder any more')
       await page.getByRole('button', { name: 'Sınav', exact: true }).first().click()
       await page.getByRole('heading', { name: 'Sınavlar' }).first().waitFor()
@@ -110,7 +117,7 @@ async function main() {
       const created = page.waitForResponse((r) => r.url().endsWith(`/courses/${courseId}/exams`) && r.request().method() === 'POST')
       await page.getByRole('button', { name: 'Sınavı hazırla' }).click()
       examId = (await (await created).json()).id
-      await page.getByRole('status').filter({ hasText: /Hazır · 4\/4 soru/ }).waitFor({ timeout: 120_000 })
+      await page.getByRole('status').filter({ hasText: /Hazır · 4\/4 soru/ }).waitFor({ timeout: 60_000 })
       await shot('02-exam')
       const questions = await page.locator('.exam-questions > li').count()
       check(questions === 4, `expected 4 questions, saw ${questions}`)
@@ -122,9 +129,9 @@ async function main() {
         check(/Genişlik|Derinlik|Dijkstra/.test(c.evidence[0].text), `evidence is not from the notes: ${c.evidence[0].text.slice(0, 60)}`)
       }
       if (quizEngine === 'v2') {
-        // v2 asks the questions of one topic together: 4 questions over 3 topics → 3 requests.
+        // v2 asks questions that share a topic and a source part together: never one request per question.
         check(calls.quiz.every((c) => Array.isArray(c.items) && !('kind' in c)), 'v2 engine must send item lists')
-        check(calls.quiz.length === 3, `model boundary saw ${calls.quiz.length} requests, expected one per topic`)
+        check(calls.quiz.length >= 1 && calls.quiz.length <= 3, `model boundary saw ${calls.quiz.length} requests for 3 topics`)
         const items = calls.quiz.flatMap((c) => c.items)
         const kinds = items.map((i) => i.kind).sort()
         check(kinds.join() === 'MULTIPLE_CHOICE,OPEN,SHORT_ANSWER,TRUE_FALSE', `kinds follow the past exam: ${kinds}`)
@@ -167,7 +174,7 @@ async function main() {
       const bytes = readFileSync(pdf)
       check(bytes.subarray(0, 5).toString() === '%PDF-', 'PDF was not produced')
       // The PDF itself must contain the exam: read its text back.
-      const py = spawnSync(process.env.PYTHON || 'python3', ['-I', '-c', 'import sys;from pypdf import PdfReader;print("\\n".join(p.extract_text() or "" for p in PdfReader(sys.argv[1]).pages))', pdf], { encoding: 'utf8' })
+      const py = spawnSync(process.env.PYTHON || 'python3', ['-I', '-X', 'utf8', '-c', 'import sys;from pypdf import PdfReader;print("\\n".join(p.extract_text() or "" for p in PdfReader(sys.argv[1]).pages))', pdf], { encoding: 'utf8' })
       const pdfText = py.stdout || ''
       // pypdf splits Turkish diacritics from their letters, so match ASCII-only parts of each line.
       check(/Final 2025/.test(pdfText) && (pdfText.match(/konusunda/g) || []).length >= 4 && /hangisidir/.test(pdfText), `PDF text lacks the exam: "${pdfText.slice(0, 160)}" ${py.stderr.slice(-200)}`)
@@ -175,28 +182,29 @@ async function main() {
       // pypdf reads the absolutely positioned number after its question text: "...(OPEN)1."
       check([1, 2, 3].every((n) => new RegExp(`(^|[^\\d])${n}\\.(\\s|$)`).test(pdfText)), `PDF questions must be numbered 1., 2., 3.: "${pdfText.slice(0, 260)}"`)
       check(/Cevap anahtarı/.test(pdfText) && /Kuyruk/.test(pdfText), 'PDF must contain the answer key that was requested')
-      check(!/Sınav hazırla|Dosyayı oku|Bu soruyu çöz|Çıkış yap|Ana Sayfa/.test(pdfText), 'PDF must not contain page controls')
+      check(!/Sınav hazırla|Dosyayı oku|Bu soruyu çöz|Burada çöz|Çıkış yap|Ana Sayfa/.test(pdfText), 'PDF must not contain page controls')
       check(await page.locator('.exam-print-root').count() === 0, 'the print copy must be removed after printing')
     })
 
-    await step('a question can be solved and answered, with feedback', async () => {
-      await page.getByRole('button', { name: 'Bu soruyu çöz' }).first().click()
-      await page.getByRole('heading', { name: 'Alıştırmalar', exact: true }).waitFor()
-      await page.locator('.quiz-question').waitFor()
-      await shot('03-solve')
+    await step('a question can be solved on the exam screen, with feedback', async () => {
+      await page.getByRole('button', { name: 'Burada çöz' }).first().click()
+      const solve = page.locator('.exam-answer').first()
       // The exam interleaves kinds; answer whichever kind came first.
-      const option = page.locator('.quiz-question input[type=radio]').first()
+      const option = solve.locator('input[type=radio]').first()
       if (await option.count()) await option.check()
-      else await page.locator('.quiz-question textarea, .quiz-question input[type=text]').first().fill('Kuyruk kullanılır ve seviye seviye gezilir.')
-      await page.getByRole('button', { name: 'Yanıtı değerlendir' }).click()
-      await page.locator('.quiz-question').getByText(/kaydedildi|Kaynağı aç|kaynak/i).first().waitFor({ timeout: 30_000 })
+      else await solve.locator('textarea').fill('Kuyruk kullanılır ve seviye seviye gezilir.')
+      await shot('03-solve')
+      await solve.getByRole('button', { name: 'Yanıtı değerlendir' }).click()
+      await solve.getByRole('region', { name: 'Sınav sorusu geri bildirimi' }).waitFor({ timeout: 30_000 })
       await shot('04-feedback')
+      await page.goto(`${web}/#/dersler/${courseId}/quiz`)
+      await page.locator('form.product-form').first().waitFor()
     })
 
     await step('multiple-choice options keep the radio beside its text (it must not stretch across the card)', async () => {
       // The same markup the quiz page renders for multiple-choice and true/false questions, inside the real form styles.
       const m = await page.evaluate(() => {
-        const form = document.querySelector('.quiz-question form.product-form') || document.querySelector('form.product-form')
+        const form = document.querySelector('form.product-form')
         const host = document.createElement('div')
         host.innerHTML = '<label class="quiz-option"><input type="radio" name="probe"><span>Java, 1990 larin basinda Sun Microsystems te gelistirildi.</span></label>'
         form.appendChild(host)
@@ -211,11 +219,13 @@ async function main() {
     })
 
     await step('practice history separates answered from waiting questions', async () => {
-      await page.getByText(/soru ·/).first().waitFor()
+      // Exam questions are kept apart from practice history, so prepare one practice question first.
+      await page.getByRole('button', { name: 'Alıştırma hazırla' }).click()
+      await page.getByText(/soru ·/).first().waitFor({ timeout: 60_000 })
       const summary = await page.getByText(/soru ·.*yanıt bekliyor/).first().innerText()
       check(/yanıtlandı/.test(summary), `summary: ${summary}`)
       await page.getByRole('button', { name: 'Yanıt bekleyen' }).click()
-      const rows = await page.locator('.resume-row').filter({ hasText: 'Yanıt bekliyor' }).count()
+      const rows = await page.locator('.resume-item').filter({ hasText: 'Yanıt bekliyor' }).count()
       check(rows >= 1, 'unanswered questions must be listed')
     })
 
@@ -226,8 +236,8 @@ async function main() {
       await page.getByLabel('Soru sayısı').fill('2')
       await page.getByLabel('Konular').fill('Nothing')
       await page.getByRole('button', { name: 'Sınavı hazırla' }).click()
-      await page.getByRole('status').filter({ hasText: /Hazırlanamadı/ }).waitFor({ timeout: 60_000 })
-      await page.getByText(/kaynaklara dayalı soru hazırlanamadı/).waitFor()
+      // Refused before any question is written; the message stands next to the form that caused it.
+      await page.getByRole('form', { name: 'Yeni sınav hazırla' }).getByRole('alert').filter({ hasText: /bulunamadı/ }).waitFor({ timeout: 30_000 })
       await shot('05-failed')
     })
 
@@ -261,7 +271,7 @@ async function main() {
       const limits = await apiJson('/limits')
       check(limits.status === 200 && limits.body.study_file_bytes === 20 * 1024 * 1024, `limits: ${JSON.stringify(limits.body)}`)
       await page.getByText('+ Ekle', { exact: true }).click() // the upload area sits in a collapsible "+ Ekle"
-      await page.getByText('PPTX ve TXT: 20 MB').waitFor()
+      await page.getByText('PPTX ve TXT en fazla 20 MB').waitFor()
     })
 
     await step('practice form: the main action is visible and reachable by keyboard at 1280×720', async () => {
@@ -273,9 +283,13 @@ async function main() {
       check(box && box.y + box.height <= 720, `button bottom at ${box && box.y + box.height}px`)
       await page.getByLabel('Konu', { exact: true }).fill('BFS')
       await page.getByLabel('Soru türü').focus()
-      await page.keyboard.press('Tab')
-      const focused = await page.evaluate(() => document.activeElement?.textContent?.trim())
-      check(focused === 'Alıştırma hazırla', `Tab from the kind selector reached "${focused}"`)
+      // The count, the difficulty and the source chips sit between the kind selector and the button.
+      let focused = ''
+      for (let i = 0; i < 8 && focused !== 'Alıştırma hazırla'; i++) {
+        await page.keyboard.press('Tab')
+        focused = await page.evaluate(() => document.activeElement?.textContent?.trim())
+      }
+      check(focused === 'Alıştırma hazırla', `Tab from the kind selector did not reach the button, stopped at "${focused}"`)
       await page.setViewportSize({ width: 1440, height: 900 })
     })
 
@@ -286,6 +300,7 @@ async function main() {
       ['study screen with a material', async () => { await page.getByRole('button', { name: 'Birlikte öğren' }).click(); await page.getByRole('tab', { name: 'Özet' }).click(); await page.getByRole('region', { name: 'Kaynaklı özet' }).waitFor() }],
       ['practice page', async () => { await page.goto(`${web}/#/dersler/${courseId}/quiz`); await page.getByLabel('Konu', { exact: true }).waitFor() }],
       ['exam builder with an exam', async () => { await page.goto(`${web}/#/dersler/${courseId}/sinavlar`); await page.getByRole('button', { name: /yeni sınav/ }).first().click(); await page.locator('.exam-sheet').waitFor() }],
+      ['exam with a question open for solving', async () => { await page.getByRole('button', { name: 'Burada çöz' }).first().click(); await page.locator('.exam-answer').first().waitFor() }],
     ]
     for (const [name, open] of screens) {
       await step(`accessibility: ${name}`, async () => {

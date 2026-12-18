@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/endpoints";
+import { useShellCourse } from "../../app/shell-context";
 import { videoErrorText } from "../../lib/video";
 import { uploadProblem } from "../../lib/upload-check";
 
 // Ders ve materyal listesi: yükleme, bağlantı ekleme, işleme durumunun yenilenmesi.
 export function useMaterials({ courseId, limits, setError, setSelected, activeRequest, previewRequest }) {
-  const [course, setCourse] = useState(null),
+  // Ders kabuğunda ders verisi kabuktan gelir; burada yalnız materyal listesi istenir.
+  const shell = useShellCourse();
+  const inShell = Boolean(shell);
+  const [ownCourse, setCourse] = useState(null),
     [materials, setMaterials] = useState([]);
+  const course = inShell ? (shell.data?.id === courseId ? shell.data : null) : ownCourse;
   const [uploading, setUploading] = useState(false);
   // Ders yoksa ya da öğrenci üye değilse çalışma alanı hiç çizilmez (soru kutusu, yükleme yok).
   const [missing, setMissing] = useState(false);
@@ -15,13 +20,14 @@ export function useMaterials({ courseId, limits, setError, setSelected, activeRe
     [link, setLink] = useState(""),
     [linkBusy, setLinkBusy] = useState(false);
   // Sekme başlığı dersin adını söyler (App yalnız sayfa türünü bilir).
+  // Kabukta başlığı kabuk yazar ("Çalış · Ders").
   useEffect(() => {
-    if (course?.name) document.title = `${course.name} — K-not`;
-  }, [course?.name]);
+    if (!inShell && course?.name) document.title = `${course.name} — K-not`;
+  }, [inShell, course?.name]);
   const refresh = useCallback(
     async (signal) => {
       const [c, m] = await Promise.all([
-        api.course(courseId, signal),
+        inShell ? null : api.course(courseId, signal),
         api.knowledgeMaterials(courseId, signal),
       ]);
       if (!signal?.aborted) {
@@ -32,7 +38,7 @@ export function useMaterials({ courseId, limits, setError, setSelected, activeRe
         setLoading(false);
       }
     },
-    [courseId],
+    [courseId, inShell],
   );
   useEffect(() => {
     const abort = new AbortController();

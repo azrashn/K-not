@@ -18,7 +18,7 @@ import { planQuestions, quizItems, type QuestionPlan, type QuizKindChoice } from
 import { RepeatGuard } from "./repeat-guard";
 import { runInBackground, startNote } from "./set-runner";
 import { loadPool, type SourcePool } from "./source-pool";
-import { mixedTopics, quizTopic } from "./topic-planner";
+import { mixedTopics, outsideParts, quizTopic } from "./topic-planner";
 
 export const NOTHING_TO_ASK = "Bu konuda soru hazırlamaya uygun kaynak metni bulunamadı.";
 export const NOT_WATCHED =
@@ -82,7 +82,10 @@ export class QuizBuilder {
     const pool = await loadPool(
       this.knowledge, u, c, { scope: b.scope, material_id: b.material_id, watched_only: b.watched_only }, this.policy, eligible,
     );
-    const plan = planQuestions(items, blank ? mixedTopics(pool) : [quizTopic(b.topic, pool, retrieved)], !blank);
+    const topic = blank ? null : quizTopic(b.topic, pool, retrieved);
+    // A set the topic cannot carry is completed from the rest of the course; a single question stays on topic.
+    const plan = planQuestions(items, topic ? [topic] : mixedTopics(pool), Boolean(topic),
+      topic ? outsideParts(pool, topic.parts) : []);
     if (!plan.slots.length) throw new ApiError("VALIDATION_ERROR", NOTHING_TO_ASK);
     return { pool, plan };
   }
@@ -93,6 +96,7 @@ export class QuizBuilder {
     const result = await runPlan(plan, {
       generator: this.generator, user: u, course: c, scope: b.scope, styleHint: b.styleHint ?? null,
       difficulty: b.difficulty, budgetSeconds, guard: new RepeatGuard(), maxTries: 1, purpose: "PRACTICE",
+      askedTopic: String(b.topic ?? "").trim() || undefined,
     });
     const made = result.produced[0];
     if (!made) {
@@ -121,7 +125,7 @@ export class QuizBuilder {
         purpose: "PRACTICE",
         title: topic,
         status: "GENERATING",
-        requested: plan.slots.length,
+        requested: plan.requested, // what the student asked for, not what the sources could be planned for
         topics: [topic],
         items: [],
         failures: [],
@@ -133,6 +137,7 @@ export class QuizBuilder {
       run: {
         generator: this.generator, user: u, course: c, scope: b.scope, styleHint: b.styleHint ?? null,
         difficulty: b.difficulty, budgetSeconds, guard: new RepeatGuard(), purpose: "PRACTICE",
+        askedTopic: String(b.topic ?? "").trim() || undefined,
         // Kısa yanıt / boşluk doldurmada kaynakta temellenmeyen sorular reddedilir; eksik kalan soru için
         // önce yedek parçalarla, sonra sıradaki parçalarla yeniden denenir (tek soruda bekleme süresi yüzünden
         // 1 deneme kalır).

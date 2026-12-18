@@ -52,6 +52,12 @@ export class RepeatGuard {
     return this.keys.has(quoteKey(quote));
   }
 
+  /** How many of the used sentences are in this text. */
+  usedIn(text: string): number {
+    const all = quoteKey(text);
+    return [...this.keys].filter((k) => all.includes(k)).length;
+  }
+
   /** Records an accepted question. */
   accept(stem: string, quote: string | string[]): void {
     this.stems.push(stem);
