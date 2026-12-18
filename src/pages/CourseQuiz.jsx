@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import RichText, { RichInline } from "../components/RichText";
+import KeyPoints from "../components/KeyPoints";
 import { api } from "../api/endpoints";
 import { useResource } from "../hooks/useApi";
 import { useApp } from "../app/store";
@@ -837,7 +838,9 @@ export default function CourseQuiz({ courseId }) {
                       Kaynak: {[result.source.title, locationLabel(result.source.location)].filter(Boolean).join(" · ")}
                     </p>
                   )}
-                  {!result.matching && <blockquote>{result.quote}</blockquote>}
+                  {result.key_points?.length ? (
+                    <KeyPoints key={result.id} points={result.key_points} />
+                  ) : !result.matching && <blockquote>{result.quote}</blockquote>}
                   <div className="product-actions">
                     {quizSet && setIndex + 1 < setQuestions.length && (
                       <Btn onClick={() => openSetQuestion(setIndex + 1)}>

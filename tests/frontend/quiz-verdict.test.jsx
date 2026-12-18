@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CourseQuiz from '../../src/pages/CourseQuiz'
 import { api } from '../../src/api/endpoints'
@@ -66,4 +66,19 @@ test('after answering, the source and its page are named above the quote', async
   api.answerQuiz.mockResolvedValue({ ...base, score: 0, source: { title: 'Ağ notu', location: { kind: 'page', page: 7 } } })
   await answer(user, 'False')
   expect(await screen.findByText('Kaynak: Ağ notu · Sayfa 7')).toBeInTheDocument()
+})
+
+test('an open answer is compared by the student: source sentences with marks, no verdict', async () => {
+  const user = userEvent.setup()
+  api.answerQuiz.mockResolvedValue({ ...base, id: 'a1', score: null, expected: null, key_points: ['Birinci kaynak cümlesi.', 'İkinci kaynak cümlesi.'] })
+  await answer(user, 'True')
+  const first = await screen.findByRole('group', { name: '1. cümle için işaretin' })
+  expect(screen.getByRole('group', { name: '2. cümle için işaretin' })).toBeInTheDocument()
+  const said = within(first).getByRole('button', { name: 'Söyledim' })
+  await user.click(said)
+  expect(said).toHaveAttribute('aria-pressed', 'true')
+  await user.click(within(first).getByRole('button', { name: 'Eksik kaldı' }))
+  expect(said).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.queryByText(base.quote)).toBeNull()
+  expect(screen.queryByText('DOĞRU')).toBeNull()
 })
