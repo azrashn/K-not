@@ -27,7 +27,7 @@ from pydantic import Field
 
 from knot_rag import quiz_checks as qc
 from knot_rag.distractors import engine as distractor_engine
-from knot_rag.distractors import usable_option
+from knot_rag.distractors import is_acronym, usable_option
 from knot_rag.generation.providers.base import (
     LLMRequest,
     ProviderError,
@@ -764,16 +764,35 @@ def with_course_distractors(draft, engine, sources: list[dict]):
         key = qc.canonical(answer)
         options = list(options)
         for i, option in enumerate(options):
-            if qc.canonical(option) == key or _NUMBER_WORD.search(option.lower()):
+            if qc.canonical(option) == key:
+                continue
+            if _NUMBER_WORD.search(option.lower()):
+                options[i] = _number_option(option, answer, course)
                 continue
             invented = not all(stem_in(stem(tok), course) for tok in content_tokens(option))
             # A verb form or a cut piece of a sentence ("kaçınılmazdır", "indekslerine") is not an answer.
-            if not found or not (invented or not usable_option(option)):
+            other_type = is_acronym(answer) and not is_acronym(option)
+            if not found or not (invented or other_type or not usable_option(option)):
                 continue
             options[i] = found.pop(0)
         draft = {**draft, "options": options}
     model_spares = [s for s in draft.get("spare_options") or [] if isinstance(s, str)]
     return {**draft, "spare_options": found + model_spares}
+
+
+_DIGIT_NAMES = frozenset("bir iki üç dört beş altı yedi sekiz dokuz on yüz bin yarı kat çeyrek".split())
+
+
+def _number_option(option: str, answer: str, course: set) -> str:
+    """"beş yinelenen onitur" beside "üç yinelenen onay": when a numeric option holds a word the course never
+    uses, the answer's own words are written after its number."""
+    words, key = option.split(), answer.split()
+    if len(words) != len(key) or len(words) < 2 or not (_NUMBER_WORD.search(words[0].lower())
+                                                        and _NUMBER_WORD.search(key[0].lower())):
+        return option
+    # _NUMBER_WORD also takes words that only start like a number ("onay", "onitur"): whole words here.
+    rest = [t for t in content_tokens(" ".join(words[1:])) if t not in _DIGIT_NAMES and not t.isdigit()]
+    return option if all(stem_in(stem(t), course) for t in rest) else " ".join([words[0], *key[1:]])
 
 
 _NUMBER_WORD = re.compile(r"\d|\b(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yüz|bin|yarı|kat|çeyrek)\w*\b")

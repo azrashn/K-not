@@ -48,7 +48,9 @@ _SUFFIXES = sorted("nda nde da de ta te ndan nden dan den tan ten nın nin nun n
                    "ya ye sı si su sü".split(), key=len, reverse=True)
 # A word that ends like a verb or a verb form ("tutulur", "yapılmalıdır", "aştığında", "düşmesidir").
 _VERB_END = re.compile(r"(?:[dt][ıiuü]r|m[ae]l[ıi]d[ıi]r|d[ıiuü][ğk][ıiuü]nda|m[ae]s[ıi]d[ıi]r|[ae]r[ae]k|"
-                       r"[ıiuü]r|[ae]r|m[ae]k|d[ıiuü]|t[ıiuü]|y[ae]n|[ıiuü]p)$")
+                       r"[ıiuü]r|[ae]r|m[ae]k|d[ıiuü]|t[ıiuü]|y[ae]n|[ıiuü]p|[ıiuü]nc[ae])$")
+# "TCP", "NAT", "IPv6": a protocol or system name. It is answered only by another one.
+_ACRONYM = re.compile(r"(?<!\w)[A-ZÇĞİÖŞÜ]{2,6}(?:v\d)?(?!\w)")
 _ADJECTIVE_END = ("sal", "sel", "lı", "li", "lu", "lü", "sız", "siz", "suz", "süz")
 _SEGMENT = re.compile(r"[.,;:!?()\[\]{}\n=/\"“”'’]+")
 _WORD = re.compile(r"[^\W\d_]+")
@@ -66,7 +68,7 @@ def _upper_first(text: str) -> str:
 # Endings that make a form unusable as an option on its own: genitive ("yapılarının"), plural possessive
 # ("anahtarları"), a lone word in the accusative or possessive ("eşiği", "harfleri"). A compound's head may
 # keep its possessive ("tablo boyutu").
-_OBLIQUE_END = ("nın", "nin", "nun", "nün", "ları", "leri")
+_OBLIQUE_END = ("nın", "nin", "nun", "nün", "ları", "leri", "ını", "ini", "unu", "ünü")
 _LONE_OBLIQUE_END = ("ğı", "ği", "ğu", "ğü", "sı", "si", "su", "sü", "yı", "yi", "yu", "yü", "ını", "ini", "nı", "ni", "nu", "nü")
 
 
@@ -113,12 +115,23 @@ def terms(texts: list[str]) -> list[str]:
                     if any(_inflected(w) and not w.endswith(("lı", "li", "lu", "lü", "sal", "sel"))
                            for w in lowered[:-1]):
                         continue
+                    # "pencere doğrusal" is a noun cut off from what follows its adjective.
+                    if n > 1 and lowered[-1].endswith(("sal", "sel")):
+                        continue
                     if _VERB_END.search(lowered[-1]) and len(lowered[-1]) <= 12:
                         continue
                     out.setdefault(" ".join(lowered), " ".join(gram))
                     if len(out) >= MAX_TERMS:
                         return list(out.values())
     return list(out.values())
+
+
+def is_acronym(text: str) -> bool:
+    return bool(_ACRONYM.fullmatch(text.strip()))
+
+
+def acronyms(texts: list[str]) -> list[str]:
+    return list(dict.fromkeys(m for text in texts for m in _ACRONYM.findall(text)))
 
 
 def forms(term: str) -> list[str]:
@@ -241,7 +254,8 @@ class MaskedLMDistractors:
             started = time.monotonic()
             taken = {_stem(w) for w in _WORD.findall(f"{sentence} {answer} {question}")}
             size = len(answer.split())
-            pool = [t for t in terms(texts)
+            # terms() leaves short words out, so "UDP" would be answered with words like "pencere".
+            pool = [t for t in (acronyms(texts) if is_acronym(answer) else terms(texts))
                     if abs(len(t.split()) - size) <= 1 and not any(_stem(w) in taken for w in t.split())]
             if not pool:
                 return []
@@ -253,7 +267,7 @@ class MaskedLMDistractors:
             scored = []
             closeness = dict(zip(pool, similarity))
             for term in near:
-                options = [_with_case(x, original) for x in forms(term) if _bare(x)]
+                options = [term] if is_acronym(term) else [_with_case(x, original) for x in forms(term) if _bare(x)]
                 if not options:
                     continue
                 fit, form = max(((self._fit(sentence[:start] + f + sentence[end:], start, start + len(f)), f)
@@ -266,7 +280,7 @@ class MaskedLMDistractors:
                 if stems & seen:  # "zincirleme yöntemi" after "zincirleme": one concept, one option
                     continue
                 seen |= stems
-                out.append(_with_case(form, answer))
+                out.append(form if is_acronym(form) else _with_case(form, answer))
                 if len(out) == k:
                     break
             log.info("distractors pool=%s scored=%s chosen=%s seconds=%.2f", len(pool), len(near), len(out),
@@ -294,13 +308,16 @@ def usable_option(option: str) -> bool:
     if not words or len(words) > 4:
         return True  # long options are judged by the other checks
     last = _lower(words[-1])
-    if last in _STOP or _OPTION_VERB_END.search(last):
+    if last in _STOP or _OPTION_VERB_END.search(last) or (_CONVERB_END.search(last) and last != "düşünce"):
         return False
     return _bare(" ".join(words))
 
 
 # Verb endings only (not the plural "-ler", not a possessive "-u"): "-dır", "-maz", "-ır/-ar", "-yor".
 _OPTION_VERB_END = re.compile(r"(?:[dt][ıiuü]r|m[ae]z|[^l\W][ae]r|[ıiuü]r|yor)$")
+
+
+_CONVERB_END = re.compile(r"[ıiuü]nc[ae]$")  # "ulaşınca"
 
 
 _ENGINE: MaskedLMDistractors | None = None
