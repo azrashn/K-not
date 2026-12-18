@@ -78,16 +78,23 @@ const V2_STEM = {
 /** The same deterministic writer for the v2 engine contract (ai-service quiz_engine.py):
  *  { questions: [...], failures: [...] } for the requested items. A topic named "Nothing" fails every
  *  item with a reason code, as a real model whose answer has no ground in the source would. */
+/** How many questions already quoted each evidence text (one stack per process). */
+const quoteUse = new Map()
 export function scriptedQuizV2(body) {
   const items = body.items ?? []
   if (String(body.topic).includes('Nothing'))
     return { engine: 'v2', pipeline_version: 'single-call-v1', questions: [], timing: {},
       failures: items.map((it, slot) => ({ slot, kind: it.kind, variant: it.variant ?? null, code: 'ANSWER_NOT_IN_SOURCE', detail: 'scripted', attempts: 2, seconds: 0 })) }
   const text = body.evidence?.[0]?.text ?? ''
-  const quote = text.slice(0, Math.min(text.length, 160)).trim()
-  const firstWords = quote.split(/\s+/).slice(0, 2).join(' ')
+  // Every question quotes a different whole sentence of the part (the backend refuses a second question that
+  // rests on a sentence another one already used, also across requests): the next unused sentence of this text.
+  const sentences = text.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter((x) => x.length >= 20)
   const questions = items.map((it, slot) => {
     const kind = it.kind
+    const used = quoteUse.get(text) ?? 0
+    quoteUse.set(text, used + 1)
+    const quote = sentences.length ? sentences[used % sentences.length] : text.slice(0, Math.min(text.length, 160)).trim()
+    const firstWords = quote.split(/\s+/).slice(0, 2).join(' ')
     const cloze = kind === 'CLOZE'
     return {
       slot, kind, ...(it.variant ? { variant: it.variant } : {}),
