@@ -7,6 +7,7 @@ import { MobileBar } from "../components/PageBits";
 import { useHeadingTag } from "../app/shell-context";
 import { PageTitle, EmptyState } from "../components/ProductUI";
 import { videoErrorText } from "../lib/video";
+import ExamAnswer from "../components/ExamAnswer";
 import { describeExamAsks, describeExamStyle, examStyleProblem } from "../lib/exam-style";
 import { DIFFICULTY_CHOICES, DIFFICULTY_NOTE, HARD_NOTE } from "../lib/difficulty";
 import {
@@ -18,6 +19,8 @@ import {
 // outside the app shell (the shell clips content to the window, which would cut the paper).
 function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
   const sections = examSections(exam.questions);
+  // Which questions are open for solving in place (screen only).
+  const [solving, setSolving] = useState({});
   // The key follows the paper's order, not the order the questions were written in.
   const H = useHeadingTag();
   const order = new Map(sections.flatMap((sec) => sec.items).map((q, i) => [q.id, i]));
@@ -54,25 +57,26 @@ function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
                       {q.question}
                       <span className="exam-points" aria-hidden="true">( ___ puan)</span>
                     </p>
-                    {q.options?.length > 0 && (
+                    {q.options?.length > 0 && !(solving[q.id] && !printOnly) && (
                       <ul className="exam-options">
                         {q.options.map((o, i) => (
                           <li key={i}>{OPTION_LETTERS[i]}) {o}</li>
                         ))}
                       </ul>
                     )}
-                    {!q.options?.length && (
+                    {!q.options?.length && !(solving[q.id] && !printOnly) && (
                       <div className="exam-lines" aria-hidden="true"><i /><i /></div>
                     )}
                     {!printOnly && (
                       <p className="exam-meta">
                         <span className="source-badge">{KIND_LABELS[q.kind] || q.kind}</span>
                         {q.source?.title && <span className="source-badge"> · {q.source.title}</span>}
-                        <button type="button" className="product-link" onClick={() => navigate(`/dersler/${courseId}/alistirma`, { quizId: q.id })}>
-                          Bu soruyu çöz
+                        <button type="button" className="product-link" aria-expanded={Boolean(solving[q.id])} onClick={() => setSolving((s) => ({ ...s, [q.id]: !s[q.id] }))}>
+                          {solving[q.id] ? "Çözümü kapat" : "Burada çöz"}
                         </button>
                       </p>
                     )}
+                    {!printOnly && solving[q.id] && <ExamAnswer courseId={courseId} question={q} navigate={navigate} />}
                   </>
                 )}
               </li>
@@ -115,6 +119,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
     [showKey, setShowKey] = useState(false),
     [printing, setPrinting] = useState(false),
     [error, setError] = useState(""),
+    [errorAt, setErrorAt] = useState("list"),
     [busy, setBusy] = useState(false);
   const [mode, setMode] = useState("file"),
     [file, setFile] = useState(null),
@@ -222,6 +227,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
   async function submitStyle(e) {
     e.preventDefault();
     setError("");
+    setErrorAt("style");
     const problem =
       mode === "file" ? fileProblem(file) : examStyleProblem({ name, text });
     if (problem) return setError(problem);
@@ -241,6 +247,8 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
 
   async function removeStyle(id) {
     setConfirming(null);
+    setError("");
+    setErrorAt("style");
     try {
       await api.deleteExamStyle(courseId, id);
       setStyles((list) => list.filter((x) => x.id !== id));
@@ -253,6 +261,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
   async function generate(e) {
     e.preventDefault();
     setError("");
+    setErrorAt("exam");
     const topics = topicsFromText(topicsText);
     const problem = examFormProblem({
       styleIds,
@@ -283,6 +292,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
 
   async function open(id) {
     setError("");
+    setErrorAt("list");
     try {
       const found = await api.exam(courseId, id);
       reveal.current = true;
@@ -296,6 +306,8 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
 
   async function removeExam(id) {
     setConfirming(null);
+    setError("");
+    setErrorAt("list");
     try {
       await api.deleteExam(courseId, id);
       setExams((list) => list.filter((x) => x.id !== id));
@@ -307,6 +319,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
 
   async function print(withKey) {
     setError("");
+    setErrorAt("list");
     try {
       if (withKey && !key) setKey(await api.examKey(courseId, exam.id));
       setShowKey(withKey);
@@ -315,6 +328,8 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
       setError(videoErrorText(err));
     }
   }
+
+  const errorIn = (place) => error && errorAt === place && <p role="alert" className="product-error">{error}</p>;
 
   return (
     <PageFrame>
@@ -366,6 +381,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                   <textarea aria-label="Sınav metni" rows={6} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
                 </label>
               )}
+              {errorIn("style")}
               <Btn type="submit" disabled={busy}>{mode === "file" ? "Dosyayı oku" : "Stili kaydet"}</Btn>
             </form>
             <p className="product-note">
@@ -465,14 +481,13 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
               Konular (satır başına bir konu, isteğe bağlı)
               <textarea aria-label="Konular" rows={3} value={topicsText} disabled={busy} placeholder="Boş bırakırsan sınavdaki sık terimler kullanılır" onChange={(e) => setTopicsText(e.target.value)} />
             </label>
+            {errorIn("exam")}
             <Btn type="submit" disabled={busy || !styleIds.length}>Sınavı hazırla</Btn>
           </form>
         </aside>
 
         <section>
-          {error && (
-            <p role="alert" className="product-error">{error}</p>
-          )}
+          {errorIn("list")}
           {exams.length > 0 && (
             <div className="exam-list" role="list" aria-label="Hazırlanan sınavlar">
               {exams.map((x) => (

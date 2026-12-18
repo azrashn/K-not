@@ -133,8 +133,14 @@ test('a question whose source was removed is not shown, and a question can be so
   render(<CourseExams courseId="c" />)
   await user.click(await screen.findByRole('button', { name: /Final 2025 — yeni sınav Hazır/ }))
   expect(await screen.findByText(/kaynağı kaldırıldı/)).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Bu soruyu çöz' }))
-  expect(nav).toHaveBeenCalledWith('/dersler/c/alistirma', { quizId: 'q1' })
+  api.answerQuiz.mockResolvedValue({ id: 'a1', score: 0, message: 'Kaynağı incele.', expected: 'Kuyruk', quote: 'Kuyruk ilk girenin ilk çıktığı yapıdır.', source: {} })
+  await user.click(screen.getByRole('button', { name: 'Burada çöz' }))
+  await user.click(screen.getByRole('radio', { name: /Yığın/ }))
+  await user.click(screen.getByRole('button', { name: 'Yanıtı değerlendir' }))
+  expect(api.answerQuiz).toHaveBeenCalledWith('c', 'q1', '0')
+  expect(await screen.findByText('✗ Yanlış')).toBeInTheDocument()
+  expect(screen.getByText('Kuyruk ilk girenin ilk çıktığı yapıdır.')).toBeInTheDocument()
+  expect(nav).not.toHaveBeenCalled()
 })
 
 test('a running exam is picked up again when the page is reopened', async () => {
@@ -222,7 +228,9 @@ describe('choosing several past exams', () => {
     render(<CourseExams courseId="c" />)
     await screen.findByRole('checkbox', { name: /Vize 2025/ })
     await user.click(screen.getByRole('button', { name: 'Sınavı hazırla' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Seçilen sınavlarda yeterli terim yok')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Seçilen sınavlarda yeterli terim yok')
+    expect(screen.getByRole('form', { name: 'Yeni sınav hazırla' })).toContainElement(alert) // next to its form
     expect(api.createExam).not.toHaveBeenCalled()
   })
 
