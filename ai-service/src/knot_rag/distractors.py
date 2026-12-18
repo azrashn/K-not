@@ -155,6 +155,8 @@ def _with_case(term: str, like: str) -> str:
     """The term written with the first-letter case of `like`."""
     if not term:
         return term
+    if is_acronym(term.split()[0]):  # "DHCP ağa" must not become "dHCP ağa"
+        return term
     first = _upper_first(term[0]) if like[:1].isupper() else _lower(term[0])
     return first + term[1:]
 

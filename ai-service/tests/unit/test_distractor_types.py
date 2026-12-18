@@ -1,4 +1,4 @@
-from knot_rag.distractors import acronyms, is_acronym, terms, usable_option
+from knot_rag.distractors import _with_case, acronyms, is_acronym, terms, usable_option
 from knot_rag.quiz_engine import with_course_distractors
 
 SOURCE = ("UDP bağlantı kurmadan veri gönderir. TCP güvenilir bir protokoldür. DNS alan adlarını çevirir. "
@@ -42,3 +42,8 @@ def test_a_term_the_draft_already_offers_is_not_put_in_twice():
     draft = {"answer": "UDP", "quote": SOURCE, "question": "Hangisi?", "options": ["UDP", "güvenilir", "TCP", "veri"]}
     out = with_course_distractors(draft, Engine(["TCP", "DNS", "NAT"]), [{"text": SOURCE}])
     assert out["options"] == ["UDP", "DNS", "TCP", "NAT"]
+
+
+def test_a_protocol_name_keeps_its_capitals():
+    assert _with_case("DHCP sunucusu", "durumsuz") == "DHCP sunucusu"
+    assert _with_case("Paket kaybı", "durumsuz") == "paket kaybı"
