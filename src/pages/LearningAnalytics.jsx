@@ -13,6 +13,20 @@ const watched = (intervals) =>
     (n, i) => n + Math.max(0, i.end_ms - i.start_ms),
     0,
   )
+function groupByDay(attempts) {
+  const map = new Map();
+  for (const a of attempts) {
+    const day = new Date(a.created_at).toLocaleDateString('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    if (!map.has(day)) map.set(day, []);
+    map.get(day).push(a);
+  }
+  return [...map.entries()];
+}
+
 export default function LearningAnalytics() {
   const { navigate } = useApp(),
     resource = useResource((signal) => api.learningOverview(signal), []),
@@ -92,43 +106,60 @@ export default function LearningAnalytics() {
                   burada görünür.
                 </EmptyState>
               ) : (
-                <div className="activity-list">
-                  {data.attempts.map((a) => (
-                    <article key={a.id}>
-                      <span
-                        className={`source-badge ${a.score === 0 ? 'needs-review' : ''}`}
-                      >
-                        {a.score === 1
-                          ? 'Eşleşti'
-                          : a.score === 0
-                            ? 'Tekrar incele'
-                            : 'Değerlendirme bekliyor'}
-                      </span>
-                      <h3>{topicOf(a)}</h3>
-                      <p>{new Date(a.created_at).toLocaleString('tr-TR')}</p>
-                      <button
-                        className="product-link"
-                        onClick={() =>
-                          navigate(`/dersler/${a.course_id}/alistirma`, {
-                            quizId: a.quiz_id,
-                          })
-                        }
-                      >
-                        Alıştırmayı aç →
-                      </button>
-                      {a.source && (
-                        <button
-                          className="product-link ml-4"
-                          onClick={() =>
-                            navigate(`/dersler/${a.course_id}/calis`, {
-                              openSource: a.source,
-                            })
-                          }
-                        >
-                          Kaynağa dön →
-                        </button>
-                      )}
-                    </article>
+                <div className="attempt-days">
+                  {groupByDay(data.attempts).map(([day, items]) => (
+                    <section key={day} className="attempt-day">
+                      <h3>{day}</h3>
+                      <ul>
+                        {items.map((a) => (
+                          <li
+                            key={a.id}
+                            data-state={
+                              a.score === 1 ? 'ok' : a.score === 0 ? 'review' : 'wait'
+                            }
+                          >
+                            <span className="attempt-state">
+                              {a.score === 1
+                                ? '✓ Eşleşti'
+                                : a.score === 0
+                                  ? '↻ Tekrar incele'
+                                  : '… Değerlendirme bekliyor'}
+                            </span>
+                            <strong>{topicOf(a)}</strong>
+                            <time>
+                              {new Date(a.created_at).toLocaleTimeString('tr-TR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </time>
+                            <span className="attempt-actions">
+                              <button
+                                className="product-link"
+                                onClick={() =>
+                                  navigate(`/dersler/${a.course_id}/alistirma`, {
+                                    quizId: a.quiz_id,
+                                  })
+                                }
+                              >
+                                Alıştırmayı aç →
+                              </button>
+                              {a.source && (
+                                <button
+                                  className="product-link"
+                                  onClick={() =>
+                                    navigate(`/dersler/${a.course_id}/calis`, {
+                                      openSource: a.source,
+                                    })
+                                  }
+                                >
+                                  Kaynağa dön →
+                                </button>
+                              )}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
                   ))}
                 </div>
               )}
