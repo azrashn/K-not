@@ -96,6 +96,7 @@ export class QuizBuilder {
     const result = await runPlan(plan, {
       generator: this.generator, user: u, course: c, scope: b.scope, styleHint: b.styleHint ?? null,
       difficulty: b.difficulty, budgetSeconds, guard: new RepeatGuard(), maxTries: 1, purpose: "PRACTICE",
+      askedTopic: String(b.topic ?? "").trim() || undefined,
     });
     const made = result.produced[0];
     if (!made) {
@@ -136,6 +137,7 @@ export class QuizBuilder {
       run: {
         generator: this.generator, user: u, course: c, scope: b.scope, styleHint: b.styleHint ?? null,
         difficulty: b.difficulty, budgetSeconds, guard: new RepeatGuard(), purpose: "PRACTICE",
+        askedTopic: String(b.topic ?? "").trim() || undefined,
         // Kısa yanıt / boşluk doldurmada kaynakta temellenmeyen sorular reddedilir; eksik kalan soru için
         // önce yedek parçalarla, sonra sıradaki parçalarla yeniden denenir (tek soruda bekleme süresi yüzünden
         // 1 deneme kalır).

@@ -696,6 +696,7 @@ export default function CourseQuiz({ courseId }) {
               )}
               <h2><RichInline text={joinWrappedLines(quiz.question)} /></h2>
               {quiz.note && <p className="product-note mb-5">{quiz.note}</p>}
+              {quiz.topic_note && <p className="quiz-source-warning mb-5" role="note">{quiz.topic_note}</p>}
               <form
                 className="product-form"
                 onSubmit={async (e) => {

@@ -8,6 +8,7 @@ import { findQuizSources, QuizScopeRequest } from "./quiz-sources";
 import { publicQuiz } from "./quiz-public";
 import { failure, QuizFailure, V2_PIPELINE } from "./quiz-failures";
 import { isDuplicateStem } from "./quiz-repeat";
+import { outsideTopic } from "./generation/topic-mention";
 import type { RepeatGuard } from "./generation/repeat-guard";
 
 export type QuizItemRequest = { kind: string; variant?: "CALCULATION" | null };
@@ -30,6 +31,8 @@ export type GenerateRequest = QuizScopeRequest & {
   /** The whole quiz's or exam's repeat guard: a stored question is recorded in it, and a stem or sentence it
    *  already holds is refused (DUPLICATE_STEM / DUPLICATE_QUOTE) before anything is stored. */
   guard?: RepeatGuard;
+  /** The topic the student wrote (not a part's label): a question whose sentence is not about it says so. */
+  askedTopic?: string;
   /** PRACTICE (default): shown in the quiz history. EXAM: a question of a generated exam. */
   purpose?: "EXAM" | "PRACTICE";
 };
@@ -170,6 +173,7 @@ export class QuizGenerator {
       const source = sources[q.source_index - 1];
       await this.knowledge.source(u, c, source.material_id, source.id);
       const { slot: _slot, ...data } = q;
+      const offTopic = Boolean(b.askedTopic) && outsideTopic(b.askedTopic!, String(source.text ?? ""), String(q.quote ?? ""));
       const row = await this.prisma.learningQuiz.create({
         data: {
           id: randomUUID(),
@@ -184,6 +188,7 @@ export class QuizGenerator {
           data: {
             ...data,
             source,
+            ...(offTopic ? { off_topic: b.askedTopic } : {}),
             scope: b.scope || { mode: b.material_id ? "active" : "course" },
             watched_only: Boolean(b.watched_only),
           },

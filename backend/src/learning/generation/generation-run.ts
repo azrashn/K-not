@@ -45,6 +45,8 @@ export type RunOptions = {
   difficulty?: Difficulty;
   budgetSeconds?: number;
   guard?: RepeatGuard;
+  /** See GenerateRequest.askedTopic. */
+  askedTopic?: string;
   /** Stored with every question: EXAM for an exam, PRACTICE (default) for a quiz. */
   purpose?: "EXAM" | "PRACTICE";
   /** 1: no retry (a single quiz question the student waits for); default MAX_TRIES. */
@@ -88,6 +90,7 @@ export async function runPlan(plan: QuestionPlan, o: RunOptions): Promise<RunRes
         sources: [partEvidence(part)],
         guard,
         purpose: o.purpose,
+        ...(o.askedTopic ? { askedTopic: o.askedTopic } : {}),
       });
     } catch (e: any) {
       if (e?.code !== "VALIDATION_ERROR") throw e;

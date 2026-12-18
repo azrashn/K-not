@@ -82,3 +82,11 @@ test('an open answer is compared by the student: source sentences with marks, no
   expect(screen.queryByText(base.quote)).toBeNull()
   expect(screen.queryByText('DOĞRU')).toBeNull()
 })
+
+test('a question from outside the written topic says so before it is answered', async () => {
+  const user = userEvent.setup()
+  api.quiz.mockResolvedValue({ ...quiz, topic_note: 'Bu sorunun dayandığı cümlenin çevresinde “taşıma” geçmiyor.' })
+  render(<CourseQuiz courseId="c" />)
+  await user.click(await screen.findByText(quiz.question, { selector: 'strong' }))
+  expect(await screen.findByRole('note')).toHaveTextContent('“taşıma” geçmiyor')
+})
