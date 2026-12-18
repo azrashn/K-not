@@ -10,6 +10,8 @@ from knot_rag.self_check import SelfCheck, self_check  # noqa: E402
 
 from knot_rag.self_check_norm import repair_ocr  # noqa: E402
 from knot_rag.self_check_synonyms import adapt  # noqa: E402
+from knot_rag.self_check_terms import material_terms  # noqa: E402
+from knot_rag.unified import Manifest  # noqa: E402
 
 
 def test_counts_do_not_get_worse(monkeypatch):
@@ -39,3 +41,10 @@ def test_not_found_names_the_words_the_sources_do_not_have(monkeypatch):
     claim = self_check(index, body, translate=lambda texts, lang: [None] * len(texts))["claims"][0]
     assert claim["label"] == "NOT_IN_SOURCE"
     assert "uydulara" in claim["missing_terms"]
+
+
+def test_terms_come_from_the_selected_materials():
+    index, material = build()
+    terms = material_terms(index, Manifest(course_id="eval-course", materials=[material]))["terms"]
+    assert "önbellek" in terms
+    assert material_terms(index, Manifest(course_id="eval-course", materials=[]))["terms"] == []

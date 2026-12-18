@@ -3217,6 +3217,15 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .self-check-badge[data-tone='no'] { color: var(--color-kopuk); border-color: var(--color-kopuk-line); background: var(--color-kopuk-tint); }
 .self-check-claim { font-size: 14px; line-height: 1.5; color: var(--color-ink); overflow-wrap: anywhere; }
 .self-check-note { margin: 6px 0 0; font-size: 14px; color: var(--color-ink-2); }
+.self-check-terms, .self-check-confidence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; color: var(--color-ink-2); }
+.self-check-confidence { margin: 8px 0 0; }
+.self-check-confidence button[aria-pressed='true'] { color: var(--color-accent); border-color: var(--color-accent); font-weight: 600; }
+.self-check-terms ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.self-check-terms li { padding: 2px 8px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-sheet); color: var(--color-ink); }
+.self-check-change { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--color-line-strong); font-size: 14px; color: var(--color-ink-2); }
+.self-check-change p { margin: 2px 0; overflow-wrap: anywhere; }
+.self-check-diff { background: none; color: var(--color-ink); font-weight: 700; text-decoration: underline; }
+.self-check-fix { margin-top: 8px; }
 .self-check-source { margin-top: 8px; }
 .self-check-source blockquote { margin: 0 0 4px; padding-left: 10px; border-left: 2px solid var(--color-line-strong); font-size: 14px; color: var(--color-ink-2); overflow-wrap: anywhere; }
 .self-check-skipped { margin-top: 12px; font-size: 14px; color: var(--color-ink-2); }

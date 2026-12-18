@@ -144,6 +144,14 @@ class SelfCheckRequest {
   material_ids?: string[];
   @IsOptional() @IsInt() @Min(0) @Max(500) offset?: number;
 }
+class SelfCheckTermsRequest {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @Matches(/^(pdf|video|file)_[A-Za-z0-9_-]{1,80}$/, { each: true })
+  material_ids?: string[];
+}
 class SelfCheckWebRequest {
   @IsString() @MinLength(1) @MaxLength(600) @Matches(/\S/) claim!: string;
 }
@@ -340,6 +348,15 @@ export class KnowledgeController {
     @Body() b: SelfCheckRequest,
   ) {
     return this.knowledge.selfCheck(u, p.courseId, b);
+  }
+  @Post("self-check/terms")
+  @HttpCode(200)
+  selfCheckTerms(
+    @CurrentUser() u: AuthUser,
+    @Param() p: IdParam.Course,
+    @Body() b: SelfCheckTermsRequest,
+  ) {
+    return this.knowledge.selfCheckTerms(u, p.courseId, b.material_ids);
   }
   @Get("self-check/readiness")
   selfCheckReadiness(@CurrentUser() u: AuthUser, @Param() p: IdParam.Course) {

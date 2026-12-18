@@ -19,7 +19,7 @@ import { TtlLru, bucketTime } from "./links-cache";
 import { correctionsDigest } from "../videos/transcript-corrections";
 import { STUDY_FILE_MAX_BYTES, mbText } from "../common/limits";
 import { boardSteps } from "../board/steps";
-import { cleanSelfCheck, cleanWebCheck } from "./self-check";
+import { cleanSelfCheck, cleanTerms, cleanWebCheck } from "./self-check";
 import { extractSummary, selectKeyPages } from "./summary-extract";
 
 const hash = (value: string) =>
@@ -693,6 +693,19 @@ export class KnowledgeService {
       r.body,
       new Map(scoped.map((m) => [m.id, { title: m.title, kind: m.kind }])),
     );
+  }
+  /** A few words of the materials the student may start writing from. Only what is already indexed is
+   *  read; a hint that cannot be fetched is simply not shown. */
+  async selfCheckTerms(user: AuthUser, course: string, materialIds?: string[]) {
+    const scoped = (await this.materials(user, course)).filter(
+      (m) => m.status === "READY" && (!materialIds?.length || materialIds.includes(m.id)),
+    );
+    if (!scoped.length) return { terms: [] };
+    const r = await this.ai.call("POST", "/api/v1/knowledge/self-check/terms", {
+      body: this.manifest(course, scoped),
+      timeoutMs: 10000,
+    });
+    return cleanTerms(r.kind === "response" && r.status === 200 ? r.body : null);
   }
   /** How many ready materials are not in the search index yet (they are prepared on first use, which can take
    *  minutes). Shown to the student while a check waits. */
