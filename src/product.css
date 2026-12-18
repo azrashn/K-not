@@ -3292,6 +3292,15 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .course-shell-tabs { scrollbar-width: none; }
 .course-shell-tabs::-webkit-scrollbar { display: none; }
 
+/* Ders kabuğunda sayfa başlığı küçülür (ders adı ve sekme zaten üstte); alıştırma formunun ana düğmesi
+   1280×720 ekranda kaydırmadan görünür kalsın diye düğme satırı panelin altında yapışık durur. */
+[data-course-shell] .product-title { padding: 16px 0 12px; }
+[data-course-shell] .product-title :is(h1, h2) { font-size: 28px; margin: 4px 0 6px; }
+[data-course-shell] .quiz-layout .quiz-actions {
+  position: sticky; bottom: 0; z-index: 1;
+  padding: 12px 0; border-top: 1px solid var(--color-hair); background: var(--color-sheet);
+}
+
 /* ── U5 · Çalışma alanı: Kaynaklar (sol) | Okuma (orta, en geniş) | Asistan (sağ) ──
    Yeni renk, süs ya da animasyon yok; yalnız yerleşim. Soru kutusu asistanın altında. */
 .learning-page .workspace-grid {
