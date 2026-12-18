@@ -138,6 +138,7 @@ export class DocumentsService {
       if (e instanceof JobConflict) throw new ApiError('JOB_ALREADY_RUNNING', 'The document is already being processed.');
       throw e;
     }
+    courseChanged(document.courseId); // FAILED → UPLOADED
     this.kickDispatch(jobId);
     const doc = await this.prisma.document.findUniqueOrThrow({ where: { id: documentId } });
     return documentDto(doc, { canDelete: true });
@@ -160,6 +161,7 @@ export class DocumentsService {
       if (e instanceof JobConflict) throw new ApiError('JOB_ALREADY_RUNNING', 'The document is already being processed.');
       throw e;
     }
+    courseChanged(document.courseId); // READY → UPLOADED
     this.log.log({ event: 'document.reindex_requested', document_id: documentId });
     this.kickDispatch(jobId);
     const doc = await this.prisma.document.findUniqueOrThrow({ where: { id: documentId } });

@@ -19,6 +19,7 @@ export function makeDoc(id: string, indexingVersion = "v1", extra: any = {}) {
 export function build() {
   const docs: any[] = [makeDoc("d1")];
   const files: any[] = [];
+  const videos: any[] = [];
   const pageText: Record<string, string> = {}; // storage key -> text of page 1
   const calls = { documentFind: 0, storageRead: 0, requireMember: 0 };
   const members = new Set(["alice", "bob"]);
@@ -28,7 +29,7 @@ export function build() {
       findMany: async () => { calls.documentFind++; return docs.filter((d) => !d.deletedAt); },
       update: async ({ where, data }: any) => Object.assign(docs.find((d) => d.id === where.id), data),
     },
-    video: { findMany: async () => [] },
+    video: { findMany: async () => [...videos] },
     studyMaterial: {
       findMany: async ({ where }: any) => files.filter((f) => f.ownerId === where.ownerId),
       create: async ({ data }: any) => { files.push({ ...data, updatedAt: new Date(0) }); return data; },
@@ -67,5 +68,5 @@ export function build() {
   (svc as any).limiter = { take: () => true };
   const ask = (user: any, active = "pdf_d1") =>
     svc.ask(user, "c1", { question: "Türev nedir?", active_material_id: active, scope: { mode: "active" }, viewport: { kind: "page", page: 1 } });
-  return { svc, docs, files, pageText, calls, members, ask };
+  return { svc, docs, files, videos, pageText, calls, members, ask };
 }

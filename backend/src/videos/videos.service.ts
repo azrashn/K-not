@@ -135,6 +135,7 @@ export class VideosService {
       if (!isUniqueViolation(e)) throw e;
       row = await this.prisma.video.findUniqueOrThrow({ where: { courseId_ownerId_contentSha256: { courseId, ownerId: user.id, contentSha256: hash } } });
     }
+    courseChanged(courseId); // the cached material list must show the new video (file upload and link import)
     return this.describe(row);
   }
   async remove(user: AuthUser, courseId: string, id: string, allowDeleting = false) {
@@ -167,6 +168,7 @@ export class VideosService {
         }
       }
       await this.prisma.video.delete({ where: { id: row.id } });
+      courseChanged(courseId);
       await this.history?.redact('video_'+row.id);
       return { deleted: true, shared_asset_retained: retained };
     });
