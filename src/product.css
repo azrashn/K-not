@@ -3544,3 +3544,16 @@ html { scrollbar-color: var(--color-line-strong) transparent; }
 input:not([type='checkbox']):not([type='radio']), textarea, select { border-color: var(--color-line); }
 input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; border-color: var(--color-accent); }
 .course-tab[aria-current='page'], .course-tabs button[aria-pressed='true'] { color: var(--color-accent-deep); }
+
+/* v2: ufak renk dokunuşları — tek mavi vurgunun açık tonları */
+:root { --color-tab: #dce9f4; --color-wash: #e7f0f5; }
+:root[data-theme='dark'] { --color-tab: #26303a; --color-wash: #252d33; }
+.course-folder-tab, .tool-course-tab { color: var(--color-accent-deep); border-color: var(--color-accent-line); }
+:root[data-theme='dark'] .course-folder-tab, :root[data-theme='dark'] .tool-course-tab { color: var(--color-ink); border-color: var(--color-line); }
+.course-nums dd, .metric-strip .num { color: var(--color-accent-deep); }
+:root[data-theme='dark'] .course-nums dd { color: var(--color-ink); }
+.course-nums.is-feature dd { color: inherit; }
+.course-folder-body, .tool-course-body { border-top-color: var(--color-accent-line); }
+.section-heading h2::before, .section-heading:nth-of-type(2n) h2::before, .dashboard-grid > aside .section-heading h2::before { background: var(--color-accent); }
+.course-folder-foot .product-link, .tool-course-go { color: var(--color-accent); }
+.nav-tab:not([aria-current='page']) { --tab: var(--color-accent); }
