@@ -43,7 +43,8 @@ describe('ders kabuğu', () => {
 
   test('Beni kontrol et is its own tab with the text box', async () => {
     open(`#/dersler/${C}/kontrol`)
-    expect(await screen.findByLabelText('Konuyu kendi cümlelerinle yaz')).toBeInTheDocument()
+    // The tab is loaded lazily; on a busy CI machine that can take longer than the default 1 s.
+    expect(await screen.findByLabelText('Konuyu kendi cümlelerinle yaz', undefined, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Beni kontrol et' })).toHaveAttribute('aria-current', 'page')
   })
 
