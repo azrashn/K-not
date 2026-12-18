@@ -84,9 +84,12 @@ export function scriptedQuizV2(body) {
     return { engine: 'v2', pipeline_version: 'single-call-v1', questions: [], timing: {},
       failures: items.map((it, slot) => ({ slot, kind: it.kind, variant: it.variant ?? null, code: 'ANSWER_NOT_IN_SOURCE', detail: 'scripted', attempts: 2, seconds: 0 })) }
   const text = body.evidence?.[0]?.text ?? ''
-  const quote = text.slice(0, Math.min(text.length, 160)).trim()
-  const firstWords = quote.split(/\s+/).slice(0, 2).join(' ')
+  // Each question rests on a sentence of its own: the backend refuses one another question already used.
+  const sentences = text.split(/(?<=\.)\s+/).map((t) => t.trim()).filter(Boolean)
+  const fresh = sentences.filter((t) => !(body.avoid_quotes ?? []).includes(t))
   const questions = items.map((it, slot) => {
+    const quote = fresh[slot] ?? sentences[0] ?? ''
+    const firstWords = quote.split(/\s+/).slice(0, 2).join(' ')
     const kind = it.kind
     const cloze = kind === 'CLOZE'
     return {
