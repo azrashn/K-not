@@ -3705,3 +3705,57 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) .nav-tab:not(.nav-tab-row) > span
 .chat-turn .answer-sources { margin-top: 10px; }
 .chat-turn .answer-note > summary { font-size: 12px; }
 .learning-page .assistant-tools .voice-bar button:disabled { display: none; }
+
+/* ── Sınavı ekranda çöz ── */
+.exam-solve header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.exam-solve h3 { margin: 18px 0 8px; font-size: 16px; }
+.exam-solve-question { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: 10px; }
+.exam-solve-question legend { padding: 0 4px; font-weight: 500; }
+.exam-solve-question textarea { width: 100%; }
+.exam-solve-mark { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--color-line); font-size: 14px; }
+.exam-solve-mark input { width: 72px; margin: 0 6px; }
+.exam-score { padding: 14px; border-radius: 10px; background: var(--color-accent-tint); }
+.exam-score strong { font-size: 24px; color: var(--color-accent); }
+.exam-points-input { width: 64px; margin: 0 4px; }
+
+/* ── Sınav kâğıdı şablonları. Hoca seçer; ekran ve baskı aynı görünür. ── */
+.exam-templates { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; padding: 0; border: 0; }
+.exam-templates legend { width: 100%; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.exam-templates label { display: flex; flex-direction: column; gap: 2px; width: 170px; padding: 10px 12px; border: 1px solid var(--color-line-strong); border-radius: 8px; cursor: pointer; font-size: 12px; color: var(--color-ink-3); }
+.exam-templates label:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent-tint); }
+.exam-templates input { position: absolute; opacity: 0; }
+.exam-templates label:has(input:focus-visible) { outline: 2px solid var(--color-accent); }
+.exam-templates strong { font-size: 15px; color: var(--color-ink); }
+.exam-school { display: block; margin-top: 10px; font-size: 14px; }
+.exam-school input { display: block; width: min(420px, 100%); margin-top: 4px; }
+.exam-school-line { margin: 0 0 4px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-size: 14px; }
+
+.exam-classic, .exam-classic h2 { font-family: 'Times New Roman', Times, serif; letter-spacing: 0; }
+.exam-classic > .exam-school-line, .exam-classic > .exam-sheet-title { text-align: center; }
+.exam-classic .exam-sheet-meta { grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid currentColor; border-left: 1px solid currentColor; color: inherit; }
+.exam-classic .exam-sheet-meta div { padding: 8px 10px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; }
+.exam-classic .exam-sheet-meta dd { border: 0; }
+.exam-classic .exam-section-head { border-bottom: 3px double currentColor; }
+.exam-classic .exam-sheet-rules { text-align: center; font-style: italic; border-color: currentColor; }
+
+.exam-modern, .exam-modern h2 { font-family: Arial, Helvetica, sans-serif; letter-spacing: 0; }
+.exam-modern > .exam-sheet-title { font-size: 26px; padding-bottom: 10px; border-bottom: 4px solid currentColor; }
+.exam-modern .exam-sheet-meta dd { height: 1.6em; }
+.exam-modern .exam-section-head { border: 0; border-left: 6px solid currentColor; padding: 2px 0 2px 10px; }
+.exam-modern .exam-points { float: right; border: 1px solid currentColor; border-radius: 4px; padding: 1px 6px; }
+
+.exam-compact, .exam-compact h2 { font-family: Calibri, Arial, sans-serif; letter-spacing: 0; }
+.exam-compact > .exam-school-line, .exam-compact > .exam-sheet-title { text-align: center; }
+.exam-compact > .exam-sheet-title { font-size: 18px; }
+.exam-compact .exam-sheet-meta { grid-template-columns: repeat(5, 1fr); gap: 8px; font-size: 12px; }
+.exam-compact .exam-section { columns: 2; column-gap: 28px; column-rule: 1px solid currentColor; margin-top: 14px; font-size: 13px; }
+.exam-compact .exam-section-head { column-span: all; border-bottom-color: currentColor; }
+.exam-compact .exam-questions { display: block; }
+.exam-compact .exam-questions > li { break-inside: avoid; margin-bottom: 12px; }
+.exam-compact .exam-options { font-size: 13px; gap: 1px; }
+.exam-compact .exam-lines i { height: 24px; }
+@media (max-width: 640px) { .exam-sheet.exam-compact .exam-section { columns: 1; } }
+.exam-classic .exam-sheet-meta div:last-child { grid-column: 1 / -1; }
+.exam-school input { padding: 8px 10px; border: 1px solid var(--color-line-strong); border-radius: 6px; background: var(--color-surface); }
+.exam-sheet .exam-meta { flex-wrap: wrap; font-family: var(--font-sans, sans-serif); }
+.exam-sheet .exam-meta > * { white-space: nowrap; }
