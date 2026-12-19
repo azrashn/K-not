@@ -17,17 +17,20 @@ export default function Thread({
   busy, ask, navigate, courseId, materials, openChapterPage, showTurnOnBoard, draft,
 }) {
   function sourceButton(e) {
+    return (
+      <button key={e.id} onClick={() => openEvidence(e)} className="answer-source" data-kind={e.kind}>
+        <span className="source-badge" title={fromImage(e.location) ? OCR_NOTE : undefined}>
+          [{e.n}] {e.kind} · {locationLabel(e.location)}
+        </span>
+        <strong>{e.title}</strong>
+        <span aria-hidden>↗</span>
+      </button>
+    );
+  }
+  function compareCheck(e) {
     const checked = references.some((r) => r.id === e.id);
     return (
-      <div key={e.id} className="answer-source-group">
-        <button onClick={() => openEvidence(e)} className="answer-source" data-kind={e.kind}>
-          <span className="source-badge" title={fromImage(e.location) ? OCR_NOTE : undefined}>
-            [{e.n}] {e.kind} · {locationLabel(e.location)}
-          </span>
-          <strong>{e.title}</strong>
-          <span aria-hidden>↗</span>
-        </button>
-        <label className="reference-check">
+      <label key={e.id} className="reference-check">
           <input
             type="checkbox"
             checked={checked}
@@ -60,9 +63,8 @@ export default function Thread({
               }
             }}
           />
-          Karşılaştırma referansı
+          [{e.n}] {e.title} · {locationLabel(e.location)}
         </label>
-      </div>
     );
   }
   return (
@@ -162,7 +164,7 @@ export default function Thread({
                           {t.visual_analysis.region ? " · Seçili bölge" : ""}
                         </p>
                       )}
-                      <p className="answer-status">{statusLabel(t)}</p>
+                      <p className={stampFor(t) && !isExcerpt(t) ? "answer-status answer-status-quiet" : "answer-status"}>{statusLabel(t)}</p>
                       {t.generation_detail && (
                         <p className="answer-status-detail">
                           Ayrıntı: <code>{t.generation_detail}</code>
@@ -202,11 +204,22 @@ export default function Thread({
                               ? "Yanıtta kullanılan kaynaklar"
                               : "Bulunan kaynaklar"}
                           </p>
-                          {shown.map(sourceButton)}
+                          <div className="answer-source-row">{shown.map(sourceButton)}</div>
+                          <details className="answer-more">
+                          <summary>Kaynak ayrıntıları</summary>
+                          <fieldset className="answer-compare">
+                            <legend>Karşılaştırmaya ekle</legend>
+                            {shown.map(compareCheck)}
+                          </fieldset>
                           {rest.length > 0 && (
                             <details>
                               <summary>{rest.length} diğer kaynak</summary>
-                              {rest.map(sourceButton)}
+                              {rest.map((e) => (
+                                <div key={e.id} className="answer-source-group">
+                                  {sourceButton(e)}
+                                  {compareCheck(e)}
+                                </div>
+                              ))}
                             </details>
                           )}
                           {t.retrieval && (
@@ -225,9 +238,10 @@ export default function Thread({
                               ))}
                             </details>
                           )}
+                          <WhyFound evidence={evidence} />
+                          </details>
                         </div>
                       )}
-                      <WhyFound evidence={evidence} />
                       {(hasSteps(t) || t.steps_status === "PENDING" || evidence.length > 0) && (
                         <div className="answer-secondary">
                           {(hasSteps(t) || t.steps_status === "PENDING") && (
