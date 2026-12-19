@@ -77,7 +77,8 @@ export function CourseEditor({ course, onClose, onSaved }) {
   const nameId = useId()
   const [name, setName] = useState(course?.name || ''),
     [description, setDescription] = useState(course?.description || ''),
-    [category, setCategory] = useState(course?.category || '')
+    [category, setCategory] = useState(course?.category || ''),
+    [examDate, setExamDate] = useState(course?.exam_date || '')
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   return (
@@ -92,7 +93,7 @@ export function CourseEditor({ course, onClose, onSaved }) {
           setBusy(true)
           setError('')
           try {
-            const data = { name: name.trim(), description, category }
+            const data = { name: name.trim(), description, category, exam_date: examDate }
             const c = course
               ? await api.updateCourse(course.id, data)
               : await api.createCourse(data)
@@ -138,6 +139,10 @@ export function CourseEditor({ course, onClose, onSaved }) {
             maxLength={80}
             placeholder="Örn. Matematik"
           />
+        </label>
+        <label>
+          Sınav tarihi <span>isteğe bağlı</span>
+          <input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} />
         </label>
         {error && (
           <p role="alert" className="product-error">
@@ -258,5 +263,16 @@ export function MaterialRename({ courseId, material, onClose, onSaved }) {
         </Btn>
       </form>
     </Dialog>
+  )
+}
+
+// Hata durumu: ne oldu + ne yapılır. Teknik/İngilizce sunucu metni gösterilmez.
+export function ErrorState({ title, children, actions }) {
+  return (
+    <section className="product-state" data-tone="error" role="alert">
+      <h3>{title}</h3>
+      {children && <p>{children}</p>}
+      {actions && <div className="product-actions">{actions}</div>}
+    </section>
   )
 }

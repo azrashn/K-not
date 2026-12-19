@@ -13,10 +13,10 @@ describe('small interface details from the E2E run', () => {
     expect(sessionStorage.getItem('knot.chat.course-1')).toBeNull()
     expect(sessionStorage.getItem('other')).toBe('keep')
   })
-  test('the heading marker draws within 300 ms and per line', () => {
+  test('headings carry no highlighter line (T3)', () => {
     expect(css).toMatch(/animation: evidence-sweep 300ms/)
     expect(css).not.toMatch(/evidence-sweep 650ms/)
-    expect(css).toMatch(/-webkit-box-decoration-break: clone/)
+    expect(css).not.toMatch(/linear-gradient\(transparent 64%/)
   })
   test('the course workspace heading uses the accent, not the blue tone', () => {
     expect(css).not.toMatch(/\.workspace-heading \{ --page: var\(--tone-blue\); \}/)

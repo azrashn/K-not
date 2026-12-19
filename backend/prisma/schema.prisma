@@ -93,6 +93,7 @@ model Course {
   category       String? @db.VarChar(80)
   lifecycle      String @default("ACTIVE") @db.VarChar(16)
   deletionError  String? @db.VarChar(300)
+  examDate       DateTime? @db.Date
   owner          User? @relation("PersonalCourses", fields: [ownerId], references: [id])
   conversations  LearningConversation[]
   activities     LearningActivity[]

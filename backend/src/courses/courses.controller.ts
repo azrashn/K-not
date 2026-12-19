@@ -39,7 +39,10 @@ class CourseInput {
   @IsString() @MinLength(1) @MaxLength(200) @Matches(/\S/) name!: string;
   @IsOptional() @IsString() @MaxLength(2000) description?: string;
   @IsOptional() @IsString() @MaxLength(80) category?: string;
+  /** YYYY-MM-DD, or null / empty to clear. */
+  @IsOptional() @Matches(/^(\d{4}-\d{2}-\d{2})?$/) exam_date?: string | null;
 }
+const examDateOf = (v?: string | null) => (v ? new Date(v + 'T00:00:00.000Z') : null);
 class ArchiveInput {
   @IsBoolean() archived!: boolean;
 }
@@ -83,6 +86,7 @@ export class CoursesController {
         name: b.name.trim(),
         description: b.description?.trim() || null,
         category: b.category?.trim() || null,
+        examDate: examDateOf(b.exam_date),
         term: 'Kişisel',
         ownerId: u.id,
         memberships: { create: { userId: u.id, role: 'INSTRUCTOR' } },
@@ -107,6 +111,7 @@ export class CoursesController {
           name: b.name.trim(),
           description: b.description?.trim() || null,
           category: b.category?.trim() || null,
+          ...(b.exam_date !== undefined ? { examDate: examDateOf(b.exam_date) } : {}),
         },
       }),
       'INSTRUCTOR',
@@ -158,6 +163,7 @@ export class CoursesController {
       category?: string | null;
       lifecycle?: string;
       deletionError?: string | null;
+      examDate?: Date | null;
     },
     role: string | null,
   ) {
@@ -178,6 +184,17 @@ export class CoursesController {
       files = await this.prisma.studyMaterial.count({
         where: { courseId: course.id, ownerId: user.id },
       });
+    const practiceCount = await this.prisma.learningQuiz.count({
+        where: { userId: user.id, courseId: course.id, purpose: 'PRACTICE' },
+      }),
+      examCount = await this.prisma.generatedExam.count({
+        where: {
+          userId: user.id,
+          courseId: course.id,
+          purpose: 'EXAM',
+          status: { notIn: ['GENERATING', 'FAILED'] },
+        },
+      });
     const activity = await this.prisma.learningActivity.findUnique({
       where: { userId_courseId: { userId: user.id, courseId: course.id } },
     });
@@ -194,6 +211,9 @@ export class CoursesController {
       lifecycle: course.lifecycle || 'ACTIVE',
       deletion_error: course.deletionError || null,
       material_count: count(() => true) + videos + files,
+      practice_count: practiceCount,
+      exam_count: examCount,
+      exam_date: course.examDate ? course.examDate.toISOString().slice(0, 10) : null,
       last_studied_at: activity?.updatedAt || null,
       documents: {
         total: count(() => true),

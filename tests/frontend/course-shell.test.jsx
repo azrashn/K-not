@@ -18,6 +18,9 @@ function open(hash) {
   return render(<App />)
 }
 
+const topTab = async (name) => within(await screen.findByRole('navigation', { name: 'Ders bölümleri' })).getByRole('button', { name })
+const topTabNow = (name) => within(screen.getByRole('navigation', { name: 'Ders bölümleri' })).getByRole('button', { name })
+
 beforeEach(() => localStorage.clear())
 
 describe('ders kabuğu', () => {
@@ -35,30 +38,30 @@ describe('ders kabuğu', () => {
 
   test('the bare course address opens the Çalış tab and clicking a tab changes the address', async () => {
     open(`#/dersler/${C}`)
-    expect(await screen.findByRole('button', { name: 'Çalış' })).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(screen.getByRole('button', { name: 'Sınav' }))
+    expect(await topTab('Çalış')).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(topTabNow('Sınav'))
     await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/sinav`))
-    expect(screen.getByRole('button', { name: 'Sınav' })).toHaveAttribute('aria-current', 'page')
+    expect(topTabNow('Sınav')).toHaveAttribute('aria-current', 'page')
   })
 
   test('Kendin Anlat is its own tab with the text box', async () => {
     open(`#/dersler/${C}/kontrol`)
     // The tab is loaded lazily; on a busy CI machine that can take longer than the default 1 s.
     expect(await screen.findByLabelText('Konuyu kendi cümlelerinle yaz', undefined, { timeout: 5000 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Kendin Anlat' })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation', { name: 'Ders bölümleri' })).getByRole('button', { name: 'Kendin Anlat' })).toHaveAttribute('aria-current', 'page')
   })
 
   test('an old address is rewritten in the address bar and lands on the new tab', async () => {
     open(`#/dersler/${C}/quiz`)
     await waitFor(() => expect(window.location.hash).toBe(`#/dersler/${C}/alistirma`))
-    expect(await screen.findByRole('button', { name: 'Alıştırma' })).toHaveAttribute('aria-current', 'page')
+    expect(await topTab('Alıştırma')).toHaveAttribute('aria-current', 'page')
   })
 
-  test('the side menu offers Bugün, Dersler and Sonuçlarım only', async () => {
+  test('the side menu offers Bugün, Dersler, Quiz, Sınav, Kendin Anlat and Sonuçlarım', async () => {
     open('#/dersler')
     const nav = await screen.findByRole('navigation', { name: 'Ana gezinme' })
-    expect(within(nav).getAllByRole('button').map((b) => b.getAttribute('aria-label')).slice(0, 4))
-      .toEqual(['K-not Bugün', 'Bugün', 'Dersler', 'Sonuçlarım'])
+    expect(within(nav).getAllByRole('button').map((b) => b.getAttribute('aria-label')).slice(0, 7))
+      .toEqual(['K-not Bugün', 'Bugün', 'Dersler', 'Quiz', 'Sınav', 'Kendin Anlat', 'Sonuçlarım'])
   })
 
   test('the last studied course is remembered for the general #/quiz address', async () => {
@@ -91,7 +94,7 @@ describe('sekme geçişlerinde istekler', () => {
     expect(await screen.findByLabelText('Soru türü')).toBeInTheDocument()
     expect(screen.queryByLabelText('Ders')).not.toBeInTheDocument()
     await userEvent.click(within(tabs).getByRole('button', { name: 'Çalış' }))
-    expect(await screen.findByRole('heading', { name: 'Veri Yapıları', level: 2 })).toBeInTheDocument()
+    expect(await screen.findByPlaceholderText(/Dersin hakkında bir soru sor/, undefined, { timeout: 5000 })).toBeInTheDocument()
     expect(count(`/courses/${C}`)).toBe(1)
     expect(count('/courses')).toBe(0)
   })

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { X } from '@phosphor-icons/react'
-import { AppProvider, useApp, pathFor } from './app/store'
+import { AppProvider, useApp, pathFor, sectionOf } from './app/store'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import NavRail, { NAV, NavButton, KnotMark, UserBadge, ThemeToggle } from './components/NavRail'
 import { AuthProvider, useAuth } from './app/auth'
@@ -12,7 +12,7 @@ import Courses from './pages/Courses'
 
 // Ağır sayfalar ilk açılışta yüklenmez; rota açılınca ayrı parça olarak gelir.
 const CourseShell = lazy(() => import('./pages/CourseShell'))
-const ExamsHome = lazy(() => import('./pages/ExamsHome'))
+const ToolHome = lazy(() => import('./pages/ToolHome'))
 const Analytics = lazy(() => import('./pages/LearningAnalytics'))
 const Videos = lazy(() => import('./pages/Videos'))
 
@@ -38,7 +38,7 @@ function Page({ route }) {
     case 'list': return <Courses />
     case 'course': return <CourseShell key={courseId} courseId={courseId} tab={route.tab} />
     case 'videos': return <Videos courseId={courseId} />
-    case 'exams-home': return <ExamsHome />
+    case 'tool-home': return <ToolHome tool={route.tool} />
     case 'analytics': return <Analytics />
     case 'notfound': return <NotFound />
     default: return <Home />
@@ -53,13 +53,13 @@ function Shell() {
   const pageKey = `${route.view}:${route.courseId || ''}`
   useEffect(() => {
     if (route.view === 'course') return // başlığı ders kabuğu koyar: "Sekme · Ders adı"
-    const names = { home: 'Bugün', list: 'Dersler', 'exams-home': 'Sınav', analytics: 'Sonuçlarım' }
+    const names = { home: 'Bugün', list: 'Dersler', 'tool-home': { alistirma: 'Quiz', sinav: 'Sınav', kontrol: 'Kendin Anlat' }[route.tool], analytics: 'Sonuçlarım' }
     document.title = `${route.view === 'videos' ? 'Ders videoları' : names[route.view] || 'K-not'} — K-not`
-  }, [route.view])
+  }, [route.view, route.tool])
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-paper">
-      {desktop && <NavRail current={route.section} onSelect={onNav} />}
+      {desktop && <NavRail current={sectionOf(route)} onSelect={onNav} />}
       <main className="min-w-0 flex-1 overflow-hidden">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -94,7 +94,7 @@ function Shell() {
               </div>
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {NAV.map((item) => (
-                  <li key={item.id}><NavButton item={item} vertical={false} current={item.id === route.section} onSelect={onNav} /></li>
+                  <li key={item.id}><NavButton item={item} vertical={false} current={item.id === sectionOf(route)} onSelect={onNav} /></li>
                 ))}
               </ul>
               <div className="mt-auto flex flex-col gap-1 px-1"><ThemeToggle /><UserBadge vertical={false} /></div>

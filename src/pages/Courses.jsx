@@ -1,20 +1,19 @@
-import { CaretRight } from '@phosphor-icons/react'
+import AnswerMoreMenu from './workspace/AnswerMoreMenu'
 import { api } from '../api/endpoints'
 import { errorText } from '../api/messages'
 import { useApp } from '../app/store'
 import { useResource } from '../hooks/useApi'
 import { PageFrame, Btn } from '../components/ui'
 import { MobileBar } from '../components/PageBits'
-import { EASE_OUT } from '../lib/motion'
 import { useState } from 'react'
+import { examDateLabel, splitUpcoming } from '../lib/exam-date'
+import { visibleCode } from '../lib/course-code'
 import {
   CourseEditor,
   CourseRemoval,
   EmptyState,
   PageTitle,
 } from '../components/ProductUI'
-
-const ROLE = { STUDENT: 'Öğrenci', INSTRUCTOR: 'Öğretim üyesi' }
 
 /** Ders kartındaki hazırlık özeti, sunucunun belge sayılarından. */
 export function courseReadiness(d) {
@@ -25,7 +24,6 @@ export function courseReadiness(d) {
     return { tone: 'error', text: `${d.failed} materyalde sorun var` }
   return { tone: 'ready', text: 'Tüm materyaller hazır' }
 }
-const TONE = { ready: 'bg-siki', busy: 'bg-accent', error: 'bg-kopuk' }
 
 export function LoadState({ loading, error, onRetry, empty, emptyText }) {
   if (loading) {
@@ -64,7 +62,30 @@ export function LoadState({ loading, error, onRetry, empty, emptyText }) {
   return null
 }
 
-const WIRE_RINGS = Array.from({ length: 40 }, (_, i) => i);
+
+const dayLabel = (iso) => new Date(iso).toLocaleDateString('tr-TR')
+
+function Nums({ c, tone }) {
+  const items = [
+    [c.material_count ?? c.documents?.total ?? 0, 'kaynak'],
+    [c.practice_count ?? 0, 'alıştırma'],
+    [c.exam_count ?? 0, 'sınav'],
+  ]
+  return (
+    <dl className={`course-nums${tone ? ` is-${tone}` : ''}`}>
+      {items.map(([n, label]) => (
+        <div key={label}>
+          <dd className="num">{n}</dd>
+          <dt>{label}</dt>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function lastStudied(c) {
+  return c.last_studied_at ? `Son çalışma ${dayLabel(c.last_studied_at)}` : 'Henüz çalışma kaydı yok'
+}
 
 export default function Courses() {
   const { navigate } = useApp()
@@ -80,7 +101,7 @@ export default function Courses() {
     loading,
     reload,
   } = useResource((signal) => api.courses(signal, archived), [archived])
-  const shown = [...(courses || [])]
+  const matching = [...(courses || [])]
     .filter((c) =>
       `${c.name} ${c.category || ''}`
         .toLocaleLowerCase('tr')
@@ -91,20 +112,55 @@ export default function Courses() {
         ? a.name.localeCompare(b.name, 'tr')
         : new Date(b.last_studied_at || 0) - new Date(a.last_studied_at || 0),
     )
+  // Sınavı yaklaşan ders yalnız aktif listede üste çıkar.
+  const { upcoming, others } = archived ? { upcoming: [], others: matching } : splitUpcoming(matching)
+  const today = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })
+
+  const menu = (c) => (
+    <div className="course-card-menu">
+      <AnswerMoreMenu
+        iconOnly down
+        ariaLabel={`${c.name} için eylemler`}
+        items={[
+          ...(c.can_manage ? [
+            { label: 'Düzenle', onSelect: () => setEditing(c) },
+            { label: c.lifecycle === 'DELETING' ? 'Silmeyi sürdür' : 'Sil', onSelect: () => setRemoving(c) },
+          ] : []),
+          {
+            label: c.archived ? 'Arşivden çıkar' : 'Arşivle',
+            onSelect: async () => {
+              try {
+                await api.archiveCourse(c.id, !c.archived)
+                setNotice(c.archived ? 'Ders arşivden çıkarıldı.' : 'Ders yalnız senin listende arşivlendi. Materyallere dokunulmadı.')
+                reload()
+              } catch {
+                setNotice('İşlem tamamlanamadı.')
+              }
+            },
+          },
+        ]}
+      />
+    </div>
+  )
 
   return (
     <PageFrame>
       <MobileBar />
       <PageTitle
-        eyebrow="Öğrenme alanların"
-        title="Derslerin"
-        note="hepsi burada"
+        eyebrow={`Çalışma masası · ${today}`}
+        title="Dersler"
         tone="blue"
         actions={<Btn onClick={() => setEditing({})}>+ Yeni ders oluştur</Btn>}
       >
-        Materyallerini bir araya getir. Her derste aynı çalışma bağlamından
-        devam et.
+        {!archived && courses
+          ? `${courses.length} aktif ders${upcoming.length ? ` · ${upcoming.length} sınav yaklaşıyor` : ''}`
+          : 'Arşivdeki dersler yalnız senin listende saklanır.'}
       </PageTitle>
+
+      <div className="course-tabs" role="group" aria-label="Ders listesi">
+        <button type="button" aria-pressed={!archived} onClick={() => setArchived(false)}>Aktif</button>
+        <button type="button" aria-pressed={archived} onClick={() => setArchived(true)}>Arşiv</button>
+      </div>
       <div className="product-toolbar">
         <input
           aria-label="Derslerde ara"
@@ -120,14 +176,6 @@ export default function Courses() {
           <option value="recent">Son çalışılan</option>
           <option value="name">Ada göre</option>
         </select>
-        <label className="inline-check">
-          <input
-            type="checkbox"
-            checked={archived}
-            onChange={(e) => setArchived(e.target.checked)}
-          />
-          Arşivdekileri göster
-        </label>
       </div>
       {notice && (
         <p role="status" className="product-note">
@@ -140,110 +188,76 @@ export default function Courses() {
         error={error}
         onRetry={reload}
         empty={courses?.length === 0}
-        emptyText="Henüz bir dersin yok. İlk dersini oluşturup materyal ekleyebilirsin."
+        emptyText={archived ? 'Arşivde ders yok.' : 'Henüz bir dersin yok. İlk dersini oluşturup materyal ekleyebilirsin.'}
       />
 
-      {shown.length > 0 && (
-        <ul className="course-grid">
-          {shown.map((c) => {
-            const r = courseReadiness(c.documents)
-            return (
-              <li key={c.id} className="course-card">
-                <span className="card-wire" aria-hidden="true">{WIRE_RINGS.map((i) => <i key={i} style={{ "--i": Math.min(i, 12) }} />)}</span>
-                <button
-                  type="button"
-                  disabled={c.lifecycle === 'DELETING'}
-                  onClick={() => navigate(`/dersler/${c.id}/calis`)}
-                  className="course-card-main"
-                >
-                  <span className="min-w-0">
-                    <span className="course-glyph" aria-hidden>
-                      ▤
-                    </span>
-                    <span className="course-name block text-ink">
-                      {c.name}
-                    </span>
-                    <span className="mt-1 block text-[14px] text-ink-3">
-                      {c.category || c.term}
-                      {c.archived ? ' · Arşivde' : ''}
-                    </span>
-                  </span>
-
-                  <span className="min-w-0 space-y-2 text-[14px]">
-                    <span className="flex items-center gap-2 text-ink">
-                      <span
-                        aria-hidden
-                        className={`size-2 rounded-full ${TONE[r.tone]}`}
-                      />
-                      <span className="font-medium">
-                        {c.lifecycle === 'DELETING'
-                          ? 'Silme işlemi bekliyor'
-                          : (c.material_count ?? c.documents.total) > 0
-                            ? 'Materyallerle çalışmaya hazır'
-                            : r.text}
-                      </span>
-                    </span>
-                    <span className="block text-ink-3">
-                      <span className="num">
-                        {c.material_count ?? c.documents.total}
-                      </span>{' '}
-                      materyal ·{' '}
-                      {c.last_studied_at
-                        ? new Date(c.last_studied_at).toLocaleDateString(
-                            'tr-TR',
-                          )
-                        : 'Henüz çalışma kaydı yok'}
-                    </span>
-                  </span>
-
-                  <span className="flex items-center justify-between gap-6 md:justify-end">
-                    <span className="text-[14px] text-ink-2">
-                      {c.term}
-                      {c.my_role ? ` · ${c.term === 'Kişisel' && c.my_role === 'INSTRUCTOR' ? 'Ders sahibi' : ROLE[c.my_role]}` : ''}
-                    </span>
-                    <CaretRight
-                      size={16}
-                      className="shrink-0 text-ink-3 transition-transform duration-200 group-hover:translate-x-1"
-                      aria-hidden
-                    />
-                  </span>
+      {upcoming.length > 0 && (
+        <section aria-label="Sınavı yaklaşan dersler" className="course-upcoming">
+          <h2 className="course-section-label">Sınavı yaklaşan</h2>
+          {upcoming.map((c) => (
+            <article key={c.id} className="course-feature">
+              {menu(c)}
+              <div className="course-feature-main">
+                <span className="course-feature-date">Sınav: {examDateLabel(c.exam_date)}</span>
+                {visibleCode(c.code) && <span className="course-feature-code">{visibleCode(c.code)}</span>}
+                <h3 title={c.name}>{c.name}</h3>
+                <p>{lastStudied(c)}</p>
+              </div>
+              <Nums c={c} tone="feature" />
+              <div className="course-feature-actions">
+                <button type="button" className="course-feature-primary" disabled={c.lifecycle === 'DELETING'} onClick={() => navigate(`/dersler/${c.id}/calis`)}>
+                  Çalışmaya devam et
                 </button>
-                {c.deletion_error && (
-                  <p className="product-error mx-4 mb-3">{c.deletion_error}</p>
-                )}
-                <div className="course-card-actions">
-                  {c.can_manage && (
-                    <>
-                      <button onClick={() => setEditing(c)}>Düzenle</button>
-                      <button onClick={() => setRemoving(c)}>
-                        {c.lifecycle === 'DELETING' ? 'Silmeyi sürdür' : 'Sil'}
-                      </button>
-                    </>
-                  )}
+                <button type="button" className="course-feature-secondary" onClick={() => navigate(`/dersler/${c.id}/sinav`)}>
+                  Sınav hazırla
+                </button>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {others.length > 0 && (
+        <ul className="courses-grid">
+          {others.map((c) => {
+            const count = c.material_count ?? c.documents?.total ?? 0
+            const tab = visibleCode(c.code) || c.category || 'Ders'
+            return (
+              <li key={c.id} className="course-folder">
+                <span className="course-folder-tab">{tab}</span>
+                <div className="course-folder-body">
+                  {menu(c)}
                   <button
-                    onClick={async () => {
-                      try {
-                        await api.archiveCourse(c.id, !c.archived)
-                        setNotice(
-                          c.archived
-                            ? 'Ders arşivden çıkarıldı.'
-                            : 'Ders yalnız senin listende arşivlendi. Materyallere dokunulmadı.',
-                        )
-                        reload()
-                      } catch {
-                        setNotice('İşlem tamamlanamadı.')
-                      }
-                    }}
+                    type="button"
+                    disabled={c.lifecycle === 'DELETING'}
+                    onClick={() => navigate(`/dersler/${c.id}/calis`)}
+                    className="course-folder-main"
                   >
-                    {c.archived ? 'Arşivden çıkar' : 'Arşivle'}
+                    <span className="course-name block" title={c.name}>{c.name}</span>
+                    <span className="course-folder-meta">
+                      {c.lifecycle === 'DELETING' ? 'Silme işlemi bekliyor' : c.archived ? `Arşivde · ${lastStudied(c)}` : count === 0 ? 'Yeni ders' : lastStudied(c)}
+                    </span>
+                    {count > 0 && <Nums c={c} />}
                   </button>
+                  {count === 0 ? (
+                    <div className="course-empty-box">
+                      <span>Başlamak için bir materyal ekle: PDF, slayt, video ya da not.</span>
+                      <Btn variant="soft" size="sm" onClick={() => navigate(`/dersler/${c.id}/materyaller`)}>+ Materyal ekle</Btn>
+                    </div>
+                  ) : (
+                    <div className="course-folder-foot">
+                      <button type="button" className="product-link" onClick={() => navigate(`/dersler/${c.id}/calis`)}>Çalışmaya devam et →</button>
+                      <button type="button" className="product-link" onClick={() => navigate(`/dersler/${c.id}/alistirma`)}>Alıştırma yap</button>
+                    </div>
+                  )}
+                  {c.deletion_error && <p className="product-error mt-3">{c.deletion_error}</p>}
                 </div>
               </li>
             )
           })}
         </ul>
       )}
-      {!loading && courses?.length > 0 && !shown.length && (
+      {!loading && courses?.length > 0 && !matching.length && (
         <EmptyState title="Eşleşen ders yok">
           Aramanı değiştirebilir veya arşivdeki dersleri gösterebilirsin.
         </EmptyState>

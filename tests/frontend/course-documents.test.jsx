@@ -73,16 +73,16 @@ describe('document list, status and polling', () => {
 describe('upload, retry, delete, download', () => {
   const base = (docs) => ({ [`GET /courses/${C}`]: { body: COURSE }, [`GET /courses/${C}/documents`]: () => ({ body: docs() }) })
 
-  test('rejects non-PDF and oversized files before any request', async () => {
+  test('rejects unsupported and oversized files before any request', async () => {
     const { calls } = fakeApi(base(() => []))
     open()
     const user = userEvent.setup({ applyAccept: false })
-    await user.click(await screen.findByRole('button', { name: /Materyal ekle/ }))
-    await user.upload(screen.getByLabelText('Dosya seç'), [new File(['x'], 'sunum.pptx', { type: 'application/vnd.ms-powerpoint' }), pdf('buyuk.pdf', 31 * 1024 * 1024)])
-    expect(await screen.findByText('sunum.pptx: Yalnızca PDF dosyaları yüklenebilir.')).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Materyal ekle' })
+    await user.upload(screen.getByLabelText('Dosya seç'), [new File(['x'], 'sunum.docx'), pdf('buyuk.pdf', 31 * 1024 * 1024)])
+    expect(await screen.findByText(/“sunum\.docx” yüklenmedi: bu dosya türü desteklenmiyor/)).toBeInTheDocument()
     expect(screen.getByText('buyuk.pdf: Dosya çok büyük (en fazla 30 MB).')).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
-    expect(screen.getByLabelText('Dosya seç')).toHaveAttribute('accept', '.pdf,application/pdf')
+    expect(screen.getByLabelText('Dosya seç')).toHaveAttribute('accept', '.pdf,.pptx,.txt,application/pdf')
   })
 
   test('uploads a PDF with the chosen type; students cannot pick COURSE visibility', async () => {
@@ -93,7 +93,7 @@ describe('upload, retry, delete, download', () => {
     })
     open()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /Materyal ekle/ }))
+    await screen.findByRole('region', { name: 'Materyal ekle' })
     expect(screen.queryByLabelText('Görünürlük')).not.toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Yüklenecek dosyanın türü'), 'notes')
     await user.upload(screen.getByLabelText('Dosya seç'), pdf())
@@ -112,7 +112,7 @@ describe('upload, retry, delete, download', () => {
     fakeApi({ ...base(() => []), [`POST /courses/${C}/documents`]: () => errors.shift() })
     open()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /Materyal ekle/ }))
+    await screen.findByRole('region', { name: 'Materyal ekle' })
     for (const name of ['a.pdf', 'b.pdf', 'c.pdf']) await user.upload(screen.getByLabelText('Dosya seç'), pdf(name))
     expect(await screen.findByText('a.pdf: Bu dosyayı bu derse zaten yüklemişsin.')).toBeInTheDocument()
     expect(await screen.findByText('b.pdf: Dosya çok büyük (en fazla 30 MB).')).toBeInTheDocument()
@@ -124,7 +124,7 @@ describe('upload, retry, delete, download', () => {
       [`POST /courses/${C}/documents`]: { status: 201, body: doc('n', 'UPLOADED') } })
     open()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /Materyal ekle/ }))
+    await screen.findByRole('region', { name: 'Materyal ekle' })
     await user.selectOptions(screen.getByLabelText('Görünürlük'), 'COURSE')
     await user.upload(screen.getByLabelText('Dosya seç'), pdf())
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body.get('visibility')).toBe('COURSE'))

@@ -5,6 +5,7 @@ import { videoErrorText } from "../lib/video";
 const FOCI = [
   { id: "summary", label: "Özet" },
   { id: "concepts", label: "Anahtar kavramlar" },
+  { id: "flashcards", label: "Tekrar kartları" },
 ];
 
 // Source-bound summary of one material. Each item shows the exact quote it was verified against;
@@ -20,7 +21,9 @@ export default function MaterialSummary({ courseId, material, labelOf, onOpenSou
     const materialId = material.id;
     setSaved({ status: "loading", focus, materialId });
     try {
-      const result = await api.materialSummary(courseId, materialId, focus);
+      const result = focus === "flashcards"
+        ? await api.materialFlashcards(courseId, materialId)
+        : await api.materialSummary(courseId, materialId, focus);
       if (epoch === latest.current) setSaved({ status: "ready", focus, materialId, result });
     } catch (e) {
       if (epoch === latest.current) setSaved({ status: "error", focus, materialId, message: videoErrorText(e) });
@@ -34,7 +37,7 @@ export default function MaterialSummary({ courseId, material, labelOf, onOpenSou
           <button
             key={f.id}
             type="button"
-            className="source-badge"
+            className="action-btn"
             disabled={state.status === "loading"}
             aria-pressed={state.focus === f.id && state.status !== "idle"}
             onClick={() => run(f.id)}
@@ -65,7 +68,12 @@ export default function MaterialSummary({ courseId, material, labelOf, onOpenSou
         <ol className="grid gap-3 mt-3 list-none p-0">
           {state.result.items.map((item, i) => (
             <li key={i} className="border border-[var(--line,#d4d4d8)] rounded-md p-3">
-              {item.term ? (
+              {item.front ? (
+                <details>
+                  <summary className="cursor-pointer font-medium">{item.front}</summary>
+                  <p>{item.back}</p>
+                </details>
+              ) : item.term ? (
                 <>
                   <strong>{item.term}</strong>
                   <p>{item.explanation}</p>
@@ -73,7 +81,7 @@ export default function MaterialSummary({ courseId, material, labelOf, onOpenSou
               ) : (
                 <p>{item.text}</p>
               )}
-              <blockquote className="text-sm opacity-80 border-l-2 pl-3 my-2">“{item.quote}”</blockquote>
+              {!item.front && <blockquote className="text-sm opacity-80 border-l-2 pl-3 my-2">“{item.quote}”</blockquote>}
               <button
                 type="button"
                 className="product-link"

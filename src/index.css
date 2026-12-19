@@ -9,19 +9,19 @@
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
   --font-serif: 'Newsreader', 'Source Serif 4', Georgia, serif;
 
-  --color-white: #fffdf8;
-  --color-paper: #f6f0e3;
-  --color-rail: #efe7d4;
-  --color-surface: #fffcf5;
-  --color-desk: #eadfc8;
-  --color-sheet: #fffcf5;
-  --color-line: #dccfb4;
-  --color-hair: #e6dcc6;
-  --color-line-strong: #b9ae98;
+  --color-white: #fffefb;
+  --color-paper: #faf7f2;
+  --color-rail: #f0ebe2;
+  --color-surface: #fffefb;
+  --color-desk: #efe8da;
+  --color-sheet: #fffefb;
+  --color-line: #e2dccf;
+  --color-hair: #ece6da;
+  --color-line-strong: #b9b2a3;
 
-  --color-ink: #2f2b26;
-  --color-ink-2: #4a433a;
-  --color-ink-3: #6e6556;
+  --color-ink: #2b2823;
+  --color-ink-2: #4a443b;
+  --color-ink-3: #6f685b;
 
   --color-accent: #2a5c9a;
   --color-accent-deep: #1f4577;

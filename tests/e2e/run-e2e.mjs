@@ -181,7 +181,6 @@ async function main() {
     })
 
     await step('PDF UPLOAD → PROCESSING → READY (real WBS-2 ingestion)', async () => {
-      await page.getByRole('button', { name: /Materyal ekle/ }).click()
       await page.getByLabel('Dosya seç').setInputFiles(path.join(FIXTURES, 'slides_tr.pdf'))
       const row = page.locator('[data-material]').filter({ hasText: 'slides_tr.pdf' })
       await row.waitFor()
@@ -199,9 +198,9 @@ async function main() {
       console.log(`    issue: ${issue}`)
     })
 
-    await step('non-PDF is rejected before upload', async () => {
-      await page.getByLabel('Dosya seç').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a pdf') })
-      await page.getByText(/notes\.txt:/).waitFor()
+    await step('unsupported file is rejected before upload', async () => {
+      await page.getByLabel('Dosya seç').setInputFiles({ name: 'notes.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a pdf') })
+      await page.getByText(/notes\.docx/).waitFor()
     })
 
     await step('download streams the stored PDF with the bearer token', async () => {

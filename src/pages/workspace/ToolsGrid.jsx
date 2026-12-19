@@ -12,11 +12,17 @@ function Tile({ title, hint, ...rest }) {
 }
 
 export default function ToolsGrid({
-  courseId, navigate, selected, question, turns, shownPage, openChapterPage, boardable, boardPending, onBoard,
+  courseId, navigate, selected, question, turns, shownPage, openChapterPage, boardable, boardPending, onBoard, onQuick, quickReady,
 }) {
   const page = selected && shownPage ? [{ material_id: selected.id, page: shownPage }] : [];
   return (
     <div className="tool-tiles">
+      <Tile
+        title="Kısaca anlat"
+        hint={quickReady ? "Açık kaynağı birkaç cümleyle anlat" : "Önce bir kaynak aç"}
+        disabled={!quickReady}
+        onClick={onQuick}
+      />
       <Tile
         title="Alıştırma yap"
         hint="Bu konudan sorular çöz"

@@ -8,6 +8,8 @@ import { CourseEditor, CourseRemoval } from '../components/ProductUI'
 import { PageFrame } from '../components/ui'
 import CoverageMap from '../components/CoverageMap'
 import { LoadState } from './Courses'
+import { visibleCode } from '../lib/course-code'
+import AnswerMoreMenu from './workspace/AnswerMoreMenu'
 
 // Sekmelerin içeriği olduğu gibi mevcut sayfa bileşenleridir; kabuk yalnız üst şeridi ekler.
 const LearningWorkspace = lazy(() => import('./LearningWorkspace'))
@@ -16,6 +18,8 @@ const CourseQuiz = lazy(() => import('./CourseQuiz'))
 const CourseExams = lazy(() => import('./CourseExams'))
 const CourseSelfCheck = lazy(() => import('./CourseSelfCheck'))
 
+const PRIMARY_TABS = ['calis', 'alistirma', 'sinav']
+const MORE_TABS = ['materyaller', 'kontrol', 'ilerleme']
 export const TAB_LABEL = { calis: 'Çalış', materyaller: 'Materyaller', alistirma: 'Alıştırma', sinav: 'Sınav', kontrol: 'Kendin Anlat', ilerleme: 'İlerleme' }
 
 function Progress({ courseId }) {
@@ -99,32 +103,30 @@ export default function CourseShell({ courseId, tab }) {
 
   const label = (id) => (id === 'materyaller' && c ? `Materyaller ${c.material_count ?? 0}` : TAB_LABEL[id])
   return (
-    <div className="flex h-full min-w-0 flex-col" data-course-shell>
+    <div className="flex h-full min-w-0 flex-col pb-14 sm:pb-0" data-course-shell>
       <MobileBar />
       <ShellContext.Provider value={course}>
-        <header className="course-shell-top shrink-0 px-5 pt-3 sm:px-10 lg:pt-8">
-          <div className="mx-auto w-full max-w-[110rem]">
-            <button type="button" onClick={() => navigate('/dersler')} className="press -ml-2 rounded-md px-2 py-1 text-[14px] text-ink-3 hover:bg-ink/[0.05] hover:text-ink">← Dersler</button>
-            <div className="mt-1 flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h1 className="m-0 truncate text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">
-                  {c?.name || (course.error ? 'Ders' : 'Ders yükleniyor…')}
-                </h1>
-                {c && <p className="m-0 mt-1 text-[14px] text-ink-3"><span className="font-mono text-[14px]">{c.code}</span>{c.instructor_name ? ` · ${c.instructor_name}` : ''} · {c.term}</p>}
-              </div>
-              {c && <CourseActions course={c} reload={course.reload} />}
+        <header className="course-shell-top shrink-0 px-5 pt-2 sm:px-10">
+          <div className="course-shell-bar mx-auto w-full max-w-[110rem]">
+            <div className="course-shell-id">
+              <button type="button" onClick={() => navigate('/dersler')} className="course-shell-back">← Dersler</button>
+              <h1 className="course-shell-title" title={c ? [c.name, c.instructor_name, c.term].filter(Boolean).join(' · ') : undefined}>
+                {c?.name || (course.error ? 'Ders' : 'Ders yükleniyor…')}
+              </h1>
+              {c && visibleCode(c.code) && <span className="course-shell-code">{visibleCode(c.code)}</span>}
             </div>
-            <nav aria-label="Ders bölümleri" className="course-shell-tabs mt-3 flex gap-1 overflow-x-auto border-b border-hair pb-2">
+            <nav aria-label="Ders bölümleri" className="course-shell-tabs hidden sm:flex">
               {COURSE_TABS.map((id) => (
                 <button
                   key={id} type="button" aria-current={id === active ? 'page' : undefined}
                   onClick={() => navigate(`/dersler/${courseId}/${id}`)}
-                  className={`press h-9 shrink-0 rounded-lg px-3 text-[14px] font-medium ${id === active ? 'bg-ink text-white' : 'text-ink-2 hover:bg-ink/[0.06]'}`}
+                  className="course-tab"
                 >
                   {label(id)}
                 </button>
               ))}
             </nav>
+            {c && <CourseActions course={c} reload={course.reload} />}
           </div>
         </header>
         {course.error ? (
@@ -140,6 +142,17 @@ export default function CourseShell({ courseId, tab }) {
             </Suspense>
           </div>
         )}
+        <nav aria-label="Ders bölümleri (alt gezinme)" className="course-bottom-nav sm:hidden">
+          {PRIMARY_TABS.map((id) => (
+            <button key={id} type="button" aria-current={id === active ? 'page' : undefined} onClick={() => navigate(`/dersler/${courseId}/${id}`)}>
+              {TAB_LABEL[id]}
+            </button>
+          ))}
+          <AnswerMoreMenu
+            label="Diğer" ariaLabel="Diğer ders bölümleri"
+            items={MORE_TABS.map((id) => ({ label: label(id), onSelect: () => navigate(`/dersler/${courseId}/${id}`) }))}
+          />
+        </nav>
       </ShellContext.Provider>
     </div>
   )

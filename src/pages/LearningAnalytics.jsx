@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { api } from '../api/endpoints'
 import { useResource } from '../hooks/useApi'
 import { useApp } from '../app/store'
@@ -6,15 +7,38 @@ import { MobileBar } from '../components/PageBits'
 import { PageTitle, Metric, EmptyState } from '../components/ProductUI'
 import { LoadState } from './Courses'
 import TopicMetro, { topicOf } from '../components/TopicMetro'
+import ExamResults, { examsOf } from '../components/ExamResults'
 const watched = (intervals) =>
   (Array.isArray(intervals) ? intervals : []).reduce(
     (n, i) => n + Math.max(0, i.end_ms - i.start_ms),
     0,
   )
+function groupByDay(attempts) {
+  const map = new Map();
+  for (const a of attempts) {
+    const day = new Date(a.created_at).toLocaleDateString('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    if (!map.has(day)) map.set(day, []);
+    map.get(day).push(a);
+  }
+  return [...map.entries()];
+}
+
 export default function LearningAnalytics() {
   const { navigate } = useApp(),
     resource = useResource((signal) => api.learningOverview(signal), []),
-    data = resource.data
+    data = resource.data,
+    [tab, setTab] = useState('alistirmalar'),
+    exams = useResource(async (signal) => {
+      const courses = await api.courses(signal)
+      const lists = await Promise.all(
+        courses.map(async (c) => (await api.exams(c.id, signal).catch(() => [])).map((e) => ({ ...e, course: c }))),
+      )
+      return examsOf(lists)
+    }, [])
   return (
     <PageFrame>
       <MobileBar />
@@ -25,12 +49,28 @@ export default function LearningAnalytics() {
         Kayıtlı alıştırma yanıtların ve çalışma kayıtların. Bir materyali açmak
         ya da videoyu izlemek, konuyu öğrendiğini kanıtlamaz.
       </PageTitle>
-      <LoadState
-        loading={resource.loading}
-        error={resource.error}
-        onRetry={resource.reload}
-      />
-      {data && (
+      <div className="course-tabs" role="group" aria-label="Sonuç türü">
+        <button type="button" aria-pressed={tab === 'alistirmalar'} onClick={() => setTab('alistirmalar')}>
+          Alıştırmalar{data ? ` · ${data.attempts.length}` : ''}
+        </button>
+        <button type="button" aria-pressed={tab === 'sinavlar'} onClick={() => setTab('sinavlar')}>
+          Sınavlar{exams.data ? ` · ${exams.data.length}` : ''}
+        </button>
+      </div>
+      {tab === 'sinavlar' && (
+        <>
+          <LoadState loading={exams.loading} error={exams.error} onRetry={exams.reload} />
+          {exams.data && <ExamResults exams={exams.data} />}
+        </>
+      )}
+      {tab === 'alistirmalar' && (
+        <LoadState
+          loading={resource.loading}
+          error={resource.error}
+          onRetry={resource.reload}
+        />
+      )}
+      {tab === 'alistirmalar' && data && (
         <>
           <section className="metric-strip results-stats">
             <Metric
@@ -66,43 +106,60 @@ export default function LearningAnalytics() {
                   burada görünür.
                 </EmptyState>
               ) : (
-                <div className="activity-list">
-                  {data.attempts.map((a) => (
-                    <article key={a.id}>
-                      <span
-                        className={`source-badge ${a.score === 0 ? 'needs-review' : ''}`}
-                      >
-                        {a.score === 1
-                          ? 'Eşleşti'
-                          : a.score === 0
-                            ? 'Tekrar incele'
-                            : 'Değerlendirme bekliyor'}
-                      </span>
-                      <h3>{topicOf(a)}</h3>
-                      <p>{new Date(a.created_at).toLocaleString('tr-TR')}</p>
-                      <button
-                        className="product-link"
-                        onClick={() =>
-                          navigate(`/dersler/${a.course_id}/alistirma`, {
-                            quizId: a.quiz_id,
-                          })
-                        }
-                      >
-                        Alıştırmayı aç →
-                      </button>
-                      {a.source && (
-                        <button
-                          className="product-link ml-4"
-                          onClick={() =>
-                            navigate(`/dersler/${a.course_id}/calis`, {
-                              openSource: a.source,
-                            })
-                          }
-                        >
-                          Kaynağa dön →
-                        </button>
-                      )}
-                    </article>
+                <div className="attempt-days">
+                  {groupByDay(data.attempts).map(([day, items]) => (
+                    <section key={day} className="attempt-day">
+                      <h3>{day}</h3>
+                      <ul>
+                        {items.map((a) => (
+                          <li
+                            key={a.id}
+                            data-state={
+                              a.score === 1 ? 'ok' : a.score === 0 ? 'review' : 'wait'
+                            }
+                          >
+                            <span className="attempt-state">
+                              {a.score === 1
+                                ? '✓ Eşleşti'
+                                : a.score === 0
+                                  ? '↻ Tekrar incele'
+                                  : '… Değerlendirme bekliyor'}
+                            </span>
+                            <strong>{topicOf(a)}</strong>
+                            <time>
+                              {new Date(a.created_at).toLocaleTimeString('tr-TR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </time>
+                            <span className="attempt-actions">
+                              <button
+                                className="product-link"
+                                onClick={() =>
+                                  navigate(`/dersler/${a.course_id}/alistirma`, {
+                                    quizId: a.quiz_id,
+                                  })
+                                }
+                              >
+                                Alıştırmayı aç →
+                              </button>
+                              {a.source && (
+                                <button
+                                  className="product-link"
+                                  onClick={() =>
+                                    navigate(`/dersler/${a.course_id}/calis`, {
+                                      openSource: a.source,
+                                    })
+                                  }
+                                >
+                                  Kaynağa dön →
+                                </button>
+                              )}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
                   ))}
                 </div>
               )}
@@ -111,10 +168,11 @@ export default function LearningAnalytics() {
               <div className="section-heading">
                 <h2>Çalışmaya dön</h2>
               </div>
-              {data.activities.map((a) => (
+              {data.activities.map((a, i) => (
                 <button
                   key={a.courseId}
-                  className="resume-row"
+                  data-hue={i % 5}
+                  className="resume-row result-course"
                   onClick={() =>
                     navigate(`/dersler/${a.courseId}/calis`, { resume: a })
                   }

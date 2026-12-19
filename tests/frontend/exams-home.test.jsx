@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ExamsHome from '../../src/pages/ExamsHome'
 import { NAV } from '../../src/components/NavRail'
-import { parseHash, pathFor } from '../../src/app/store'
+import { parseHash, pathFor, sectionOf } from '../../src/app/store'
 import { api } from '../../src/api/endpoints'
 
 const nav = vi.fn()
@@ -13,12 +13,24 @@ vi.mock('../../src/components/PageBits', () => ({ MobileBar: () => null }))
 
 beforeEach(() => nav.mockClear())
 
-test('the menu has Bugün, Dersler and Sonuçlarım; exams live in the course shell tab', () => {
-  expect(NAV.map((n) => n.label)).toEqual(['Bugün', 'Dersler', 'Sonuçlarım'])
+test('the menu has Bugün, Dersler, Quiz, Sınav, Kendin Anlat and Sonuçlarım', () => {
+  expect(NAV.map((n) => n.label)).toEqual(['Bugün', 'Dersler', 'Quiz', 'Sınav', 'Kendin Anlat', 'Sonuçlarım'])
+  expect(pathFor('quiz')).toBe('/quiz/sec')
+  expect(pathFor('exam')).toBe('/sinav/sec')
+  expect(pathFor('selfcheck')).toBe('/kendin-anlat/sec')
   expect(pathFor('results')).toBe('/sonuclar')
   expect(parseHash('#/dersler/c1/sinav')).toEqual({ section: 'courses', view: 'course', courseId: 'c1', tab: 'sinav' })
   expect(parseHash('#/dersler/c1/sinavlar')).toEqual({ section: 'courses', view: 'course', courseId: 'c1', tab: 'sinav' })
-  expect(parseHash('#/sinav/sec')).toEqual({ section: 'courses', view: 'exams-home' })
+  expect(parseHash('#/sinav/sec')).toEqual({ section: 'courses', view: 'tool-home', tool: 'sinav' })
+  expect(parseHash('#/quiz/sec')).toEqual({ section: 'courses', view: 'tool-home', tool: 'alistirma' })
+  expect(parseHash('#/kendin-anlat/sec')).toEqual({ section: 'courses', view: 'tool-home', tool: 'kontrol' })
+})
+
+test('the menu highlights the entry of the open course tab', () => {
+  expect(sectionOf(parseHash('#/dersler/c1/alistirma'))).toBe('quiz')
+  expect(sectionOf(parseHash('#/dersler/c1/kontrol'))).toBe('selfcheck')
+  expect(sectionOf(parseHash('#/dersler/c1/calis'))).toBe('courses')
+  expect(sectionOf(parseHash('#/sinav/sec'))).toBe('exam')
 })
 
 test('with one course the exam page of that course opens directly', async () => {
