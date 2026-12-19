@@ -4,6 +4,7 @@ through `Services`, so tests run the whole chain with fakes."""
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import time
 from collections import Counter
@@ -35,6 +36,9 @@ class Services:
     to_source_language: Callable[[list[str], str], list[str | None]] | None = None
     model_name: str = ""
     reread: region.Reread | None = None           # text inside rectangles of a page; None = Poppler
+
+
+log = logging.getLogger(__name__)
 
 
 def _text(lang: str, tr: str, en: str) -> str:
@@ -84,6 +88,7 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
         if not beats:
             raise ScriptError("NO_GROUNDED_NARRATION", NO_NARRATION_MESSAGE)
 
+        scripted = time.monotonic()
         progress("audio", 3)
         renderer = Renderer(settings.theme)
         images: dict[int, tuple[Image.Image, PageView]] = {}
@@ -106,11 +111,16 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
             scenes.append(Scene("page", renderer.page_scene(image, lines, view, beat.line_index, ref["label"], list(chosen[n].boxes)),
                                 beat.say, ref["label"], ref["material_id"], ref["page"], line_text))
         scenes.append(Scene("closing", renderer.closing_card(labels), script.closing, " · ".join(labels)))
+        rendered = time.monotonic()
         timeline = build_timeline(scenes, services.narrator, script.voice_lang, renderer, settings.intro_seconds)
 
+        voiced = time.monotonic()
         progress("video", 4)
         out = work / "video.mp4"
         encode(timeline, work / "frames", out, settings)
+        log.info("lesson_video.timing script=%.1f pages=%.1f voice=%.1f encode=%.1f video=%.1f",
+                 scripted - started, rendered - scripted, voiced - rendered, time.monotonic() - voiced,
+                 timeline.duration_ms / 1000)
 
         chapters = timeline.chapters
         page_chapters = [c for c in chapters if c["kind"] == "page"]
