@@ -78,11 +78,11 @@ describe('upload, retry, delete, download', () => {
     open()
     const user = userEvent.setup({ applyAccept: false })
     await screen.findByRole('region', { name: 'Materyal ekle' })
-    await user.upload(screen.getByLabelText('Dosya seç'), [new File(['x'], 'sunum.docx'), pdf('buyuk.pdf', 31 * 1024 * 1024)])
-    expect(await screen.findByText(/“sunum\.docx” yüklenmedi: bu dosya türü desteklenmiyor/)).toBeInTheDocument()
+    await user.upload(screen.getByLabelText('Dosya seç'), [new File(['x'], 'tablo.xlsx'), pdf('buyuk.pdf', 31 * 1024 * 1024)])
+    expect(await screen.findByText(/“tablo\.xlsx” yüklenmedi: bu dosya türü desteklenmiyor/)).toBeInTheDocument()
     expect(screen.getByText('buyuk.pdf: Dosya çok büyük (en fazla 30 MB).')).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
-    expect(screen.getByLabelText('Dosya seç')).toHaveAttribute('accept', '.pdf,.pptx,.txt,application/pdf')
+    expect(screen.getByLabelText('Dosya seç')).toHaveAttribute('accept', '.pdf,.pptx,.docx,.txt,application/pdf')
   })
 
   test('uploads a PDF with the chosen type; students cannot pick COURSE visibility', async () => {
