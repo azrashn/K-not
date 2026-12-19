@@ -8,7 +8,7 @@ const file = (name, size) => ({ name, size })
 describe('files are checked before they are sent', () => {
   test('an unsupported type is refused with the accepted types', () => {
     expect(uploadProblem(file('kurulum.exe', 10), 'document', DEFAULT_LIMITS)).toBe(
-      '“kurulum.exe” yüklenmedi: bu dosya türü desteklenmiyor. PDF, PPTX ya da TXT yükleyebilirsin.',
+      '“kurulum.exe” yüklenmedi: bu dosya türü desteklenmiyor. PDF, PPTX, DOCX ya da TXT yükleyebilirsin.',
     )
     expect(uploadProblem(file('ders.pdf', 10), 'video', DEFAULT_LIMITS)).toMatch(/MP4 ya da WEBM/)
   })
@@ -29,7 +29,7 @@ describe('files are checked before they are sent', () => {
     expect(uploadProblem(file('a.txt', 3 * MB), 'document', limits)).toMatch(/TXT için sınır 2 MB/)
   })
   test('the hint names the PDF limit too', () => {
-    expect(sizeHint('document', DEFAULT_LIMITS)).toBe('PDF en fazla 30 MB · PPTX ve TXT en fazla 20 MB')
+    expect(sizeHint('document', DEFAULT_LIMITS)).toBe('PDF en fazla 30 MB · PPTX, Word ve TXT en fazla 20 MB')
     expect(sizeHint('video', DEFAULT_LIMITS)).toBe('MP4 / WebM · en fazla 100 MB')
   })
 })

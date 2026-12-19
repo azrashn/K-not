@@ -2,7 +2,7 @@ import { mb } from './limits'
 
 // Yükleme alanının kabul ettiği türler. Desteklenmeyen ya da sınırı aşan dosya sunucuya hiç gönderilmez.
 const KINDS = {
-  document: ['pdf', 'pptx', 'txt'],
+  document: ['pdf', 'pptx', 'docx', 'txt'],
   video: ['mp4', 'webm'],
 }
 
@@ -18,7 +18,7 @@ export function limitFor(ext, limits) {
 
 export function sizeHint(mode, limits) {
   if (mode === 'video') return `MP4 / WebM · en fazla ${mb(limitFor('mp4', limits))}`
-  return `PDF en fazla ${mb(limitFor('pdf', limits))} · PPTX ve TXT en fazla ${mb(limitFor('pptx', limits))}`
+  return `PDF en fazla ${mb(limitFor('pdf', limits))} · PPTX, Word ve TXT en fazla ${mb(limitFor('pptx', limits))}`
 }
 
 /** Dosya gönderilebilirse null, gönderilemezse nedenini söyleyen Türkçe mesaj. */

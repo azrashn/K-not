@@ -22,6 +22,7 @@ from typing import Literal
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import Field, model_validator
 
+from knot_rag.exam_text import _docx
 from knot_rag.schemas.common import StrictModel, Identifier
 from knot_rag.retrieval.chroma_index import build_chroma_client
 from knot_rag.dedupe import is_near_duplicate, remember_duplicate, threshold_from_env
@@ -134,7 +135,7 @@ EXTRACT_MAX_BYTES = _extract_limit()
 
 
 class Extract(StrictModel):
-    kind: Literal["PPTX", "TXT"]
+    kind: Literal["PPTX", "TXT", "DOCX"]
     # base64 grows the payload by 4/3
     content: str = Field(max_length=EXTRACT_MAX_BYTES * 4 // 3 + 16)
 
@@ -1077,12 +1078,16 @@ def install(app, components, auth):
     @router.post("/extract")
     def extract(body: Extract):
         try:
+            content, kind, text = base64.b64decode(body.content, validate=True), body.kind, None
+            if kind == "DOCX":
+                # A Word file is read into plain text and kept as a text material.
+                text = _docx(content)
+                content, kind = text.encode("utf-8"), "TXT"
             return {
-                "segments": extract_file(
-                    body.kind, base64.b64decode(body.content, validate=True), **_slide_ocr()
-                ),
+                "segments": extract_file(kind, content, **_slide_ocr()),
                 "visual_extraction": False,
                 "version": "typed-text-v1",
+                **({"text": text} if text is not None else {}),
             }
         except (
             ValueError,
