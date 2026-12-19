@@ -204,23 +204,20 @@ export default function HomeDashboard() {
               Tümünü gör →
             </button>
           </div>
-          <div className="compact-course-list">
+          <div className="compact-course-list quiet-courses">
             {courses.data?.slice(0, 5).map((c) => (
               <button
                 key={c.id}
                 onClick={() => navigate(`/dersler/${c.id}/calis`)}
               >
-                <span className="course-glyph" aria-hidden>
-                  ▤
-                </span>
                 <span>
                   <strong>{c.name}</strong>
                   <small>
-                    {c.material_count ?? c.documents.total} materyal ·{' '}
+                    {c.material_count ?? c.documents.total} kaynak ·{' '}
                     {c.category || c.term}
                   </small>
                 </span>
-                <span aria-hidden>↗</span>
+                <span aria-hidden>→</span>
               </button>
             ))}
           </div>

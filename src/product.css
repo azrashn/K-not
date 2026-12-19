@@ -3596,3 +3596,10 @@ input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-v
   .attempt-state { grid-column: 1 / -1; }
   .attempt-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* Bugün: Derslerin, sade tek tonlu kısayol satırları */
+.quiet-courses { display: grid; gap: 8px; }
+.quiet-courses > button { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 14px; background: var(--color-sheet); border: 1px solid var(--color-line); border-radius: 10px; }
+.quiet-courses > button:hover { background: var(--color-wash); border-color: var(--color-line-strong); }
+.quiet-courses strong { font-size: 14px; font-weight: 500; }
+.quiet-courses > button > span:last-child { color: var(--color-accent, #2a5c9a); font-size: 13px; }
