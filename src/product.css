@@ -1,23 +1,23 @@
 /* K-NOT product surfaces: calm hierarchy, one cobalt accent, real learning data. */
 :root {
-  --color-white: #fffefb;
-  --color-paper: #faf7f2;
-  --color-rail: #f0ebe2;
-  --color-surface: #fffefb;
-  --color-desk: #efe8da;
-  --color-sheet: #fffefb;
-  --color-line: #e2dccf;
-  --color-hair: #ece6da;
-  --color-line-strong: #b9b2a3;
+  --color-white: #fefdf9;
+  --color-paper: #f6f3ec;
+  --color-rail: #fefdf9;
+  --color-surface: #fefdf9;
+  --color-desk: #eee9e3;
+  --color-sheet: #fefdf9;
+  --color-line: #e2ded6;
+  --color-hair: #ebe7df;
+  --color-line-strong: #bcb7ae;
 
-  --color-ink: #2b2823;
-  --color-ink-2: #4a443b;
-  --color-ink-3: #6f685b;
+  --color-ink: #1f2638;
+  --color-ink-2: #3b4254;
+  --color-ink-3: #626979;
 
-  --color-accent: #2a5c9a;
-  --color-accent-deep: #1f4577;
-  --color-accent-tint: #e2ebf6;
-  --color-accent-line: #b6cae6;
+  --color-accent: #283f74;
+  --color-accent-deep: #1c2e58;
+  --color-accent-tint: #e8edf9;
+  --color-accent-line: #c2ccea;
 
   --color-mark: #f7de7a;
   --color-mark-weak: #faebb0;
@@ -35,24 +35,24 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-white: #26221e;
-  --color-paper: #1e1b18;
-  --color-rail: #191714;
-  --color-surface: #2a2622;
-  --color-desk: #161411;
-  --color-sheet: #2a2622;
-  --color-line: #3a342d;
-  --color-hair: #36312b;
-  --color-line-strong: #6b6256;
+  --color-white: #1f232f;
+  --color-paper: #161922;
+  --color-rail: #1f232f;
+  --color-surface: #1f232f;
+  --color-desk: #12141c;
+  --color-sheet: #1f232f;
+  --color-line: #343a4b;
+  --color-hair: #2a2f3d;
+  --color-line-strong: #5b6278;
 
-  --color-ink: #f1eadb;
-  --color-ink-2: #e4dccb;
-  --color-ink-3: #c2b8a4;
+  --color-ink: #f4f2ec;
+  --color-ink-2: #dcdce3;
+  --color-ink-3: #abafbf;
 
-  --color-accent: #8fb4e8;
-  --color-accent-deep: #b3cdf2;
-  --color-accent-tint: #1f2b40;
-  --color-accent-line: #3a5380;
+  --color-accent: #b7c7fb;
+  --color-accent-deep: #d3ddff;
+  --color-accent-tint: #2b3550;
+  --color-accent-line: #4b598a;
 
   --color-mark: #6b5e24;
   --color-mark-weak: #4a4220;
@@ -3560,13 +3560,13 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 
 /* v2: renk uyumu — nane zemin, mavi vurgu, birkaç ince ton */
 :root {
-  --color-tab: #e6eee8;          /* klasör sekmesi, sönük zemin */
-  --color-wash: #eaf1ec;         /* hover satırı, rozet zemini */
+  --color-tab: #e8edf9;          /* klasör sekmesi, sönük zemin */
+  --color-wash: #eef1f9;         /* hover satırı, rozet zemini */
   --shadow-card: 0 1px 0 rgba(43, 40, 35, 0.04), 0 10px 22px -18px rgba(43, 40, 35, 0.3);
   color-scheme: light;
 }
 :root[data-theme='dark'] {
-  --color-tab: #2b2a27; --color-wash: #2a2723;
+  --color-tab: #2b3550; --color-wash: #252b3b;
   --shadow-card: 0 1px 0 rgba(0, 0, 0, 0.2), 0 10px 22px -18px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
@@ -3582,8 +3582,8 @@ input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-v
 .course-tab[aria-current='page'], .course-tabs button[aria-pressed='true'] { color: var(--color-accent-deep); }
 
 /* v2: ufak renk dokunuşları — tek mavi vurgunun açık tonları */
-:root { --color-tab: #dce9f4; --color-wash: #f4efe5; }
-:root[data-theme='dark'] { --color-tab: #26303a; --color-wash: #252d33; }
+:root { --color-tab: #e8edf9; --color-wash: #eef1f9; }
+:root[data-theme='dark'] { --color-tab: #2b3550; --color-wash: #252b3b; }
 .course-folder-tab, .tool-course-tab { color: var(--color-accent-deep); border-color: var(--color-accent-line); }
 :root[data-theme='dark'] .course-folder-tab, :root[data-theme='dark'] .tool-course-tab { color: var(--color-ink); border-color: var(--color-line); }
 .course-nums dd, .metric-strip .num { color: var(--color-accent-deep); }
@@ -3663,8 +3663,8 @@ input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-v
 .chat-turn .answer-source-row > .answer-source > span:last-child { display: none; }
 .answer-compare { margin: 8px 0; padding: 0; border: 0; font-size: 13px; }
 .answer-compare legend { padding: 0; color: var(--color-ink-3); }
-.answer-more { margin-top: 6px; }
-.answer-more > summary { cursor: pointer; font-size: 13px; color: var(--color-ink-3); }
+.source-more { margin-top: 6px; }
+.source-more > summary { cursor: pointer; font-size: 13px; color: var(--color-ink-3); }
 .chat-turn .answer-secondary { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--color-line); gap: 6px; }
 .chat-turn .answer-secondary .lv-voice { display: none; }
 /* Sohbette kaynak kontrolü: her cümle tek satır, altında neyin eksik olduğu. */
@@ -3678,3 +3678,19 @@ input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-v
 .chat-turn .claim-summary:has(+ .claim-support) { display: none; }
 
 .chat-turn .answer-sources .answer-source-row > button.answer-source { flex-wrap: nowrap; }
+
+/* ── Figma uyarlaması: sade gezinme, şeritli ders kartı, "Sorun" kutusu ── */
+nav .nav-tab.nav-tab:not([aria-current]) { background: transparent !important; box-shadow: none; }
+nav .nav-tab.nav-tab:not([aria-current]):hover { background: var(--color-wash) !important; }
+nav .nav-tab[aria-current] { background: var(--color-accent-tint); color: var(--color-accent); }
+.course-folder > .course-folder-body { border: 1px solid var(--color-line); border-left: 14px solid var(--color-accent); border-radius: 10px; box-shadow: none; }
+.course-folder > :not(.course-folder-body) { display: inline-block; margin-bottom: 6px; border: 0; border-radius: 6px; background: var(--color-accent-tint); color: var(--color-accent); }
+.chat-turn > .user-message { width: auto; max-width: none; margin: 0 0 14px; border-radius: 8px; background: var(--color-desk); }
+.chat-turn > .user-message > span { position: static; display: block; width: auto; height: auto; overflow: visible; clip: auto; margin-bottom: 2px; }
+.chat-turn .answer-sources .answer-source-row > button.answer-source { border-color: transparent; background: var(--color-accent-tint); color: var(--color-accent); }
+.chat-turn .answer-source-row .source-badge { background: transparent; border: 0; padding: 0; color: inherit; }
+.course-folder-foot .product-link { white-space: nowrap; font-size: 13px; }
+/* Figma: "Kaldığın yerden" lacivert öne çıkan kart. */
+article.continue-panel, article.continue-panel:hover { background: var(--color-accent); border-color: var(--color-accent); border-radius: 12px; }
+article.continue-panel > :is(.product-eyebrow, h3, p) { color: var(--color-sheet); }
+article.continue-panel > button { background: var(--color-sheet) !important; color: var(--color-accent) !important; }

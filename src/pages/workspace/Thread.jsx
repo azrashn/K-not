@@ -123,7 +123,7 @@ export default function Thread({
                     aria-label={`Ders yanıtı ${i + 1}`}
                   >
                     <div className="user-message">
-                      <span>Sen</span>
+                      <span>Sorun</span>
                       <p>{t.question || "Önceki soru"}</p>
                     </div>
                     <div className="assistant-message" data-tone={stampFor(t)?.tone || "none"}>
@@ -205,7 +205,7 @@ export default function Thread({
                               : "Bulunan kaynaklar"}
                           </p>
                           <div className="answer-source-row">{shown.map(sourceButton)}</div>
-                          <details className="answer-more">
+                          <details className="source-more">
                           <summary>Kaynak ayrıntıları</summary>
                           <fieldset className="answer-compare">
                             <legend>Karşılaştırmaya ekle</legend>
