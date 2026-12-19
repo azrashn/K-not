@@ -225,7 +225,7 @@ test("a new answer is read aloud on its own while sound is on; a missing start c
   const user = userEvent.setup();
   await askWater(user);
   await screen.findByRole("button", { name: "Açıklamayı seslendir" });
-  expect(speech.speak).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(speech.speak).toHaveBeenCalledTimes(1));
   expect(watchdogs).toHaveLength(1);
   act(() => watchdogs[0]());
   expect(screen.getByText("Seslendirme başarısız. Metni okuyabilirsin.")).toBeVisible();
