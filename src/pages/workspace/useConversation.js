@@ -10,6 +10,7 @@ export function useConversation({ courseId, selected, source, viewport, referenc
     [turns, setTurns] = useState([]),
     [freshAnswer, setFreshAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState("");
   const [chats, setChats] = useState([]),
     [chatId, setChatId] = useState(null),
     [chatLoading, setChatLoading] = useState(false);
@@ -137,6 +138,8 @@ export function useConversation({ courseId, selected, source, viewport, referenc
     setBusy(true);
     setError("");
     let submitted = null;
+    let poll = null;
+    setDraft("");
     try {
       await watch.flushForQuestion();
       const previous = explainTurn || turns.at(-1);
@@ -205,9 +208,20 @@ export function useConversation({ courseId, selected, source, viewport, referenc
             }
           : {}),
       };
+      // Cevap yazılırken taslağı okunur; bitince yerine kontrol edilmiş cevap gelir.
+      const draftId = api.knowledgeDraft ? globalThis.crypto?.randomUUID?.() : undefined;
+      if (draftId)
+        poll = setInterval(async () => {
+          try {
+            const next = await api.knowledgeDraft(courseId, draftId, abort.signal);
+            if (!abort.signal.aborted && poll && next?.text) setDraft(next.text);
+          } catch {
+            /* taslak yalnızca ara görünümdür; gelmezse cevap yine gelir */
+          }
+        }, 700);
       const answer = await api.knowledgeAnswer(
         courseId,
-        submitted,
+        draftId ? { ...submitted, draft_id: draftId } : submitted,
         abort.signal,
       );
       if (!abort.signal.aborted) {
@@ -232,7 +246,12 @@ export function useConversation({ courseId, selected, source, viewport, referenc
         setRetryRequest(submitted);
       }
     } finally {
-      if (activeRequest.current === abort) setBusy(false);
+      clearInterval(poll);
+      poll = null;
+      if (activeRequest.current === abort) {
+        setBusy(false);
+        setDraft("");
+      }
     }
   }
   // Cevap ekranda; tahta adımları arkada hazırlanır. Görünüm öğrencinin elinden alınmaz:
@@ -260,7 +279,7 @@ export function useConversation({ courseId, selected, source, viewport, referenc
   }
   return {
     question, setQuestion, turns, setTurns, freshAnswer, busy, chats, chatId, chatLoading, retryRequest,
-    boardTurn, setBoardTurn, textView, setTextView, boardSpeaks, toolbarEl, setToolbarEl, chatScroll, autoSpoken,
+    draft, boardTurn, setBoardTurn, textView, setTextView, boardSpeaks, toolbarEl, setToolbarEl, chatScroll, autoSpoken,
     boardVisible, onChatScroll, lastBoardable, boardPending, shownTurn, showOnBoard, showTurnOnBoard, openChat, ask, newChat,
   };
 }

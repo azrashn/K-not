@@ -24,6 +24,7 @@ from pydantic import Field, model_validator
 
 from knot_rag.schemas.common import StrictModel, Identifier
 from knot_rag.retrieval.chroma_index import build_chroma_client
+from knot_rag import drafts
 from knot_rag.dedupe import is_near_duplicate, remember_duplicate, threshold_from_env
 from knot_rag.rerank import CrossEncoderReranker, RerankSettings, apply_rerank
 from knot_rag.self_check_translate import language_of
@@ -113,6 +114,8 @@ class Explain(StrictModel):
     scope: Literal["course", "active", "selected"] | None = None
     # True: answer now, board steps are asked for later with /explain/steps.
     defer_steps: bool = False
+    # Set: the text is readable at /explain/drafts/{draft_id} while the model writes it.
+    draft_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_:-]{8,160}$")
 
 
 class BoardStepsRequest(StrictModel):
@@ -1103,7 +1106,15 @@ def install(app, components, auth):
     def explain(body: Explain):
         from knot_rag.explanations import explain as generate_explanation
 
-        return generate_explanation(body)
+        try:
+            return generate_explanation(body)
+        finally:
+            if body.draft_id:
+                drafts.drop(body.draft_id)
+
+    @router.get("/explain/drafts/{draft_id}")
+    def explain_draft(draft_id: str):
+        return {"text": drafts.get(draft_id)}
 
     @router.post("/explain/steps")
     def explain_steps(body: BoardStepsRequest):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -21,6 +22,8 @@ class LLMRequest:
         str, ...
     ] = ()  # Internal, bounded data URLs; no remote image fetches.
     response_schema: dict | None = None
+    # Set: the answer is streamed and this gets the text written so far.
+    on_text: Callable[[str], None] | None = None
 
 
 @dataclass(frozen=True)

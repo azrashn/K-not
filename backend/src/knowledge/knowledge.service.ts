@@ -1071,6 +1071,14 @@ export class KnowledgeService {
       persisted: false,
     };
   }
+  /** The unchecked text of an answer still being written. The key carries the user, so nobody reads another's. */
+  async answerDraft(user: AuthUser, course: string, draftId: string): Promise<{ text: string }> {
+    await this.access.requireMember(user, course);
+    if (!/^[A-Za-z0-9-]{8,64}$/.test(draftId)) return { text: "" };
+    const key = encodeURIComponent(`${user.id}:${draftId}`);
+    const r = await this.ai.call("GET", `/api/v1/knowledge/explain/drafts/${key}`, { timeoutMs: 4000 });
+    return { text: r.kind === "response" && r.status === 200 ? String(r.body?.text ?? "") : "" };
+  }
   async ask(user: AuthUser, course: string, body: any) {
     if (!this.limiter.take(user.id))
       throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
@@ -1542,6 +1550,7 @@ export class KnowledgeService {
                 llm_used: false,
               }
             : await this.call("POST", "/explain", {
+                ...(body.draft_id ? { draft_id: `${user.id}:${body.draft_id}` } : {}),
                 question,
                 evidence,
                 ...(image || {}),

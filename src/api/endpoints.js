@@ -49,6 +49,7 @@ export const api = {
   knowledgeSource: (courseId, id, segment, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(id)}/sources/${enc(segment)}`, { signal }),
   knowledgeAnswer: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/answers`, { body, signal }),
   // Tahta adımları cevaptan sonra ayrı istenir (steps_status 'PENDING').
+  knowledgeDraft: (courseId, draftId, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/answers/drafts/${enc(draftId)}`, { signal }),
   knowledgeAnswerSteps: (courseId, answerId) => request('POST', `/courses/${enc(courseId)}/knowledge/answers/${enc(answerId)}/steps`),
   knowledgePractice: (courseId, conversation) => request('POST', `/courses/${enc(courseId)}/knowledge/practice`, { body: { conversation_id: conversation } }),
   materialFind: (courseId, materialId, q, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/find?q=${enc(q)}`, { signal }),

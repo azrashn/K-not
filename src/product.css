@@ -3641,3 +3641,8 @@ input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-v
 .quiet-courses > button:hover { background: var(--color-wash); border-color: var(--color-line-strong); }
 .quiet-courses strong { font-size: 14px; font-weight: 500; }
 .quiet-courses > button > span:last-child { color: var(--color-accent, #2a5c9a); font-size: 13px; }
+
+/* Yazılmakta olan, henüz kontrol edilmemiş cevap: kart değil, kesik kenarlı taslak */
+.answer-draft { margin: 8px 0; padding: 10px 12px; border: 1px dashed var(--color-hair); border-radius: 8px; }
+.answer-draft-note { margin: 0 0 6px; font-size: 12px; color: var(--color-ink-3); }
+.answer-draft-text { margin: 0; white-space: pre-wrap; line-height: 1.55; color: var(--color-ink-2); }

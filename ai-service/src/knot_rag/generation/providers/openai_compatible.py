@@ -4,8 +4,10 @@ chosen purely by configuration (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`)."""
 
 from __future__ import annotations
 
-import httpx
+import json
 import re
+
+import httpx
 
 from knot_rag.generation.providers.base import (
     LLMRequest,
@@ -27,7 +29,10 @@ class OpenAICompatibleProvider:
         model: str,
         api_key: str = "",
         client: httpx.Client | None = None,
+        reasoning_effort: str = "",
     ):
+        # Only for reasoning models (e.g. gpt-oss): "low" answers sooner. Empty sends nothing.
+        self._reasoning_effort = reasoning_effort
         if not base_url or not model:
             raise ValueError(
                 "OpenAI-compatible provider requires LLM_BASE_URL and LLM_MODEL"
@@ -45,8 +50,36 @@ class OpenAICompatibleProvider:
     def model(self) -> str:
         return self._model
 
+    def _stream(self, body, headers, request):
+        """Same answer as a plain call, read piece by piece; an error response comes back unchanged."""
+        text, finish, usage = "", None, None
+        with self._client.stream(
+            "POST", self._url, json={**body, "stream": True}, headers=headers, timeout=request.timeout_seconds
+        ) as resp:
+            if resp.status_code != 200:
+                resp.read()
+                return resp
+            for line in resp.iter_lines():
+                if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+                    continue
+                try:
+                    data = json.loads(line[5:])
+                    choice = data["choices"][0]
+                    piece = (choice.get("delta") or {}).get("content") or ""
+                except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+                    raise ProviderResponseError("unexpected provider response shape") from exc
+                finish = choice.get("finish_reason") or finish
+                usage = data.get("usage") or usage
+                if piece:
+                    text += piece
+                    request.on_text(text)
+        answer = {"choices": [{"message": {"content": text}, "finish_reason": finish}], "usage": usage}
+        return httpx.Response(200, json=answer)
+
     def _send(self, body, headers, request):
         try:
+            if request.on_text:
+                return self._stream(body, headers, request)
             return self._client.post(
                 self._url, json=body, headers=headers, timeout=request.timeout_seconds
             )
@@ -109,6 +142,8 @@ class OpenAICompatibleProvider:
             body["presence_penalty"] = request.presence_penalty
         if request.frequency_penalty is not None:
             body["frequency_penalty"] = request.frequency_penalty
+        if self._reasoning_effort:
+            body["reasoning_effort"] = self._reasoning_effort
         headers = {"Content-Type": "application/json"}
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"

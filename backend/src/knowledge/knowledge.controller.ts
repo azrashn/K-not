@@ -89,6 +89,8 @@ class Question {
   @IsOptional() @Matches(/^[A-Za-z0-9_-]{1,80}$/) parent_message_id?: string;
   @IsOptional() @Matches(/^[a-f0-9]{64}$/) active_source_id?: string;
   @IsOptional() @IsBoolean() explain_now?: boolean;
+  /** The browser's id for reading the answer while it is being written. */
+  @IsOptional() @Matches(/^[A-Za-z0-9-]{8,64}$/) draft_id?: string;
   @IsOptional() @IsBoolean() moment_only?: boolean;
   @IsOptional() @IsIn(["single", "unified", "aligned"]) strategy?: string;
   @IsOptional()
@@ -312,6 +314,14 @@ export class KnowledgeController {
     @Body() body: Question,
   ) {
     return this.knowledge.ask(u, p.courseId, body);
+  }
+  @Get("answers/drafts/:draftId")
+  answerDraft(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+    @Param("draftId") draftId: string,
+  ) {
+    return this.knowledge.answerDraft(u, c, draftId);
   }
   @Post("answers/quick")
   @HttpCode(200)

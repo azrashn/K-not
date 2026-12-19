@@ -14,7 +14,7 @@ import { QuoteBlock, suggestionQuestions, watchLabel } from "./helpers";
 export default function Thread({
   boardVisible, onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
   setQuestion, openEvidence, references, setReferences, scopeMode, setScopeMode, setSelectedMaterials,
-  busy, ask, navigate, courseId, materials, openChapterPage, showTurnOnBoard,
+  busy, ask, navigate, courseId, materials, openChapterPage, showTurnOnBoard, draft,
 }) {
   function sourceButton(e) {
     const checked = references.some((r) => r.id === e.id);
@@ -280,9 +280,15 @@ export default function Thread({
                   </article>
                 );
               })}
+              {busy && draft && (
+                <div className="answer-draft" aria-label="Yazılmakta olan cevap">
+                  <p className="answer-draft-note">Taslak · henüz kaynakla kontrol edilmedi</p>
+                  <p className="answer-draft-text">{draft}</p>
+                </div>
+              )}
               {busy && (
                 <p role="status" className="assistant-thinking">
-                  Kaynaklar inceleniyor…
+                  {draft ? "Cevap yazılıyor…" : "Kaynaklar inceleniyor…"}
                 </p>
               )}
             </div>
