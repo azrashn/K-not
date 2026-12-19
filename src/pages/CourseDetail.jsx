@@ -176,7 +176,7 @@ export default function CourseDetail({ courseId }) {
             >
               <UploadSimple size={32} aria-hidden className={`mx-auto mb-2 ${drag ? 'text-accent' : 'text-ink-3'}`} />
               <p className="m-0 text-[16px] font-medium text-ink">{drag ? 'Bırak, yükleyelim' : 'Dosyayı buraya sürükleyip bırak'}</p>
-              <p className="m-0 mt-1 text-[14px] text-ink-3">PDF (en fazla 30 MB, taranmış sayfalar okunamaz), PPTX ve TXT.</p>
+              <p className="m-0 mt-1 text-[14px] text-ink-3">PDF (en fazla 30 MB, taranmış sayfalar okunamaz), PPTX, Word (.docx) ve TXT.</p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <select aria-label="Yüklenecek dosyanın türü" value={docType} onChange={(e) => setDocType(e.target.value)} className="h-9 rounded-[10px] bg-sheet px-2.5 text-[14px] text-ink shadow-[0_0_0_1px_var(--color-line)]">
                   <option value="auto">Tür: dosya adından</option>
@@ -190,7 +190,7 @@ export default function CourseDetail({ courseId }) {
                 )}
                 <Btn size="sm" onClick={() => fileRef.current?.click()}>Dosya seç</Btn>
               </div>
-              <input ref={fileRef} type="file" multiple accept=".pdf,.pptx,.txt,application/pdf" className="sr-only" aria-label="Dosya seç" onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />
+              <input ref={fileRef} type="file" multiple accept=".pdf,.pptx,.docx,.txt,application/pdf" className="sr-only" aria-label="Dosya seç" onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />
             </div>
           <VideoAdd courseId={courseId} onOpenVideos={() => navigate(`/dersler/${c.id}/videolar`)} />
         </div>

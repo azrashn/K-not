@@ -91,7 +91,7 @@ export default function SourcesPanel({
                 multiple={uploadMode !== "video"}
                 aria-label="Ortak ders materyali seç"
                 accept={
-                  uploadMode === "video" ? ".mp4,.webm" : ".pdf,.pptx,.txt"
+                  uploadMode === "video" ? ".mp4,.webm" : ".pdf,.pptx,.docx,.txt"
                 }
                 onChange={(e) => {
                   void uploadMany(Array.from(e.target.files || []));

@@ -31,5 +31,5 @@ test('study file and video routes name their own limits', () => {
 
 test('framework 415 is Turkish and lists the supported types', () => {
   const r = run(new UnsupportedMediaTypeException(), '/api/courses/c1/documents');
-  expect(r.body.error.message).toBe('Bu dosya türü desteklenmiyor. PDF, PPTX ya da TXT yükleyin.');
+  expect(r.body.error.message).toBe('Bu dosya türü desteklenmiyor. PDF, PPTX, Word (.docx) ya da TXT yükleyin.');
 });

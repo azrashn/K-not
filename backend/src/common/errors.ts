@@ -144,7 +144,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
         : null;
       const message = code === 'VALIDATION_ERROR' ? 'The request is invalid.'
         : code === 'PAYLOAD_TOO_LARGE' ? tooLargeMessage(req.originalUrl ?? req.url ?? '', uploadLimits(this.config))
-        : code === 'UNSUPPORTED_MEDIA_TYPE' ? 'Bu dosya türü desteklenmiyor. PDF, PPTX ya da TXT yükleyin.'
+        : code === 'UNSUPPORTED_MEDIA_TYPE' ? 'Bu dosya türü desteklenmiyor. PDF, PPTX, Word (.docx) ya da TXT yükleyin.'
         : exception.message;
       res.status(STATUS[code]).json(envelope(code, message, requestId, RETRYABLE.has(code), details));
       return;

@@ -376,7 +376,7 @@ export class KnowledgeService {
   async upload(user: AuthUser, course: string, file?: Express.Multer.File) {
     await this.access.requireMember(user, course);
     if (!file || file.size === 0)
-      throw new ApiError("VALIDATION_ERROR", "Dosya boş. PDF, PPTX ya da TXT dosyası seçin.");
+      throw new ApiError("VALIDATION_ERROR", "Dosya boş. PDF, PPTX, Word (.docx) ya da TXT dosyası seçin.");
     if (file.size > STUDY_FILE_MAX_BYTES)
       throw new ApiError(
         "PAYLOAD_TOO_LARGE",
@@ -387,21 +387,23 @@ export class KnowledgeService {
       .pop()!
       .replace(/[\u0000-\u001f\u007f]/g, "")
       .slice(0, 255);
+    // A Word file becomes a text material: its text is what gets stored and searched.
+    const word = /\.docx$/i.test(filename);
     const kind = /\.pptx$/i.test(filename)
       ? "PPTX"
-      : /\.txt$/i.test(filename)
+      : word || /\.txt$/i.test(filename)
         ? "TXT"
         : null;
     if (!kind) {
       const ext = /\.([A-Za-z0-9]{1,10})$/.exec(filename)?.[1]?.toLowerCase();
       throw new ApiError(
         "UNSUPPORTED_MEDIA_TYPE",
-        `Bu dosya türü desteklenmiyor${ext ? ` (.${ext})` : ""}. PDF, PPTX ya da TXT yükleyin.`,
+        `Bu dosya türü desteklenmiyor${ext ? ` (.${ext})` : ""}. PDF, PPTX, Word (.docx) ya da TXT yükleyin.`,
       );
     }
     const digest = createHash("sha256").update(file.buffer).digest("hex");
     const extracted = await this.call("POST", "/extract", {
-      kind,
+      kind: word ? "DOCX" : kind,
       content: file.buffer.toString("base64"),
     });
     if (!Array.isArray(extracted.segments) || !extracted.segments.length)
@@ -415,7 +417,7 @@ export class KnowledgeService {
     try {
       await new Promise<void>((resolve, reject) => {
         temp.stream.once("error", reject);
-        temp.stream.end(file.buffer, resolve);
+        temp.stream.end(word ? Buffer.from(String(extracted.text ?? ""), "utf8") : file.buffer, resolve);
       });
       await this.storage.move(temp.key, storageKey);
       const material = await this.prisma.studyMaterial.create({
