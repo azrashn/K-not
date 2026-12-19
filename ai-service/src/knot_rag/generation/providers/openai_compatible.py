@@ -30,7 +30,10 @@ class OpenAICompatibleProvider:
         api_key: str = "",
         client: httpx.Client | None = None,
         reasoning_effort: str = "",
+        extra_tokens: int = 0,
     ):
+        # Room for a reasoning model's thinking, which counts against max_tokens.
+        self._extra_tokens = extra_tokens
         # Only for reasoning models (e.g. gpt-oss): "low" answers sooner. Empty sends nothing.
         self._reasoning_effort = reasoning_effort
         if not base_url or not model:
@@ -109,7 +112,7 @@ class OpenAICompatibleProvider:
                 {"role": "user", "content": request.user},
             ],
             "temperature": request.temperature,
-            "max_tokens": request.max_output_tokens,
+            "max_tokens": request.max_output_tokens + self._extra_tokens,
         }
         if request.images:
             if len(request.images) > 1 or any(

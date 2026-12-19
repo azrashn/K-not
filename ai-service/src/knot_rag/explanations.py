@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import httpx
 from fastapi import HTTPException
 from knot_rag import drafts
-from knot_rag.chat_model import chat_model
+from knot_rag.chat_model import CloudFirst, chat_model
 from knot_rag.generation.providers.base import (
     LLMRequest,
     ProviderAuthError,
@@ -26,7 +26,12 @@ from knot_rag.steps import generate_steps
 def _provider(url, model, client):
     """The key and the low-effort setting belong to the chosen chat model."""
     chosen = chat_model()
-    return OpenAICompatibleProvider(url, model, chosen.api_key, client=client, reasoning_effort=chosen.effort)
+    provider = OpenAICompatibleProvider(url, model, chosen.api_key, client=client, reasoning_effort=chosen.effort)
+    if not chosen.external:
+        return provider
+    url, model = os.environ.get("UNIFIED_LLM_BASE_URL", ""), os.environ.get("UNIFIED_LLM_MODEL", "")
+    local = OpenAICompatibleProvider(url, model, client=client) if model and is_local_endpoint(url) else None
+    return CloudFirst(provider, local)
 
 
 def steps_enabled():

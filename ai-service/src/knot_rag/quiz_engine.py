@@ -35,6 +35,7 @@ from knot_rag.generation.providers.base import (
     ProviderTimeoutError,
     ProviderTruncatedError,
 )
+from knot_rag.chat_model import CloudFirst, chat_model
 from knot_rag.generation.providers.openai_compatible import OpenAICompatibleProvider
 from knot_rag.generation.providers.policy import is_local_endpoint
 from knot_rag.schemas.common import StrictModel
@@ -1028,8 +1029,23 @@ def log_model_settings() -> None:
              is_local_endpoint(url), output_token_scale())
 
 
+# A cloud model writes far faster than the local speeds the time budget is planned with.
+CLOUD_SPEED_TPS = (200.0, 2000.0)
+CLOUD_MAX_BATCH = 3  # small calls fit the free tier's tokens-per-minute limit
+CLOUD_THINKING_TOKENS = 1024
+
+
 def quiz_v2(req: QuizRequest) -> dict:
     url, model = model_settings()
+    cloud = chat_model()
+    if cloud.external:
+        with httpx.Client() as client:
+            local = (OpenAICompatibleProvider(url, model, client=client)
+                     if url and model and is_local_endpoint(url) else None)
+            remote = OpenAICompatibleProvider(cloud.url, cloud.model, cloud.api_key, client=client,
+                                              reasoning_effort=cloud.effort, extra_tokens=CLOUD_THINKING_TOKENS)
+            return generate(req, CloudFirst(remote, local), speed=Speed(*CLOUD_SPEED_TPS),
+                            max_batch=min(batch_size(), CLOUD_MAX_BATCH))
     if not url or not model or not is_local_endpoint(url):
         raise HTTPException(503, {"code": qc.MODEL_UNREACHABLE, "message": "Local quiz model is not configured"})
     with httpx.Client() as client:
