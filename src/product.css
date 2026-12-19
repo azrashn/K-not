@@ -3694,3 +3694,14 @@ nav .nav-tab[aria-current] { background: var(--color-accent-tint); color: var(--
 article.continue-panel, article.continue-panel:hover { background: var(--color-accent); border-color: var(--color-accent); border-radius: 12px; }
 article.continue-panel > :is(.product-eyebrow, h3, p) { color: var(--color-sheet); }
 article.continue-panel > button { background: var(--color-sheet) !important; color: var(--color-accent) !important; }
+
+/* ── Dar sol menü: yalnızca simge; ad ipucunda ve ekran okuyucuda durur ── */
+nav[aria-label='Ana gezinme']:not(.nav-drawer) { width: 60px; }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) .nav-tab:not(.nav-tab-row) { width: 44px; height: 44px; margin: 0; padding: 0; justify-content: center; border-radius: 10px !important; box-shadow: none !important; }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) .nav-tab:not(.nav-tab-row) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ── Sohbet: yalnızca soru, cevap, kaynak rozeti ve düğmeler ── */
+.chat-turn .answer-sources > .product-eyebrow, .chat-turn .answer-source-row strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.chat-turn .answer-sources { margin-top: 10px; }
+.chat-turn .answer-note > summary { font-size: 12px; }
+.learning-page .assistant-tools .voice-bar button:disabled { display: none; }

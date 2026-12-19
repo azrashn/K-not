@@ -18,7 +18,7 @@ export default function Thread({
 }) {
   function sourceButton(e) {
     return (
-      <button key={e.id} onClick={() => openEvidence(e)} className="answer-source" data-kind={e.kind}>
+      <button key={e.id} onClick={() => openEvidence(e)} className="answer-source" data-kind={e.kind} title={e.title}>
         <span className="source-badge" title={fromImage(e.location) ? OCR_NOTE : undefined}>
           [{e.n}] {e.kind} · {locationLabel(e.location)}
         </span>
@@ -156,7 +156,7 @@ export default function Thread({
                           }}
                         />
                       )}
-                      <ClaimSupport claims={t.claims} />
+                      <ClaimSupport claims={t.claims} calm />
                       {t.visual_analysis?.status === "IMAGE_PROVIDED" && (
                         <p className="product-note">
                           Özgün kaynak görüntüsü yerel modele gönderildi ·
