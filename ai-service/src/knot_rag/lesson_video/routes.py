@@ -3,7 +3,7 @@ decides who may see which job):
 
 - GET  /api/v1/lesson-videos/status                  → what is installed / switched on, and the voices
 - POST /api/v1/lesson-videos/voice-preview           → 200 {key, duration_ms, voice} | 422 | 503 {error:{code}}
-- POST /api/v1/lesson-videos                         → 202 {job_id} | 429/503 {error:{code}}
+- POST /api/v1/lesson-videos                         → 202 {job_id, status, reused} | 429/503 {error:{code}}
 - GET  /api/v1/lesson-videos/{id}                    → job record without the request body
 - POST /api/v1/lesson-videos/{id}/retry              → 202 {job_id} | 404 | 409/429 {error:{code}}
 - GET  /api/v1/lesson-videos/{id}/file | chapters | captions.vtt | chapters.vtt
@@ -199,8 +199,9 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
             job = store().create(body.user_id, body.course_id, request, key)
         except QuotaError as exc:
             return _error(429, exc.code)
-        worker().notify()
-        return {"job_id": job["id"], "status": job["status"]}
+        if not job.get("reused"):
+            worker().notify()
+        return {"job_id": job["id"], "status": job["status"], "reused": bool(job.get("reused"))}
 
     def job_or_404(job_id: str) -> dict:
         job = store().get(job_id) if JOB_ID.match(job_id) else None

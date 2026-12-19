@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import RichText, { RichInline } from "../components/RichText";
+import KeyPoints from "../components/KeyPoints";
 import { api } from "../api/endpoints";
 import { useResource } from "../hooks/useApi";
 import { useApp } from "../app/store";
+import { useInShell } from "../app/shell-context";
 import { PageFrame, Btn } from "../components/ui";
 import { MobileBar } from "../components/PageBits";
 import { PageTitle, EmptyState, ErrorState } from "../components/ProductUI";
@@ -10,6 +12,7 @@ import { videoErrorText } from "../lib/video";
 import { HISTORY_FILTERS, filterHistory, historyLabel, summarizeHistory } from "../lib/quiz-history";
 import { orderSetQuestions } from "../lib/quiz-set-order";
 import { joinWrappedLines } from "../lib/quiz-text";
+import { locationLabel } from "../lib/source-label";
 import { DIFFICULTY_CHOICES, DIFFICULTY_NOTE, HARD_NOTE } from "../lib/difficulty";
 const labels = {
   MULTIPLE_CHOICE: "Çoktan seçmeli",
@@ -57,7 +60,9 @@ const QUIZ_COUNTS = Array.from({ length: 15 }, (_, i) => i + 1);
 const SET_POLL_MS = 2000;
 export default function CourseQuiz({ courseId }) {
   const { navigate, takeIntent } = useApp(),
-    courses = useResource((signal) => api.courses(signal), []);
+    // In the course shell the course is already chosen: no course list is asked for and no selector shown.
+    inShell = useInShell(),
+    courses = useResource((signal) => (inShell ? Promise.resolve([]) : api.courses(signal)), [inShell]);
   const [course, setCourse] = useState(courseId || ""),
     [topic, setTopic] = useState(""),
     [kind, setKind] = useState("MULTIPLE_CHOICE"),
@@ -290,33 +295,35 @@ export default function CourseQuiz({ courseId }) {
             onChange={() => setError("")}
           >
             <h2>Yeni alıştırma</h2>
-            <label>
-              Ders
-              <select
-                aria-label="Ders"
-                value={course}
-                onChange={(e) => {
-                  requestEpoch.current += 1;
-                  setCourse(e.target.value);
-                  setBusy(false);
-                  setAnswer("");
-                  setMaterials([]);
-                  setHistory([]);
-                  setSelectedMaterials([]);
-                  setQuiz(null);
-                  setQuizSet(null);
-                  setResult(null);
-                  setMaterial("");
-                }}
-              >
-                <option value="">Ders seç</option>
-                {courses.data?.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {!inShell && (
+              <label>
+                Ders
+                <select
+                  aria-label="Ders"
+                  value={course}
+                  onChange={(e) => {
+                    requestEpoch.current += 1;
+                    setCourse(e.target.value);
+                    setBusy(false);
+                    setAnswer("");
+                    setMaterials([]);
+                    setHistory([]);
+                    setSelectedMaterials([]);
+                    setQuiz(null);
+                    setQuizSet(null);
+                    setResult(null);
+                    setMaterial("");
+                  }}
+                >
+                  <option value="">Ders seç</option>
+                  {courses.data?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Konu <small>(isteğe bağlı)</small>
               <input
@@ -328,6 +335,38 @@ export default function CourseQuiz({ courseId }) {
                 placeholder="Boş bırakırsan karışık sorulur"
               />
             </label>
+            <div className="quiz-count-row">
+              <label>
+                Soru türü
+                <select
+                  aria-label="Soru türü"
+                  disabled={busy}
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value)}
+                >
+                  {Object.entries(kindChoices).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Soru sayısı
+                <select
+                  aria-label="Soru sayısı"
+                  disabled={busy}
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                >
+                  {QUIZ_COUNTS.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             {!topic.trim() && (
               <p className="product-note">
                 {watchedOnly
@@ -344,36 +383,6 @@ export default function CourseQuiz({ courseId }) {
                 ))}
               </div>
             )}
-            <label>
-              Soru türü
-              <select
-                aria-label="Soru türü"
-                disabled={busy}
-                value={kind}
-                onChange={(e) => setKind(e.target.value)}
-              >
-                {Object.entries(kindChoices).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Soru sayısı
-              <select
-                aria-label="Soru sayısı"
-                disabled={busy}
-                value={count}
-                onChange={(e) => setCount(Number(e.target.value))}
-              >
-                {QUIZ_COUNTS.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
             <label>
               Zorluk
               <select
@@ -697,6 +706,7 @@ export default function CourseQuiz({ courseId }) {
               )}
               <h2><RichInline text={joinWrappedLines(quiz.question)} /></h2>
               {quiz.note && <p className="product-note mb-5">{quiz.note}</p>}
+              {quiz.topic_note && <p className="quiz-source-warning mb-5" role="note">{quiz.topic_note}</p>}
               <form
                 className="product-form"
                 onSubmit={async (e) => {
@@ -834,7 +844,14 @@ export default function CourseQuiz({ courseId }) {
                       {result.expected}
                     </p>
                   )}
-                  {!result.matching && <blockquote>{result.quote}</blockquote>}
+                  {result.source?.location && (
+                    <p className="product-note">
+                      Kaynak: {[result.source.title, locationLabel(result.source.location)].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                  {result.key_points?.length ? (
+                    <KeyPoints key={result.id} points={result.key_points} />
+                  ) : !result.matching && <blockquote>{result.quote}</blockquote>}
                   <div className="product-actions">
                     {quizSet && setIndex + 1 < setQuestions.length && (
                       <Btn onClick={() => openSetQuestion(setIndex + 1)}>

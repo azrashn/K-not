@@ -100,6 +100,16 @@ def _hits(words: list[str], stems: tuple[str, ...]) -> list[str]:
     return out
 
 
+# Words that only name the KIND of thing ("TCP is a connectionless protocol"): the statement is about TCP and
+# its property, so the sentence that says the opposite need not repeat the kind.
+_ACRONYM = re.compile(r"(?<![A-Za-z])[A-Z][A-Z0-9]{1,9}(?![A-Za-z])")
+_CATEGORY = ("protocol", "protokol", "method", "yontem", "technique", "teknik", "algorithm", "algoritma")
+
+
+def _category(word: str) -> bool:
+    return any(word.startswith(c) and len(word) - len(c) <= 5 for c in _CATEGORY)
+
+
 def antonym_conflict(claim: str, window: str, min_shared: int = 3) -> dict | None:
     """The claim uses one word of an opposite pair, the sentence the other, and the rest of the claim
     is in the sentence."""
@@ -113,12 +123,17 @@ def antonym_conflict(claim: str, window: str, min_shared: int = 3) -> dict | Non
             if not in_claim or not in_window or _hits(ww, a) or _hits(cw, b):
                 continue
             hit_parts = {part for hit in in_claim for part in hit.split("-")}  # "connection-oriented" also made "connection", "oriented"
-            rest = [t for t in dict.fromkeys(cw) if t not in in_claim and t not in hit_parts and len(t) >= 3 and t not in {"the", "and", "that", "with"}]
+            rest = [t for t in dict.fromkeys(cw) if t not in in_claim and t not in hit_parts and len(t) >= 3
+                    and t not in {"the", "and", "that", "with"} and not _category(t)]
             window_stems = {stem(t) for t in ww}
             shared = [t for t in rest if stem(t) in window_stems or stem_in(stem(t), window_stems)]
             # A short claim ("TCP is connectionless") has few other words: then ALL of them must be in the
             # sentence, and the sentence must be one line (size 1 is the caller's choice for short claims).
             needed = min(min_shared, len(rest)) if rest else 0
+            if len(rest) < min_shared and _ACRONYM.findall(window) and not set(_ACRONYM.findall(window)) <= set(_ACRONYM.findall(claim)):
+                # A short claim rests on its subject alone; a sentence that also names another subject
+                # ("TCP vs UDP: connection-oriented …") may say the opposite word about that one.
+                continue
             if needed >= 1 and len(shared) >= needed and len(shared) / max(1, len(rest)) >= (0.7 if len(rest) >= min_shared else 1.0):
                 return {"kind": "ANTONYM", "claim": [in_claim[0]], "source": [in_window[0]]}
     return None
@@ -250,10 +265,69 @@ def direction_confirmed(claim: str, units: list[str]) -> bool:
     return False
 
 
+# ── serving order ─────────────────────────────────────────────────────────────────────────────
+# "ilk giren ilk çıkar" against "son giren ilk çıkar": the words are the same, so a word match cannot see it.
+_ORDER = re.compile(r"\b(ilk|son) giren (?:\w+ )?(ilk|son) cik|\b(first|last)[ -]in[ ,-]+(first|last)[ -]out")
+
+
+def _order(text: str) -> tuple[str, str] | None:
+    found = _ORDER.findall(text.translate(_ASCII).lower())
+    pairs = {tuple({"first": "ilk", "last": "son"}.get(w, w) for w in m if w) for m in found}
+    return next(iter(pairs)) if len(pairs) == 1 else None
+
+
+def order_conflict(claim: str, window: str) -> dict | None:
+    a, b = _order(claim), _order(window)
+    if not a or not b or a == b or has_negation(claim) or has_negation(window):
+        return None
+    words = _w(claim)
+    # both sentences must be about the same thing: the claim's first word (the subject) is in the source
+    if not words or stem(words[0])[:4] not in {stem(t)[:4] for t in _w(window)}:
+        return None
+    # an opposite-wording conflict: reported with the kind the backend and the page already know
+    return {"kind": "ANTONYM", "claim": [" ".join(a)], "source": [" ".join(b)]}
+
+
+def order_of_another_thing(claim: str, window: str) -> bool:
+    """The claim states a serving order and the window never names its subject: a page about the queue
+    must not confirm what the student says about the stack."""
+    words = _w(claim)
+    return bool(_order(claim) and words) and stem(words[0])[:4] not in {stem(t)[:4] for t in _w(window)}
+
+
+# ── one property of a named thing ─────────────────────────────────────────────────────────────
+_NOT_AFTER = r"\w* (?:degil\w*|olmayan)"
+
+
+def property_conflict(claim: str, window: str) -> dict | None:
+    """"UDP güvenilir bir protokoldür" against "UDP güvenilir değildir", and "TCP güvenilir olmayan …"
+    against "TCP güvenilir bir protokoldür". Only for a named subject (acronym) with ONE property."""
+    subject = {a.lower() for a in _ACRONYM.findall(claim)}
+    if not subject or {a.lower() for a in _ACRONYM.findall(window)} != subject:
+        return None
+    folded_claim = claim.translate(_ASCII).lower()
+    folded = window.translate(_ASCII).lower()
+    skip = subject | {"bir", "olmayan", "degil", "degildir"}
+    props = [t for t in _w(claim) if t not in skip and len(t) >= 4 and not _category(t)]
+    if len(props) != 1:
+        return None
+    prop = re.escape(props[0])
+    claim_denies = bool(re.search(prop + _NOT_AFTER, folded_claim))
+    source_denies = bool(re.search(r"\b" + prop + _NOT_AFTER, folded))
+    if claim_denies:
+        conflict = bool(re.search(r"\b" + prop, folded)) and not source_denies and not has_negation(window)
+    else:
+        conflict = source_denies and not has_negation(claim)
+    if not conflict:
+        return None
+    return {"kind": "NEGATION", "claim_negated": claim_denies, "source_negated": source_denies}
+
+
 def rule_conflict(claim: str, window: str, size: int) -> dict | None:
     """First clear rule-based contradiction of the claim with this source window, or None."""
     if size == 1:
-        return direction_conflict(claim, window) or comparison_conflict(claim, window) or antonym_conflict(claim, window)
+        return (order_conflict(claim, window) or property_conflict(claim, window) or direction_conflict(claim, window)
+                or comparison_conflict(claim, window) or antonym_conflict(claim, window))
     if size in (2, 3):
         return antonym_conflict(claim, window)
     return None

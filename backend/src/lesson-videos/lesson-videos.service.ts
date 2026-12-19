@@ -98,7 +98,9 @@ export class LessonVideosService {
     };
   }
 
-  async create(user: AuthUser, course: string, input: CreateInput): Promise<{ jobId: string }> {
+  /** V1f: when the student already has this video (same pages, question, language and voice) ready or being made,
+   *  the answer is that job with `reused: true`; no new video is made and no limit is used. */
+  async create(user: AuthUser, course: string, input: CreateInput): Promise<{ jobId: string; reused?: true }> {
     await this.access.requireMember(user, course);
     if (!this.enabled) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Anlatımlı video bu kurulumda kapalı.');
     if (!this.createLimiter.take(user.id)) throw new ApiError('RATE_LIMITED', 'Biraz bekleyip tekrar deneyin.');
@@ -128,7 +130,7 @@ export class LessonVideosService {
     }
     if (r.status === 422) throw new ApiError('VALIDATION_ERROR', 'Video isteği geçersiz.');
     if (r.status !== 202 || !JOB_ID.test(String(r.body?.job_id))) throw new ApiError('AI_SERVICE_UNAVAILABLE', 'Video isteği alınamadı.');
-    return { jobId: r.body.job_id };
+    return r.body.reused === true ? { jobId: r.body.job_id, reused: true } : { jobId: r.body.job_id };
   }
 
   /** V1d: about five seconds of one voice, as a signed audio URL (the same signed /api/tts/audio route as the board voice). */

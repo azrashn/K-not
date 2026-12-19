@@ -50,13 +50,23 @@ export function useLayout() {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   }
-  function keyCols(e) {
-    const d = e.key === "ArrowLeft" ? 32 : e.key === "ArrowRight" ? -32 : 0;
-    if (!d || !asideRef.current) return;
-    e.preventDefault();
-    const w = clamp(asideRef.current.getBoundingClientRect().width + d);
+  // Ayırıcının ARIA değeri: öğrencinin seçtiği genişlik, yoksa CSS'teki varsayılan sütun genişliği.
+  const awNow = aw ?? (narrow ? 380 : ASSISTANT_DEFAULT);
+  function setWidth(v) {
+    const w = clamp(v);
     setAw(w);
     writeLS("knot-ws-aw", w);
+  }
+  // Sol/sağ ok 32 px (sol sütunu büyütür), Home/End en küçük/en büyük genişlik, Enter varsayılana döner.
+  function keyCols(e) {
+    if (e.key === "Home") { e.preventDefault(); return setWidth(ASSISTANT_MIN); }
+    if (e.key === "End") { e.preventDefault(); return setWidth(ASSISTANT_MAX); }
+    if (e.key === "Enter") { e.preventDefault(); return resetSizes(); }
+    const d = e.key === "ArrowLeft" ? 32 : e.key === "ArrowRight" ? -32 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const measured = asideRef.current?.getBoundingClientRect().width || 0;
+    setWidth((measured || awNow) + d);
   }
   function resetSizes() {
     setAw(null);
@@ -64,5 +74,5 @@ export function useLayout() {
   }
   // <1024 px: Kaynaklar | Oku | Sor
   const [pane, setPane] = useState("sor");
-  return { asideRef, railOpen, toggleRail, aw, dragCols, keyCols, resetSizes, compact, pane, setPane };
+  return { asideRef, railOpen, toggleRail, aw, awNow, dragCols, keyCols, resetSizes, compact, pane, setPane };
 }

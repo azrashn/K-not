@@ -85,6 +85,16 @@ class Search(Manifest):
     selected_text: str | None = Field(default=None, max_length=1500)
     # "Explain this moment": answer only from the active video's chunks within now ± VIDEO_MOMENT_RADIUS_S.
     moment_only: bool = False
+    # Ö3 "summary only": material id → the source ids its verified summary quotes. Search reads only those
+    # chunks of that material; every other material is read in full as before.
+    summary_source_ids: dict[str, list[str]] | None = Field(default=None, max_length=20)
+
+    @model_validator(mode="after")
+    def _summary_ids_are_source_ids(self):
+        for ids in (self.summary_source_ids or {}).values():
+            if len(ids) > 200 or any(not re.fullmatch(r"[a-f0-9]{64}", i) for i in ids):
+                raise ValueError("summary_source_ids must be lists of at most 200 source ids")
+        return self
 
 
 class Explain(StrictModel):
@@ -135,8 +145,10 @@ class ExamFile(StrictModel):
 
 
 class Summary(StrictModel):
-    focus: Literal["summary", "concepts"] = "summary"
+    focus: Literal["summary", "concepts", "flashcards"] = "summary"
     language: Literal["tr", "en"] = "tr"
+    # Ö4: how many flashcards to ask for (at most this many survive the quote check).
+    count: int = Field(default=10, ge=1, le=10)
     evidence: list[dict] = Field(min_length=1, max_length=12)
     # Key terms of the material (found by the backend); a hint for which concepts matter.
     terms: list[str] = Field(default_factory=list, max_length=24)
@@ -737,6 +749,7 @@ class UnifiedIndex:
                     include=["documents", "metadatas", "distances"],
                 )
             pool = {}
+            summary_only = {mid: set(ids) for mid, ids in (body.summary_source_ids or {}).items() if mid in allowed}
             why = WhyFound()  # Ö2: each candidate's matched terms and measured similarity
             terms = topics(query)
             anchors = technical_terms(body.question)
@@ -754,6 +767,9 @@ class UnifiedIndex:
                         or meta["version"] != mat.version
                         or meta["course_id"] != body.course_id
                     ):
+                        continue
+                    if mat.id in summary_only and sid not in summary_only[mat.id]:
+                        excluded.append({"id": sid, "material_id": mat.id, "reason": "SUMMARY_ONLY"})
                         continue
                     matches = terms & topics(text)
                     score = 1 - distances[n] if distances else 0.0
@@ -794,6 +810,12 @@ class UnifiedIndex:
                 raw["metadatas"][0],
                 raw["distances"][0],
             )
+            # Ö3: a summary's quoted chunks are candidates even when the dense top results missed them.
+            quoted = sorted({i for ids in summary_only.values() for i in ids})
+            if quoted:
+                rows = col.get(ids=quoted, where=where, include=["documents", "metadatas", "embeddings"])
+                add(rows["ids"], rows["documents"], rows["metadatas"],
+                    [1 - sum(float(a) * float(b) for a, b in zip(query_vector, v)) for v in rows["embeddings"]])
             # Indexed lexical channel, bounded records; no full-file extraction at query time.
             lexical_terms = list(dict.fromkeys([
                 *sorted(anchors), *(t.upper() for t in sorted(anchors)),
@@ -1018,6 +1040,18 @@ def install(app, components, auth):
         except ValidationError as exc:
             raise RequestValidationError(exc.errors(include_url=False)) from exc
         return self_check(index, request)
+
+    @router.post("/self-check/terms")
+    def self_check_terms_route(body: dict = Body(...)):
+        from pydantic import ValidationError
+        from fastapi.exceptions import RequestValidationError
+        from knot_rag.self_check_terms import material_terms
+
+        try:
+            request = Manifest.model_validate(body)
+        except ValidationError as exc:
+            raise RequestValidationError(exc.errors(include_url=False)) from exc
+        return material_terms(index, request)
 
     @router.post("/self-check/web")
     def self_check_web_route(body: dict = Body(...)):

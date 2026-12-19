@@ -56,6 +56,13 @@ export class KnowledgeScope {
   @ArrayUnique()
   @Matches(/^(pdf|video|file)_[A-Za-z0-9_-]{1,80}$/, { each: true })
   material_ids?: string[];
+  /** Ö3: searched materials read through their verified summary only. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @Matches(/^(pdf|video|file)_[A-Za-z0-9_-]{1,80}$/, { each: true })
+  summary_only_ids?: string[];
 }
 class Region {
   @IsNumber() @Min(0) @Max(1) x!: number;
@@ -116,6 +123,17 @@ class LinksQuery {
 class SummaryRequest {
   @IsIn(["summary", "concepts"]) focus!: "summary" | "concepts";
 }
+/** Ö4: cards from one page/slide, or (without a page) from the pages "Özetle" reads. */
+export class FlashcardRequest {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(2000) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10) count?: number;
+}
+/** Ö4: the short explanation of the open page (the answer flow's short mode). */
+export class QuickExplainRequest {
+  @Matches(/^(pdf|video|file)_[A-Za-z0-9_-]{1,80}$/) active_material_id!: string;
+  @IsOptional() @ValidateNested() @Type(() => Viewport) viewport?: Viewport;
+  @IsOptional() @IsString() @MaxLength(500) @Matches(/\S/) question?: string;
+}
 class SelfCheckRequest {
   @IsString() @MinLength(1) @MaxLength(SELF_CHECK_MAX_CHARS) @Matches(/\S/) text!: string;
   @IsOptional()
@@ -125,6 +143,14 @@ class SelfCheckRequest {
   @Matches(/^(pdf|video|file)_[A-Za-z0-9_-]{1,80}$/, { each: true })
   material_ids?: string[];
   @IsOptional() @IsInt() @Min(0) @Max(500) offset?: number;
+}
+class SelfCheckTermsRequest {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @Matches(/^(pdf|video|file)_[A-Za-z0-9_-]{1,80}$/, { each: true })
+  material_ids?: string[];
 }
 class SelfCheckWebRequest {
   @IsString() @MinLength(1) @MaxLength(600) @Matches(/\S/) claim!: string;
@@ -226,6 +252,16 @@ export class KnowledgeController {
   ) {
     return this.knowledge.summarize(u, c, id, b.focus);
   }
+  @Post("materials/:materialId/flashcards")
+  @HttpCode(200)
+  flashcards(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+    @Param("materialId") id: string,
+    @Body() b: FlashcardRequest,
+  ) {
+    return this.knowledge.flashcards(u, c, id, b.page ?? null, b.count ?? 10);
+  }
   @Get("materials/:materialId/visual/:page") async visual(
     @CurrentUser() u: AuthUser,
     @Param("courseId") c: string,
@@ -277,6 +313,15 @@ export class KnowledgeController {
   ) {
     return this.knowledge.ask(u, p.courseId, body);
   }
+  @Post("answers/quick")
+  @HttpCode(200)
+  quickExplain(
+    @CurrentUser() u: AuthUser,
+    @Param() p: IdParam.Course,
+    @Body() body: QuickExplainRequest,
+  ) {
+    return this.knowledge.quickExplain(u, p.courseId, body);
+  }
   @Post("answers/:id/steps")
   @HttpCode(200)
   answerSteps(
@@ -303,6 +348,15 @@ export class KnowledgeController {
     @Body() b: SelfCheckRequest,
   ) {
     return this.knowledge.selfCheck(u, p.courseId, b);
+  }
+  @Post("self-check/terms")
+  @HttpCode(200)
+  selfCheckTerms(
+    @CurrentUser() u: AuthUser,
+    @Param() p: IdParam.Course,
+    @Body() b: SelfCheckTermsRequest,
+  ) {
+    return this.knowledge.selfCheckTerms(u, p.courseId, b.material_ids);
   }
   @Get("self-check/readiness")
   selfCheckReadiness(@CurrentUser() u: AuthUser, @Param() p: IdParam.Course) {

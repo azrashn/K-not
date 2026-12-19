@@ -11,6 +11,9 @@ export function publicQuiz(row: any) {
     kind: row.kind,
     question: d.question,
     options: d.options,
+    ...(d.off_topic
+      ? { topic_note: `Bu sorunun dayandığı cümlenin çevresinde “${d.off_topic}” geçmiyor; dersin başka bir bölümünden olabilir.` }
+      : {}),
     // Matching: the blanked source sentences the student matches with the options.
     ...(Array.isArray(d.prompts) ? { prompts: d.prompts } : {}),
     // A paraphrased objective can disclose the answer despite lexical checks.

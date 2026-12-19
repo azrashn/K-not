@@ -14,7 +14,7 @@ import Reader from "./Reader";
 import { useMaterials } from "./useMaterials";
 import { useReader } from "./useReader";
 import { useConversation } from "./useConversation";
-import { useLayout } from "./useLayout";
+import { ASSISTANT_MAX, ASSISTANT_MIN, useLayout } from "./useLayout";
 
 export default function WorkspacePage({ courseId }) {
   const { navigate, takeIntent } = useApp();
@@ -65,7 +65,7 @@ export default function WorkspacePage({ courseId }) {
     boardTurn, setBoardTurn, textView, setTextView, boardSpeaks, toolbarEl, setToolbarEl, chatScroll, autoSpoken,
     boardVisible, onChatScroll, lastBoardable, boardPending, shownTurn, showOnBoard, showTurnOnBoard, openChat, ask, newChat,
   } = useConversation({ courseId, selected, source, viewport, references, requestScope, videoId, player, watch, setError, activeRequest });
-  const { asideRef, railOpen, toggleRail, aw, dragCols, keyCols, resetSizes, compact, pane, setPane } = useLayout();
+  const { asideRef, railOpen, toggleRail, aw, awNow, dragCols, keyCols, resetSizes, compact, pane, setPane } = useLayout();
   async function retrySelected() {
     setUploading(true);
     try {
@@ -207,8 +207,12 @@ export default function WorkspacePage({ courseId }) {
             role="separator"
             aria-orientation="vertical"
             aria-label="Okuma ve asistan genişliğini ayarla"
+            aria-valuenow={awNow}
+            aria-valuemin={ASSISTANT_MIN}
+            aria-valuemax={ASSISTANT_MAX}
+            aria-valuetext={`Asistan sütunu ${awNow} piksel`}
             tabIndex={0}
-            title="Sürükle · çift tıkla sıfırla"
+            title="Sürükle · ok tuşlarıyla ayarla · çift tıkla sıfırla"
             onPointerDown={dragCols}
             onKeyDown={keyCols}
             onDoubleClick={resetSizes}

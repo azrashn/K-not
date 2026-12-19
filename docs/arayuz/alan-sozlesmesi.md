@@ -171,7 +171,7 @@ Bir sahnenin `endMs` değeri sonrakinin `startMs` değerine eşittir. Son sahne,
 | `REREAD_FAILED` | Kutu yeniden okunamadı. |
 | `SCALE_MISMATCH` | Sayfa görüntüsünün ölçüsü koordinatlarla uyuşmuyor (ör. döndürülmüş sayfa); çerçeve çizilmez, `boxes` boştur. |
 
-- **Tablolu sayfada** (en az 3 sütun, 3 satır) bölgesi denetlenemeyen cümle videoya **girmez**; `TABLE_REGION_NOT_FOUND` nedeniyle `dropped` sayısına eklenir.
+- **Tablolu sayfada** (en az 3 sütun ve 3 satır; ya da aşağıdaki iki sütun koşulları) bölgesi denetlenemeyen cümle videoya **girmez**; `TABLE_REGION_NOT_FOUND` nedeniyle `dropped` sayısına eklenir.
   Bu neden `region.reason` içinde görünmez. Ölçek uyuşmazlığı ayrıdır: metin denetlenmiş ama çizilemiyorsa sahne `SCALE_MISMATCH` ile gösterilir.
 - **OCR kapalı.** Bölge yalnızca sayfanın metin katmanından bulunur; taranmış sayfada ve şekil/görsel içinde bölge seçilmez.
 - `region` doğruluk kanıtı değildir: sözcüklerin sayfanın neresinde bulunduğunu gösterir. Puan ya da güven değeri yoktur.
@@ -231,7 +231,8 @@ Aynı sayfadan gelen sahnelerde `label` aynıdır, sahneleri birbirinden ayırma
 - Kapanış kartı bir sayfaya bağlı değildir ve etiket taşımaz; cümlesi kaynakta bulunamazsa hazır bir kapanış okunur.
 - Bölge seçimi gerçek ders slaytı ve model anlatımıyla ölçülmedi.
 - Bilgisi ayrı hücrelere bölünmüş tablo satırı, bölge aramasından önceki sözcük karşılaştırmasında elenebilir (`WORDS_IN_SEPARATE_SENTENCES` ya da `NUMBER_NOT_IN_SOURCE`).
-- İki sütunlu tablo tablo sayılmaz; üç sütunlu düz metin tablo sanılabilir.
+- İki sütunlu düzen yalnızca şu koşulların **hepsi** sağlanınca tablo sayılır: aynı yükseklikte tam 2 hücreli en az 3 ardışık satır; sol hücrelerin başlangıç x'leri birbirine, sağ hücrelerinki birbirine en çok 6 pt uzakta; ve ya tüm sol hücreler en çok 4 sözcük ya da ilk satır başlıktır (her hücre en çok 3 sözcük). İki sütunlu düz metin (gazete düzeni) tablo sayılmaz.
+- Başlıksız ve sol hücreleri uzun iki sütunlu tablo tablo sayılmaz; üç sütunlu düz metin tablo sanılabilir.
 
 ## V1a · Video iş durumu ve hata
 
@@ -455,3 +456,224 @@ Gövde: `{ "voice": "standard" | "ahenk-cep", "lang": "tr" | "en" }` (`lang` ver
 - Ahenk Cep kurulumda ayrıca yüklenir (`npm run tts:install -- --engine ahenk`); yüklü değilse yalnızca standart ses seçilebilir.
 - Ahenk Cep ile ilk video daha yavaş başlar: model ilk cümlede belleğe yüklenir.
 - Düzeltme: 22050 Hz dışındaki sesler (Ahenk Cep 48000 Hz, Gemini 24000 Hz) giriş kartının sessizliğiyle birleşemiyor ve `AUDIO_FORMAT_MISMATCH` ile video üretilemiyordu. Sessizlik artık sesin biçiminde yazılıyor; Piper'la üretilen videolar bayt bayt aynı kaldı.
+
+## Ö3 · Kaynak başına bağlam: tam metin / yalnız özet / hariç
+
+Sahibi: Esra.
+
+Öğrenci soru sormadan önce her dosya için bir seçim yapar: **tam metin** (dosyanın tamamı aranır), **yalnız özet** (yalnızca dosyanın doğrulanmış özetinin alıntı yaptığı sayfalar aranır) ya da **hariç** (dosyaya bakılmaz).
+Seçim oturumluktur: tarayıcıda tutulur, sunucuda saklanmaz (yeni tablo yok).
+
+- Uç: soru-cevap isteği (mevcut uç, yeni uç yok). İstekteki `scope` nesnesine **yeni**, isteğe bağlı `summary_only_ids` alanı.
+- Yanıtta: `retrieval.searched` öğelerine **yeni** `mode` alanı.
+- Örnek: [`ai-service/tests/contract/summary_scope_example.json`](../../ai-service/tests/contract/summary_scope_example.json).
+  Arayüz `request_scope`, `retrieval_searched` ve `summary_failed_error` bölümlerini kullanır; `search_body` testler içindir. Veriler uydurmadır.
+- Öteki alanlar ve anlamları değişmedi; `summary_only_ids` gönderilmezse her şey eskisi gibidir.
+
+### İstek (`scope`)
+
+```json
+{ "mode": "selected", "material_ids": ["pdf_a", "file_b", "video_c"], "summary_only_ids": ["file_b"] }
+```
+
+| Seçim | Nasıl gönderilir |
+|---|---|
+| tam metin | `material_ids` içinde, `summary_only_ids` içinde değil |
+| yalnız özet | hem `material_ids` hem `summary_only_ids` içinde |
+| hariç | `material_ids` içinde değil |
+
+- `summary_only_ids`: en çok 20 dosya kimliği; her biri aranan dosyalardan biri olmalı (`mode: "course"` ise dersin hazır dosyalarından biri).
+- Hiç dosya seçili değilse (`material_ids` boş) mevcut kural geçerli: 422 "Arama için en az bir kaynak seçin." Ekran bu durumda soru kutusunu kapatır ve bu cümleyi gösterir.
+- "Yalnızca izlediklerim" (`watched_only`) ile birlikte kullanılamaz.
+
+### "Yalnız özet" nasıl çalışır
+
+1. Dosyanın özeti, "Özetle" özelliğiyle aynı yoldan yapay zekâya çıkarttırılır. Her özet maddesi dosyadan birebir alıntıyla denetlenir; alıntısı tutmayan madde atılır.
+2. Arama o dosyada **yalnızca bu alıntıların geçtiği sayfalara** bakar. Öteki dosyalar seçimlerine göre aranır.
+3. Özet sunucunun hafızasında dosya sürümü başına tutulur (6 saat): o dosyayla ilk soruda özet hazırlanırken 30 sn – 2 dk beklenebilir, sonrakiler beklemez. Dosya değişirse ya da sunucu yeniden başlarsa özet bir kez daha üretilir.
+4. **Tahmin yok:** özet çıkarılamazsa "önemli sayfaları sayarak seçme" yedeğine geçilmez; soru açık bir hatayla biter (aşağıda).
+
+### Yanıt (`retrieval.searched`)
+
+| Alan | Tip | Anlamı |
+|---|---|---|
+| `id`, `kind`, `title` | metin | Değişmedi. |
+| `mode` **(yeni)** | metin | `FULL` (tam metin) ya da `SUMMARY_ONLY` (yalnız özet). "Hariç" dosyalar listede yoktur. |
+
+"3 / 7 kaynak kullanıyor" satırı: 3 = `retrieval.searched` uzunluğu, 7 = dersin dosya sayısı. Ekran bunu kendi seçiminden de hesaplayabilir.
+
+### Hatalar
+
+| Durum | Yanıt |
+|---|---|
+| Özet doğrulamadan geçmedi | 502 `GENERATION_FAILED`, `retryable: true` |
+| Model zamanında yanıt vermedi | 504 `PROVIDER_TIMEOUT`, `retryable: true` |
+| Model servisine ulaşılamadı | 503 `AI_SERVICE_UNAVAILABLE`, `retryable: true` |
+| Dosyada özetlenecek metin yok / model doğrulanabilir özet çıkaramadı | 422 `VALIDATION_ERROR`, `retryable: false` |
+| `summary_only_ids` aranmayan bir dosyayı gösteriyor ya da `watched_only` ile birlikte | 422 `VALIDATION_ERROR` |
+
+Özet hatalarının hepsinde `error.details` = `{ "material_id": "…", "reason": "SUMMARY_FAILED" }` ve `error.message` dosyanın adını ve ne yapılacağını söyler:
+"“Örnek slayt” dosyasının özeti çıkarılamadı: … Bu dosya için “tam metin” ya da “hariç” seçebilirsin." Hata olduğunda arama yapılmaz, cevap üretilmez.
+
+### Ekranın ihtiyaçları
+
+- Her dosya kartında tek ikon, üç durum: tam metin · yalnız özet · hariç. Liste başında "tümünü seç". Seçim tarayıcıda tutulur.
+- Hiç dosya seçili değilse soru kutusu kapalı ve nedeni yazılı.
+- "Yalnız özet" ilk soruda bekleme yaratabilir: bekleme göstergesi süre ya da yüzde tahmin etmez.
+- `SUMMARY_FAILED` hatasında `material_id` olan dosyanın kartı işaretlenir ve mesaj olduğu gibi gösterilir.
+
+### Bilinen sınırlar
+
+- "Özetle" özelliği gibi, yapay zekâ özeti dosyanın tamamından değil, en çok 10 sayfasından yazar (bu sayfaları "Özetle" kendisi seçer). "Yalnız özet" bu özetin alıntıladığı sayfalarla sınırlıdır.
+- Özet sayfası da soruyla en az bir konu kelimesi paylaşmalıdır; paylaşmıyorsa o dosyadan kanıt gelmez.
+- Öğrencinin açık sayfası ya da elle seçtiği kaynak, dosyası "yalnız özet" olsa bile kullanılır (öğrencinin açık seçimi).
+- Seçim sunucuda saklanmaz; kalıcı olması istenirse yeni tablo gerekir (planda: dur ve sor).
+
+## V1e · Altyazı dosyası ve aç/kapat
+
+Sahibi: Esra.
+
+Anlatımlı videonun altyazısı yalnızca WebVTT dosyasından gelir ve oynatıcıda açılıp kapatılır. Altyazı metni artık videonun karelerine basılmaz:
+aynı cümle ekranın altında bir kez metin, bir kez şerit olarak iki kez görünmez.
+
+- Uç: değişmedi. İş yanıtındaki `urls.captions` (imzalı `captions.vtt` bağlantısı) zaten vardı; `<track kind="captions">` ile kullanılır.
+- Yeni alan yok. Değişen: video karelerinin alt bandında artık yazı yok.
+- Örnek: `ai-service/tests/lesson_video/test_captions_track.py` içindeki zaman çizelgesi; altyazı biçimi aşağıda.
+
+### `captions.vtt`
+
+```
+WEBVTT
+
+1
+00:00:02.500 --> 00:00:06.120
+Taşıma katmanı uygulamalar arasında veri taşır,
+
+2
+00:00:06.320 --> 00:00:09.840
+bağlantıyı yönetir ve kaybolan segmentleri yeniden gönderir.
+```
+
+- Her ipucu bir seslendirme parçasıdır: en çok 90 karakter, ekranda en çok iki satır. Uzun cümle virgül, bağlaç ya da boşlukta bölünür; parçalar sırayla birleşince cümlenin kendisi olur.
+- Zamanlar ölçülür: her ipucu kendi ses parçasının başladığı ve bittiği andır (tahmin değil). Giriş kartında ipucu yoktur.
+- Metinde `<`, `>`, `&` kaçırılır; `-->` metne giremez.
+
+### Video karesi
+
+- Alttaki 150 piksellik bant boş kalır (yüzey rengi, üstünde ince çizgi). Tarayıcı altyazıyı bu banda yazar; sayfa içeriğinin üstünü örtmez.
+- Altyazı kapalıyken bant boş görünür; yazı yoktur.
+
+### Eski videolar
+
+- `PIPELINE_VERSION` `lv4` → `lv5`. Önbellek anahtarı değiştiği için yazısı kareye basılmış eski videolar yeniden istenince verilmez, yeniden üretilir.
+- Daha önce hazırlanmış videolar saklama süresi dolana kadar (14 gün) listede durur; onlarda yazı karede kalır. Altyazı aynı anda açıksa o eski videolarda metin iki kez görünebilir.
+
+### Ekranın ihtiyaçları
+
+- Oynatıcıda altyazı aç/kapat düğmesi (tarayıcının kendi CC düğmesi de olur). Varsayılan: açık.
+- Seçim oturum içinde hatırlanabilir (tarayıcıda); sunucuda saklanmaz.
+- `urls` yalnızca hazır (`READY`) videoda doludur; video hazır değilse düğme gösterilmez.
+
+### Bilinen sınırlar
+
+- İndirilen `.mp4` dosyasının içinde altyazı yoktur; altyazı ayrı `captions.vtt` dosyasıdır.
+
+## Ö4 · Flashcard ve hızlı açıklama
+
+Sahibi: Esra.
+
+İki tek tıklık iş: **"Bu sayfadan flashcard"** (en çok 10 soru-cevap kartı) ve **"Bu sayfayı kısaca anlat"** (soru-cevabın kısa modu).
+Her kart kaynağa bağlıdır: kartın cevabını taşıyan cümle sayfadan birebir alıntılanır ve sunucu bu alıntıyı sayfada arar. Bulamazsa kart yayımlanmaz.
+
+- Yeni uçlar: `POST /courses/:courseId/knowledge/materials/:materialId/flashcards` ve `POST /courses/:courseId/knowledge/answers/quick`.
+- Örnek: [`ai-service/tests/contract/flashcards_example.json`](../../ai-service/tests/contract/flashcards_example.json).
+  Arayüz `flashcards.request`, `flashcards.response` ve `quick_explain.request` bölümlerini kullanır; öbürleri testler içindir. Veriler uydurmadır.
+- Mevcut uçlar ve alanlar değişmedi ("Özetle" aynen çalışır). Yeni tablo yok; kartlar saklanmaz, her istekte üretilir.
+
+### Flashcard isteği
+
+Gövde (ikisi de isteğe bağlı): `{ "page": 4, "count": 10 }`
+
+| Alan | Anlamı |
+|---|---|
+| `page` | PDF sayfası ya da slayt numarası. Verilmezse kartlar "Özetle"nin okuduğu sayfalardan (en çok 10) çıkar. |
+| `count` | İstenen kart sayısı, 1–10 (varsayılan 10). Bu bir üst sınırdır: doğrulamadan geçen kart sayısı daha az olabilir. |
+
+### Flashcard yanıtı
+
+| Alan | Tip | Anlamı |
+|---|---|---|
+| `material` | nesne | `id`, `kind`, `title`, `source_id` ("Özetle" yanıtıyla aynı). |
+| `page` | tam sayı ya da `null` | İstenen sayfa; `null`: sayfa verilmedi. |
+| `status` | metin | Her zaman `SOURCE_VERIFIED`. |
+| `method` | metin | Her zaman `model`. Sayarak seçme yedeği yoktur. |
+| `items` | liste | Kartlar: `front` (soru), `back` (cevap), `quote` (sayfadan birebir alıntı), `source` (`id`, `location`: sayfa/slayt). |
+| `dropped` | tam sayı | Modelin önerip doğrulamadan geçemediği kart sayısı (ör. alıntısı sayfada yok). |
+
+- Kartın `source.location` alanı ile kaynak sayfası açılabilir ve `quote` vurgulanabilir (Ö1'deki gibi).
+- Aynı soru iki kez gelirse bir kart sayılır.
+
+| Durum | Yanıt |
+|---|---|
+| Sayfada metin yok | 422 `VALIDATION_ERROR`, "Bu materyalin 4. sayfasında kart çıkarılacak metin yok." (model çağrılmaz) |
+| Hiçbir kart doğrulamadan geçmedi | 502 `GENERATION_FAILED`, "Kartlar kaynak doğrulamasından geçmedi; yayınlanmadı." |
+| Model kaynağa bağlı kart yazamadı | 422 `VALIDATION_ERROR`, "Bu sayfadan kaynağa bağlı kart çıkarılamadı. Başka bir sayfa deneyin." |
+| Model zamanında yanıt vermedi | 504 `PROVIDER_TIMEOUT`, `retryable: true` |
+| Yerel model kapalı | 503 `AI_SERVICE_UNAVAILABLE`, `retryable: true` |
+| Çok sık istek | 429 `RATE_LIMITED` (soru-cevap ve "Özetle" ile aynı sınır) |
+
+### Hızlı açıklama
+
+Gövde: `{ "active_material_id": "pdf_…", "viewport": { "kind": "page", "page": 4 }, "question": "…" }` (`viewport` ve `question` isteğe bağlı).
+
+- Soru-cevap ucuna (`POST …/knowledge/answers`) şu istekle gider: açık dosya kapsamı (`scope.mode: "active"`), açık sayfa (`viewport` varsa `reference_mode: "viewport"`), **kısa mod** (`response_mode: "short"`).
+  `question` yoksa soru "Bu sayfayı kısaca anlat." olur.
+- Yanıt, soru-cevap yanıtının kendisidir (aynı alanlar, aynı kaynak kartları, Ö2'deki `why_found` dahil). Hatalar da aynıdır.
+- Kısa mod cevabı birkaç cümle tutar (yaklaşık 70 kelimeye kadar). Okuma ya da dinleme süresi tahmin edilmez; "1 dakika" ekranda bir başlık olarak kalabilir, sunucu süre vaat etmez.
+
+### Ekranın ihtiyaçları
+
+- Sayfa görünümünde iki düğme: "Bu sayfadan flashcard" ve "Kısaca anlat". Klavyeyle erişilir.
+- Kart: ön yüz soru, çevirince cevap; altta "Kaynak: s.4" bağlantısı ve alıntı. Kart sayısı `items.length`; `dropped > 0` ise "N kart kaynağa bağlanamadığı için gösterilmedi" denebilir.
+- Hatalarda `error.message` olduğu gibi gösterilir. Boş deste gösterilmez.
+- Bekleme göstergesi süre ya da yüzde tahmin etmez.
+
+### Bilinen sınırlar
+
+- Kartlar saklanmaz; aynı sayfa için yeniden istenince model yeniden yazar, kartlar değişebilir.
+- Video için sayfa yoktur: `page` verilmeden istenirse dökümün "Özetle"nin seçtiği bölümlerinden kart çıkar.
+
+## V1f · Önceki videolar
+
+Sahibi: Esra.
+
+Öğrenci daha önce istediği bir videoyu yeniden isteyince (aynı sayfalar, aynı soru, aynı dil, aynı ses) video yeniden üretilmez: elindeki video verilir.
+Önbellekte hazır bir video hiçbir iş gerektirmediği için video hakkından da düşmez. Yeni tablo yok; mevcut iş kaydı kullanılır.
+
+- Uç: değişmedi (`POST /courses/:courseId/lesson-videos`). Yanıta, yalnızca video yeniden verildiğinde, **yeni** `reused: true` alanı eklenir.
+- Önceki videolar listesi: `GET /courses/:courseId/lesson-videos?material_id=…&page=…` (değişmedi; V1a'da `available`, `reason` eklendi).
+- Örnek: [`ai-service/tests/contract/lesson_video_reuse_example.json`](../../ai-service/tests/contract/lesson_video_reuse_example.json).
+
+### Video isteğinin yanıtı
+
+| Durum | Yanıt |
+|---|---|
+| Yeni video hazırlanmaya başladı | 202 `{ "jobId": "…" }` (önceki gibi) |
+| Aynı video öğrencide hazır | 202 `{ "jobId": "<eski iş>", "reused": true }`; iş yanıtı hemen `READY` |
+| Aynı video öğrenci için hâlâ hazırlanıyor | 202 `{ "jobId": "<aynı iş>", "reused": true }`; "Hazırlanan bir videon var" hatası verilmez |
+| Aynı video başka bir öğrenci için hazırlanmış ve önbellekte | 202 `{ "jobId": "<yeni iş>" }`; iş hemen `READY`, `cached: true`; hak düşmez |
+
+- "Aynı video" = aynı önbellek anahtarı: sayfalar (dosya sürümüyle), soru, dil, model ve ses. Ses değişirse (V1d) başka videodur, yeniden üretilir.
+- Başarısız olmuş video yeniden verilmez; yeni istek yeni iş açar (geçici hatada V1a'daki "Yeniden dene" de kullanılabilir).
+- Saklama süresi dolup dosyaları silinmiş video yeniden verilmez; yeniden üretilir.
+- Kullanıcı başına sınırlar (aynı anda bir video, saatte en çok altı yeni video) yalnızca yeni iş gerektiren isteklere uygulanır.
+
+### Ekranın ihtiyaçları
+
+- `reused: true` gelirse "Bu video daha önce hazırlanmıştı" denebilir ve doğrudan oynatılır; bekleme gösterilmez (`READY`) ya da süren iş izlenir.
+- Sayfa görünümünde "Önceki videolar" listesi (mevcut liste ucu) yeni video istemeden önce gösterilebilir.
+- Videoda öğrenme düzeyi, tahmini izleme süresi ya da başarı etiketi yoktur; yalnızca kayıtlı izleme ilerlemesi gösterilir.
+
+### Bilinen sınırlar
+
+- Aynı soru farklı yazılırsa ("TCP nedir?" / "TCP ne?") başka videodur; anlam benzerliğine göre eşleştirme yapılmaz.

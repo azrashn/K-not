@@ -548,3 +548,28 @@ test("U5: below 1024 px the three tabs switch the pane; a citation opens Oku", a
   await user.click(screen.getAllByRole("button", { name: /Water cycle|\[1\]/ }).find((b) => b.closest(".answer-sources")));
   expect(grid).toHaveAttribute("data-pane", "oku");
 });
+test("sütun ayırıcı: gerekli ARIA alanları var, ok tuşları genişliği değiştirir ve kaydeder", async () => {
+  localStorage.removeItem("knot-ws-aw");
+  render(<LearningWorkspace courseId="course" />);
+  await screen.findByRole("heading", { name: "Physics" });
+  const sep = screen.getByRole("separator", { name: "Okuma ve asistan genişliğini ayarla" });
+  expect(sep).toHaveAttribute("aria-orientation", "vertical");
+  expect(sep).toHaveAttribute("aria-valuemin", "340");
+  expect(sep).toHaveAttribute("aria-valuemax", "720");
+  expect(sep).toHaveAttribute("aria-valuenow", "420");
+  expect(sep).toHaveAttribute("tabindex", "0");
+  sep.focus();
+  const user = userEvent.setup();
+  await user.keyboard("{ArrowLeft}");
+  expect(sep).toHaveAttribute("aria-valuenow", "452");
+  await user.keyboard("{ArrowRight}{ArrowRight}");
+  expect(sep).toHaveAttribute("aria-valuenow", "388");
+  expect(JSON.parse(localStorage.getItem("knot-ws-aw"))).toBe(388);
+  await user.keyboard("{End}");
+  expect(sep).toHaveAttribute("aria-valuenow", "720");
+  await user.keyboard("{Home}");
+  expect(sep).toHaveAttribute("aria-valuenow", "340");
+  await user.keyboard("{Enter}");
+  expect(sep).toHaveAttribute("aria-valuenow", "420");
+  expect(localStorage.getItem("knot-ws-aw")).toBeNull();
+});

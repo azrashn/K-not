@@ -503,6 +503,12 @@
   font-size: 14px;
   margin: 15px 0 20px;
 }
+.key-points ol { display: grid; gap: 10px; margin: 10px 0 20px; padding: 0; list-style: none; }
+.key-points li { padding: 10px; border: 1px solid var(--color-line); border-radius: 10px; }
+.key-points blockquote { margin: 6px 0 8px; overflow-wrap: anywhere; }
+.key-points li > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.key-points button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--color-line-strong); border-radius: 6px; background: var(--color-sheet); color: var(--color-ink); font-size: 14px; cursor: pointer; }
+.key-points button[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-tint); color: var(--color-accent); font-weight: 600; }
 .quiz-verdict {
   display: inline-flex;
   align-items: center;
@@ -1618,6 +1624,8 @@
   font-size: 12px;
   color: var(--color-ink-2);
 }
+.exam-answer { margin: 10px 0 14px; font-size: 14px; }
+.exam-answer blockquote { padding: 10px 14px; border-left: 3px solid var(--color-accent-line); background: var(--color-paper); }
 .exam-list {
   margin-bottom: 20px;
   border: 1px solid var(--color-hair);
@@ -1625,6 +1633,7 @@
   background: var(--color-surface);
 }
 .exam-list .resume-row {
+  flex-wrap: wrap;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -1956,6 +1965,12 @@
   border-color: var(--color-accent);
   color: var(--color-accent-deep);
 }
+/* Kind and count side by side, above the topic hints: both stay above the sticky button at 1280×720. */
+.quiz-count-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 12px;
+}
 .quiz-actions {
   display: flex;
   align-items: center;
@@ -1969,6 +1984,10 @@
   cursor: pointer;
   font-size: 14px;
   font-weight: 550;
+}
+/* <small> alone would be 11.2px; the smallest label size is 12px. */
+.quiz-layout small {
+  font-size: 12px;
 }
 .quiz-advanced summary small {
   display: block;
@@ -3116,6 +3135,15 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .self-check-badge[data-tone='no'] { color: var(--color-kopuk); border-color: var(--color-kopuk-line); background: var(--color-kopuk-tint); }
 .self-check-claim { font-size: 14px; line-height: 1.5; color: var(--color-ink); overflow-wrap: anywhere; }
 .self-check-note { margin: 6px 0 0; font-size: 14px; color: var(--color-ink-2); }
+.self-check-terms, .self-check-confidence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; color: var(--color-ink-2); }
+.self-check-confidence { margin: 8px 0 0; }
+.self-check-confidence button[aria-pressed='true'] { color: var(--color-accent); border-color: var(--color-accent); font-weight: 600; }
+.self-check-terms ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.self-check-terms li { padding: 2px 8px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-sheet); color: var(--color-ink); }
+.self-check-change { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--color-line-strong); font-size: 14px; color: var(--color-ink-2); }
+.self-check-change p { margin: 2px 0; overflow-wrap: anywhere; }
+.self-check-diff { background: none; color: var(--color-ink); font-weight: 700; text-decoration: underline; }
+.self-check-fix { margin-top: 8px; }
 .self-check-source { margin-top: 8px; }
 .self-check-source blockquote { margin: 0 0 4px; padding-left: 10px; border-left: 2px solid var(--color-line-strong); font-size: 14px; color: var(--color-ink-2); overflow-wrap: anywhere; }
 .self-check-skipped { margin-top: 12px; font-size: 14px; color: var(--color-ink-2); }
@@ -3190,6 +3218,15 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .course-shell-more { position: relative; flex: none; margin: 0; padding: 0; border: 0; }
 .course-shell-tabs { scrollbar-width: none; }
 .course-shell-tabs::-webkit-scrollbar { display: none; }
+
+/* Ders kabuğunda sayfa başlığı küçülür (ders adı ve sekme zaten üstte); alıştırma formunun ana düğmesi
+   1280×720 ekranda kaydırmadan görünür kalsın diye düğme satırı panelin altında yapışık durur. */
+[data-course-shell] .product-title { padding: 16px 0 12px; }
+[data-course-shell] .product-title :is(h1, h2) { font-size: 28px; margin: 4px 0 6px; }
+[data-course-shell] .quiz-layout .quiz-actions {
+  position: sticky; bottom: 0; z-index: 1;
+  padding: 12px 0; border-top: 1px solid var(--color-hair); background: var(--color-sheet);
+}
 
 /* ── U5 · Çalışma alanı: Kaynaklar (sol) | Okuma (orta, en geniş) | Asistan (sağ) ──
    Yeni renk, süs ya da animasyon yok; yalnız yerleşim. Soru kutusu asistanın altında. */

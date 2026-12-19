@@ -36,7 +36,7 @@ LLM_BUDGET_USD=<üst sınır>
 LLM_PRICE_INPUT_PER_MTOK=<Google'ın güncel fiyat sayfasından>
 LLM_PRICE_OUTPUT_PER_MTOK=<aynı>
 ```
-Dördü birden yoksa servis başlamaz. Ders materyalinin Google'a gideceği ekip ve hoca tarafından bilinerek onaylanmalı. Ses (Piper) yerel kalır. `claim_check` ve "Beni kontrol et" dış model çıktısına da aynen uygulanır.
+Dördü birden yoksa servis başlamaz. Ders materyalinin Google'a gideceği ekip ve hoca tarafından bilinerek onaylanmalı. Ses (Piper) yerel kalır. `claim_check` ve "Kendin Anlat" dış model çıktısına da aynen uygulanır.
 
 ## Ölçüm tablosu (doldurulacak)
 | | Yerel | Gemini |

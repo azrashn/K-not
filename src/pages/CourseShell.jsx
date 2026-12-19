@@ -105,7 +105,7 @@ export default function CourseShell({ courseId, tab }) {
   return (
     <div className="flex h-full min-w-0 flex-col pb-14 sm:pb-0" data-course-shell>
       <MobileBar />
-      <ShellContext.Provider value>
+      <ShellContext.Provider value={course}>
         <header className="course-shell-top shrink-0 px-5 pt-2 sm:px-10">
           <div className="course-shell-bar mx-auto w-full max-w-[110rem]">
             <div className="course-shell-id">

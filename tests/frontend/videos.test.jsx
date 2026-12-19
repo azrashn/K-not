@@ -90,7 +90,8 @@ test('successful deletion removes the selected video and revokes its blob', asyn
   await screen.findByText('Video, transkript, kareler ve arama kayıtları kalıcı olarak silindi.')
   expect(api.removeVideo).toHaveBeenCalledWith('course-1', 'video-1')
   expect(screen.queryByLabelText('Ders videosu')).not.toBeInTheDocument()
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:authenticated-video')
+  // The blob is released in an effect cleanup, which can run after the message is already on screen.
+  await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:authenticated-video'))
 })
 test('failed cleanup keeps the card and displays the retry message', async () => {
   api.removeVideo.mockRejectedValue({ code: 'AI_SERVICE_UNAVAILABLE', message: 'Video tamamen silinemedi. Kayıt korundu; yeniden deneyin.' })
