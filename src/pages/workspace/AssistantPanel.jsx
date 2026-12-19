@@ -20,6 +20,21 @@ export default function AssistantPanel({
     if (busy) setTab("sohbet");
   }, [busy]);
   const chat = tab === "sohbet";
+  // "Bu sayfayı kısaca anlat": açık kaynağa kısa biçimde sorulan olağan soru.
+  function quickExplain() {
+    const { ask, viewport } = composerProps;
+    const view = viewport?.kind === "page" || viewport?.kind === "slide" ? viewport : null;
+    setTab("sohbet");
+    ask(null, null, "short", {
+      question: "Bu sayfayı kısaca anlat.",
+      response_mode: "short",
+      scope: { mode: "active" },
+      reference_mode: view ? "viewport" : "auto",
+      active_material_id: selected.id,
+      ...(view ? { viewport: view } : {}),
+      ...(chatId ? { chat_id: chatId } : {}),
+    });
+  }
   return (
     <section ref={asideRef} className="learning-assistant" aria-label="Ortak öğrenme asistanı">
       <header className="assistant-head">
@@ -105,6 +120,8 @@ export default function AssistantPanel({
           {...{ courseId, navigate, selected, question, turns, shownPage, openChapterPage, boardPending }}
           boardable={Boolean(boardTurn || lastBoardable)}
           onBoard={() => { setTab("sohbet"); showOnBoard(); }}
+          onQuick={quickExplain}
+          quickReady={Boolean(selected && selected.status === "READY" && !busy)}
         />
       </div>
     </section>

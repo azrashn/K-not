@@ -9,6 +9,8 @@ import { NOTE_ALWAYS, STAGES, activeChapter, clock, droppedNote, pageChapters, p
 // counter, no percentage or time estimate), then the video with chapters. Every sentence of the narration
 // was checked against its source page on the server; the dialog only says so, it never scores anything.
 
+const VOICE_LABEL = { standard: 'Standart ses', 'ahenk-cep': 'Ahenk Cep sesi' }
+
 const statusCache = new Map() // courseId -> { at, value }
 const STATUS_TTL_MS = 60_000
 
@@ -166,6 +168,17 @@ export default function LessonVideoControls({ courseId, pages, question = '', an
   const [open, setOpen] = useState(null) // null | 'job' | 'recorded'
   const [recorded, setRecorded] = useState([])
   const [startAt, setStartAt] = useState(0)
+  const [voice, setVoice] = useState('')
+  const [voiceError, setVoiceError] = useState('')
+  const voices = (status?.voices || []).filter((v) => v.available && (!v.langs?.length || v.langs.includes(lang || 'tr')))
+  const chosen = voices.some((v) => v.id === voice) ? voice : ''
+  async function preview() {
+    setVoiceError('')
+    try {
+      const sample = await api.lessonVoicePreview(courseId, chosen || voices[0].id, lang)
+      await new Audio(sample.url).play()
+    } catch (e) { setVoiceError(e?.message || 'Ses örneği çalınamadı.') }
+  }
   const first = pages?.[0]
   const reason = !pages?.length ? 'Anlatılacak bir kaynak sayfa yok.' : status === null ? 'Kontrol ediliyor…' : unavailableText(status)
   const disabled = Boolean(reason)
@@ -183,7 +196,7 @@ export default function LessonVideoControls({ courseId, pages, question = '', an
   function begin() {
     setStartAt(0)
     setOpen('job')
-    lv.start({ pages, question, answer_text: answerText.slice(0, 3000), ...(lang ? { lang } : {}) })
+    lv.start({ pages, question, answer_text: answerText.slice(0, 3000), ...(lang ? { lang } : {}), ...(chosen ? { voice: chosen } : {}) })
   }
   function close() { setOpen(null); if (lv.phase === 'failed') lv.reset() }
   function pick(video, mark) {
@@ -208,6 +221,17 @@ export default function LessonVideoControls({ courseId, pages, question = '', an
           </>
         )}
       </button>
+      {!disabled && voices.length > 1 && (
+        <span className="lv-voice">
+          <select aria-label="Video sesi" className="board-control" value={chosen} onChange={(e) => setVoice(e.target.value)}>
+            <option value="">Ses: varsayılan</option>
+            {voices.map((v) => <option key={v.id} value={v.id}>{VOICE_LABEL[v.id] || v.id}</option>)}
+          </select>
+          <button type="button" className="board-control" onClick={preview}>Sesi dinle</button>
+          <span className="lv-note">Yapay zekâ sesi</span>
+          {voiceError && <span role="alert" className="lv-note">{voiceError}</span>}
+        </span>
+      )}
       {recorded.length > 0 && (
         <button type="button" className="board-control" onClick={() => setOpen('recorded')}>
           Hazır videolar <span className="board-badge">{recorded.length}</span>
