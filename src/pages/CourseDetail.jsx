@@ -13,6 +13,9 @@ import { PageFrame, Btn, TextLink } from '../components/ui'
 import { MobileBar } from '../components/PageBits'
 import StatusTrack from '../components/StatusTrack'
 import CoverageMap from '../components/CoverageMap'
+import VideoAdd from '../components/VideoAdd'
+import { extensionOf, uploadProblem } from '../lib/upload-check'
+import { useLimits } from '../lib/limits'
 import { LoadState } from './Courses'
 import { EASE_OUT } from '../lib/motion'
 
@@ -40,7 +43,7 @@ export default function CourseDetail({ courseId }) {
   const list = useMemo(() => (docs ?? []).map(toMaterial), [docs])
   const r = readiness(list)
   const [filter, setFilter] = useState('all')
-  const [uploader, setUploader] = useState(false)
+  const limits = useLimits()
   const [drag, setDrag] = useState(false)
   const [pending, setPending] = useState([]) // yüklenmekte olan dosyalar
   const [messages, setMessages] = useState([]) // { id, tone, text }
@@ -55,7 +58,7 @@ export default function CourseDetail({ courseId }) {
   useEffect(() => {
     if (consumed.current) return
     consumed.current = true
-    if (takeIntent()?.upload) setUploader(true)
+    takeIntent() // ekleme alanı hep açık; bekleyen niyet yalnızca tüketilir
   }, [takeIntent])
 
   const counts = useMemo(() => {
@@ -81,7 +84,25 @@ export default function CourseDetail({ courseId }) {
   }
   const c = course.data
 
+  // PPTX ve TXT çalışma alanının materyalidir: bu listede (yalnız PDF) görünmez.
+  const uploadOther = async (file) => {
+    const video = ['mp4', 'webm'].includes(extensionOf(file.name))
+    const problem = uploadProblem(file, video ? 'video' : 'document', limits)
+    if (problem) return say('error', problem)
+    const key = `${file.name}-${Date.now()}`
+    setPending((p) => [...p, { key, name: file.name }])
+    try {
+      if (video) await api.uploadVideo(courseId, file)
+      else await api.knowledgeUpload(courseId, file)
+      say('info', `${file.name} eklendi. ${video ? 'video kutusundaki “Videolarımı gör” sayfasında' : 'Çalış sekmesindeki kaynaklarda'} görünür.`)
+    } catch (e) {
+      say('error', `${file.name}: ${errorText(e)}`)
+    } finally {
+      setPending((p) => p.filter((x) => x.key !== key))
+    }
+  }
   const uploadOne = async (file) => {
+    if (extensionOf(file.name) !== 'pdf') return uploadOther(file)
     const problem = validatePdf(file)
     if (problem) return say('error', `${file.name}: ${problem}`)
     const key = `${file.name}-${Date.now()}`
@@ -134,34 +155,27 @@ export default function CourseDetail({ courseId }) {
           <span className="font-medium">{r.text}</span>
           <span className="text-ink-3"><span className="num">{r.ready}</span> / <span className="num">{r.total}</span> PDF hazır</span>
         </p>
-        <p className="m-0 mt-2 max-w-[36rem] text-[16px] leading-relaxed text-ink-3">PDF yönetimi. Video, sunum ve metin dosyalarını ortak çalışma alanından ekleyip inceleyebilirsin.</p>
+        <p className="m-0 mt-2 max-w-[36rem] text-[16px] leading-relaxed text-ink-3">PDF, sunum, metin ve videoyu buradan ekle. Aşağıdaki liste PDF’leri gösterir.</p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           {!inShell && <Btn arrow className="group" onClick={() => navigate(`/dersler/${c.id}/calis`)}>Çalışma alanını aç</Btn>}
           {!inShell && <Btn variant="soft" onClick={()=>navigate(`/dersler/${c.id}/alistirma`)}>Alıştırma başlat</Btn>}
-          <Btn variant="quiet" onClick={() => setUploader((u) => !u)} aria-expanded={uploader}><UploadSimple size={16} /> Materyal ekle</Btn>
-          <Btn variant="soft" onClick={() => navigate(`/dersler/${c.id}/videolar`)}>Ders videoları</Btn>
         </div>
-        {r.ready === 0 && <p className="m-0 mt-3 text-[14px] text-ink-3">Çalışma alanına girerek PDF, sunum, metin veya video ekleyebilirsin.</p>}
       </div>
 
-      <AnimatePresence initial={false}>
-        {uploader && (
-          <motion.div
-            initial={{ opacity: 0, y: reduce ? 0 : -6 }}
-            animate={{ opacity: 1, y: 0, transition: { duration: 0.24, ease: EASE_OUT } }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            className="mt-6"
-          >
+      <section className="mt-6" aria-label="Materyal ekle">
+        <h2 className="m-0 mb-3 flex items-center gap-2 text-[16px] font-medium text-ink"><UploadSimple size={16} aria-hidden /> Materyal ekle</h2>
+        <div className="grid items-stretch gap-4 lg:grid-cols-2">
             <div
               data-dropzone
               onDragOver={(e) => { e.preventDefault(); setDrag(true) }}
-              onDragLeave={() => setDrag(false)}
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false) }}
               onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(e.dataTransfer.files) }}
-              className={`rounded-2xl px-6 py-8 text-center transition-colors duration-200 ${drag ? 'bg-accent-tint' : 'bg-ink/[0.04]'}`}
+              className={`rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors duration-200 ${drag ? 'border-accent bg-accent-tint' : 'border-ink-3/50 bg-ink/[0.04]'}`}
             >
-              <p className="m-0 text-[16px] font-medium text-ink">PDF bırak ya da seç</p>
-              <p className="m-0 mt-1 text-[14px] text-ink-3">Yalnızca metin içeren PDF (en fazla 30 MB). Taranmış sayfalar okunamaz.</p>
+              <UploadSimple size={32} aria-hidden className={`mx-auto mb-2 ${drag ? 'text-accent' : 'text-ink-3'}`} />
+              <p className="m-0 text-[16px] font-medium text-ink">{drag ? 'Bırak, yükleyelim' : 'Dosyayı buraya sürükleyip bırak'}</p>
+              <p className="m-0 mt-1 text-[14px] text-ink-3">PDF (en fazla 30 MB, taranmış sayfalar okunamaz), PPTX ve TXT.</p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <select aria-label="Yüklenecek dosyanın türü" value={docType} onChange={(e) => setDocType(e.target.value)} className="h-9 rounded-[10px] bg-sheet px-2.5 text-[14px] text-ink shadow-[0_0_0_1px_var(--color-line)]">
                   <option value="auto">Tür: dosya adından</option>
@@ -173,13 +187,13 @@ export default function CourseDetail({ courseId }) {
                     <option value="COURSE">Tüm ders</option>
                   </select>
                 )}
-                <Btn variant="soft" size="sm" onClick={() => fileRef.current?.click()}>Dosya seç</Btn>
+                <Btn size="sm" onClick={() => fileRef.current?.click()}>Dosya seç</Btn>
               </div>
-              <input ref={fileRef} type="file" multiple accept=".pdf,application/pdf" className="sr-only" aria-label="Dosya seç" onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />
+              <input ref={fileRef} type="file" multiple accept=".pdf,.pptx,.txt,application/pdf" className="sr-only" aria-label="Dosya seç" onChange={(e) => { onFiles(e.target.files); e.target.value = '' }} />
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          <VideoAdd courseId={courseId} onOpenVideos={() => navigate(`/dersler/${c.id}/videolar`)} />
+        </div>
+      </section>
 
       {messages.length > 0 && (
         <ul className="m-0 mt-4 list-none space-y-1.5 p-0" aria-live="polite">
@@ -204,7 +218,7 @@ export default function CourseDetail({ courseId }) {
         {docsLoading && <LoadState loading />}
         {docsError && !docs && <LoadState error={docsError} onRetry={refresh} />}
         {!docsLoading && docs && list.length === 0 && pending.length === 0 && (
-          <p className="m-0 border-t border-hair py-6 text-[16px] text-ink-2">Bu derste henüz materyal yok. “Materyal ekle” ile bir PDF yükle.</p>
+          <p className="m-0 border-t border-hair py-6 text-[16px] text-ink-2">Bu derste henüz PDF yok. Yukarıdan bir dosya ekle.</p>
         )}
 
         <ul className="m-0 list-none p-0">

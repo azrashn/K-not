@@ -36,6 +36,7 @@ export default function Videos({ courseId }) {
   const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
+  const [drag, setDrag] = useState(false)
   const [link, setLink] = useState('')
   const [importing, setImporting] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(null)
@@ -99,6 +100,12 @@ export default function Videos({ courseId }) {
     try { const row = await api.uploadVideo(courseId, file); setSelected(row.id); await refresh() }
     catch (e) { setError(errorText(e)) }
     finally { setUploading(false) }
+  }
+  function dropVideo(e) {
+    e.preventDefault()
+    setDrag(false)
+    const file = e.dataTransfer.files[0]
+    if (file && !uploading && !importing) upload(file)
   }
   async function ask(e, explainNow = false) {
     e?.preventDefault()
@@ -168,22 +175,36 @@ export default function Videos({ courseId }) {
     </header>
     {(error || loadError) && <div role="alert" className="mt-4 border border-hair p-4 text-sm text-kopuk">{error || loadError} <button onClick={() => { setError(''); refresh() }} className="ml-3 underline">Yenile</button></div>}
     {notice && <p role="status" className="mt-4 border border-hair p-4 text-sm">{notice}</p>}
-    <div className="grid gap-6 py-6 xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside aria-label="Ders video listesi" className="min-w-0">
-        <h2 className="mb-3 text-sm font-medium">Video ekle</h2>
-        <Btn disabled={uploading || importing} onClick={() => input.current?.click()}>{uploading ? 'Video yükleniyor…' : 'Video yükle'}</Btn>
-        <input ref={input} type="file" accept=".mp4,.webm,video/mp4,video/webm" className="sr-only" aria-label="Ders videosu seç"
-          onChange={e => { if (e.target.files[0]) upload(e.target.files[0]); e.target.value = '' }} />
-        <p className="my-3 text-xs text-ink-3">MP4 / WebM · en fazla {mb(limits.video_bytes)}</p>
-        <form onSubmit={importLink} className="mb-5 space-y-3 border border-hair p-3">
+    <section aria-label="Video ekle" className="pt-6">
+      <h2 className="mb-3 text-sm font-medium">Video ekle</h2>
+      <div className="grid items-stretch gap-4 md:grid-cols-2">
+        <div
+          data-dropzone
+          onDragOver={e => { e.preventDefault(); setDrag(true) }}
+          onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false) }}
+          onDrop={dropVideo}
+          className={`flex min-h-56 flex-col items-center justify-center gap-3 rounded-md border border-dashed p-6 text-center ${drag ? 'border-accent bg-accent-tint' : 'border-ink-3/40'}`}
+        >
+          <p className="text-sm font-medium">Videoyu buraya sürükleyip bırak</p>
+          <p className="text-xs text-ink-3">ya da bilgisayarından seç</p>
+          <Btn disabled={uploading || importing} onClick={() => input.current?.click()}>{uploading ? 'Video yükleniyor…' : 'Video yükle'}</Btn>
+          <input ref={input} type="file" accept=".mp4,.webm,video/mp4,video/webm" className="sr-only" aria-label="Ders videosu seç"
+            onChange={e => { if (e.target.files[0]) upload(e.target.files[0]); e.target.value = '' }} />
+          <p className="text-xs text-ink-3">MP4 / WebM · en fazla {mb(limits.video_bytes)}</p>
+        </div>
+        <form onSubmit={importLink} className="flex flex-col justify-center gap-3 rounded-md border border-hair p-6">
           <label htmlFor="video-link" className="block text-sm font-medium">YouTube veya Drive bağlantısı</label>
           <input id="video-link" type="url" required maxLength={2048} value={link} disabled={importing}
             onChange={e => setLink(e.target.value)} placeholder="https://…"
             aria-describedby="video-link-help" className="w-full min-w-0 border border-hair bg-paper px-2 py-2 text-sm" />
           <p id="video-link-help" className="text-xs leading-relaxed text-ink-3">YouTube videosu veya Drive dosya bağlantısı. Drive paylaşımı “Bağlantıya sahip herkes” olmalı. En fazla {mb(limits.video_bytes)} / 2 saat.</p>
-          <Btn type="submit" disabled={importing || uploading || !link.trim()}>{importing ? 'Video alınıyor…' : 'Bağlantıdan ekle'}</Btn>
+          <div><Btn type="submit" disabled={importing || uploading || !link.trim()}>{importing ? 'Video alınıyor…' : 'Bağlantıdan ekle'}</Btn></div>
           {importing && <p role="status" className="text-xs text-ink-2">Video indiriliyor; üç dakika kadar sürebilir. İşlem bitene kadar bu sayfayı açık tut.</p>}
         </form>
+      </div>
+    </section>
+    <div className="grid gap-6 py-6 xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <aside aria-label="Ders video listesi" className="min-w-0">
         {loading && <p role="status">Videolar yükleniyor…</p>}
         {!loading && !videos.length && <p className="text-sm text-ink-2">Henüz video yok. İlk ders videonu yükle.</p>}
         <ul className="space-y-2">

@@ -164,3 +164,9 @@ test('an answer with steps is explained on the board; a step source seeks the vi
   fireEvent.click(board.querySelector('.board-sources .board-chip'))
   expect(screen.getByLabelText('Ders videosu').currentTime).toBe(20)
 })
+test('dropping a video on the drop zone validates it before uploading', async () => {
+  const { container } = render(<Videos courseId="course-1" />)
+  await screen.findByRole('button', { name: /1:05 A real timestamp/ })
+  fireEvent.drop(container.querySelector('[data-dropzone]'), { dataTransfer: { files: [new File(['x'], 'notes.pdf')] } })
+  expect(await screen.findByRole('alert')).toHaveTextContent('MP4')
+})
