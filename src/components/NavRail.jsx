@@ -29,6 +29,7 @@ export function NavButton({ item, current, onSelect, vertical = true }) {
       type="button"
       onClick={() => onSelect(item.id)}
       aria-label={item.label}
+      title={item.label}
       aria-current={current ? 'page' : undefined}
       data-tone={item.id}
       className={`nav-tab press group flex ${vertical ? 'w-[88px] flex-col items-center gap-1 py-2' : 'nav-tab-row w-full flex-row items-center gap-3 px-3 py-2.5'} rounded-xl ${

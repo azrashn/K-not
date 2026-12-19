@@ -19,7 +19,8 @@ const REASONS = {
 // Only these need the student's attention; the box opens by itself for them.
 const NEEDS_LOOK = new Set(["PARTIAL", "UNSUPPORTED"]);
 
-export default function ClaimSupport({ claims }) {
+// calm: in the chat only a weak claim opens the box by itself; the summary line always shows the counts.
+export default function ClaimSupport({ claims, calm = false }) {
   const checked = (claims || []).filter((c) => c.support);
   if (!checked.length) return null;
   const count = (label) => checked.filter((c) => c.support.label === label).length;
@@ -37,7 +38,7 @@ export default function ClaimSupport({ claims }) {
     weak > 0 && `${weak} kaynakta zayıf`,
     unchecked > 0 && `${unchecked} çeviri`,
   ].filter(Boolean);
-  const attention = partial + weak > 0;
+  const attention = (calm ? weak : partial + weak) > 0;
   return (
     <details className="claim-support" open={attention}>
       <summary>
