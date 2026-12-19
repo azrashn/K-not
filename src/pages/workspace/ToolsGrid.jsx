@@ -19,7 +19,7 @@ export default function ToolsGrid({
     <div className="tool-tiles">
       <Tile
         title="Kısaca anlat"
-        hint={quickReady ? "Açık kaynağı birkaç cümleyle anlat" : "Önce bir kaynak aç"}
+        hint={quickReady ? "Açık kaynağı yeni sohbette kısaca anlat" : "Önce bir kaynak aç"}
         disabled={!quickReady}
         onClick={onQuick}
       />

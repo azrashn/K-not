@@ -25,6 +25,8 @@ export default function AssistantPanel({
     const { ask, viewport } = composerProps;
     const view = viewport?.kind === "page" || viewport?.kind === "slide" ? viewport : null;
     setTab("sohbet");
+    // Sunucu, var olan sohbette yeni bir "kısa" soruyu reddeder (takip biçimi sayar): yeni sohbette sorulur.
+    newChat();
     ask(null, null, "short", {
       question: "Bu sayfayı kısaca anlat.",
       response_mode: "short",
@@ -32,7 +34,6 @@ export default function AssistantPanel({
       reference_mode: view ? "viewport" : "auto",
       active_material_id: selected.id,
       ...(view ? { viewport: view } : {}),
-      ...(chatId ? { chat_id: chatId } : {}),
     });
   }
   return (
