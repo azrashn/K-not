@@ -4,6 +4,7 @@ import json, os, re, time
 from types import SimpleNamespace
 import httpx
 from fastapi import HTTPException
+from knot_rag import drafts
 from knot_rag.generation.providers.base import (
     LLMRequest,
     ProviderAuthError,
@@ -19,6 +20,10 @@ from knot_rag.claim_check import check_claims
 from knot_rag.evidence.sentences import sentence_support
 from knot_rag.structured import explanation_schema, visual_review_schema
 from knot_rag.steps import generate_steps
+
+
+def _effort():
+    return os.environ.get("UNIFIED_LLM_REASONING_EFFORT", "").strip()
 
 
 def steps_enabled():
@@ -104,11 +109,11 @@ def question_language(question, context=""):
 
 STYLES = {
     "default": (
-        "Write a clear, useful answer in 2 to 4 claims. The FIRST claim must directly answer the question in one or two "
+        "Write a short, useful answer in 2 or 3 claims; no introduction and no repetition. The FIRST claim must directly answer the question in one or two "
         "sentences (define the key term in plain words). The following claims explain how it works or why it matters, "
         "using concrete details, terms and relationships from the sources. Explain jargon instead of repeating it.",
         4,
-        230,
+        140,
     ),
     "short": (
         "Write ONE new, shorter answer to the original question, at most 55 words. Paraphrase its main idea. Do not evaluate, critique or describe the previous answer. Do not repeat it.",
@@ -427,7 +432,7 @@ def explain(body):
         if images or remaining < 15:
             return None
         try:
-            claims = plain_claims(OpenAICompatibleProvider(url, model, client=provider_client), body, excerpts, mode, style, limit, lang, min(45, remaining))
+            claims = plain_claims(OpenAICompatibleProvider(url, model, client=provider_client, reasoning_effort=_effort()), body, excerpts, mode, style, limit, lang, min(45, remaining))
         except ProviderError:
             return None
         if not claims or (mode in ("step_by_step", "detailed") and len(claims) < 3):
@@ -475,7 +480,7 @@ def explain(body):
                 max_output_tokens=(
                     2000
                     if mode in ("detailed", "step_by_step", "example") or images
-                    else 1200
+                    else 900
                 ),
                 json_mode=True,
                 timeout_seconds=80,
@@ -485,8 +490,10 @@ def explain(body):
                 response_schema=explanation_schema(
                     len(excerpts), limit, bool(images), mode
                 ),
+                # A picture answer passes a second check first, so it is not shown while being written.
+                on_text=(lambda raw: drafts.put(body.draft_id, raw)) if getattr(body, "draft_id", None) and not images else None,
             )
-            result = OpenAICompatibleProvider(url, model, client=client).complete(
+            result = OpenAICompatibleProvider(url, model, client=client, reasoning_effort=_effort()).complete(
                 request
             )
             try:

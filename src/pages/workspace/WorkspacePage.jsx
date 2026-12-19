@@ -63,7 +63,7 @@ export default function WorkspacePage({ courseId }) {
   const {
     question, setQuestion, turns, setTurns, freshAnswer, busy, chats, chatId, chatLoading, retryRequest,
     boardTurn, setBoardTurn, textView, setTextView, boardSpeaks, toolbarEl, setToolbarEl, chatScroll, autoSpoken,
-    boardVisible, onChatScroll, lastBoardable, boardPending, shownTurn, showOnBoard, showTurnOnBoard, openChat, ask, newChat,
+    boardVisible, onChatScroll, lastBoardable, boardPending, shownTurn, showOnBoard, showTurnOnBoard, openChat, ask, newChat, draft,
   } = useConversation({ courseId, selected, source, viewport, references, requestScope, videoId, player, watch, setError, activeRequest });
   const { asideRef, railOpen, toggleRail, aw, awNow, dragCols, keyCols, resetSizes, compact, pane, setPane } = useLayout();
   async function retrySelected() {
@@ -229,7 +229,7 @@ export default function WorkspacePage({ courseId }) {
             threadProps={{ onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
               setQuestion, openEvidence: openEvidenceRead, references, setReferences, scopeMode, setScopeMode,
               setSelectedMaterials, busy, ask, navigate, courseId, materials, openChapterPage: openChapterRead,
-              showTurnOnBoard }}
+              showTurnOnBoard, draft }}
             composerProps={{ ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs }}
           />
         )}

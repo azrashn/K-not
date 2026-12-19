@@ -306,9 +306,9 @@ test("retry preserves the failed request and source scope", async () => {
     await screen.findByRole("button", { name: "Son soruyu yeniden dene" }),
   );
   await screen.findByLabelText("Ders yanıtı 1");
-  expect(api.knowledgeAnswer.mock.calls[1][1]).toEqual(
-    api.knowledgeAnswer.mock.calls[0][1],
-  );
+  // Aynı soru ve kapsam gider; yalnızca taslak kimliği her istekte yenidir.
+  const sent = (n) => ({ ...api.knowledgeAnswer.mock.calls[n][1], draft_id: undefined });
+  expect(sent(1)).toEqual(sent(0));
 });
 
 test("response buttons send a real mode and the saved parent message", async () => {
