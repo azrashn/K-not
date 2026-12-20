@@ -405,7 +405,7 @@ test("an answer with steps is shown as text first; Tahtada anlat opens the board
   await waitFor(() => expect(board.querySelector(".board-step")).toBeInTheDocument());
   expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "[1] Water evaporates.")).toBeInTheDocument();
 
-  await user.click(board.querySelector(".board-sources .board-chip"));
+  await user.click(board.querySelector(".board-step .board-chip"));
   await waitFor(() => expect(api.knowledgeSource).toHaveBeenCalledWith("course", m.id, evidence.id));
 
   await user.click(screen.getByRole("button", { name: "Yazılı metne dön" }));
