@@ -3837,20 +3837,43 @@ article.continue-panel::after { background: var(--color-amber); }
 .board-sheet .board-sheet-q { margin: 4px 0 0; font-size: 14px; font-weight: 550; letter-spacing: -0.01em; color: var(--color-ink); }
 .board-sheet .board-scroll { max-height: none; }
 
-/* Ders seçme kartları: Quiz, Sınav ve Kendin Anlat için üç ayrı kart dili. */
-/* Quiz: soru kartı, sağ üstte şık kutuları. */
-.exam-course-list[data-tool='alistirma'] .tool-course::before { left: auto; right: 16px; top: 16px; bottom: auto; width: 54px; height: 10px; background: linear-gradient(90deg, var(--color-line) 0 10px, transparent 10px 15px, var(--color-amber) 15px 25px, transparent 25px 30px, var(--color-line) 30px 40px, transparent 40px 45px, var(--color-line) 45px 54px); border-radius: 0; }
-.exam-course-list[data-tool='alistirma'] .tool-course::after { display: none; }
-.exam-course-list[data-tool='alistirma'] .tool-course .tool-course-tab, .exam-course-list[data-tool='alistirma'] .tool-course .tool-course-body { left: 0; }
-.exam-course-list[data-tool='alistirma'] .tool-course .tool-course-tab { left: 20px; }
-.exam-course-list[data-tool='alistirma'] .tool-course .tool-course-body { padding: 38px 20px 16px; border-radius: 12px; }
-/* Sınav: kesik çizgili sınav kâğıdı, üstte lacivert şerit. */
-.exam-course-list[data-tool='sinav'] .tool-course::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 8px; background: var(--nav-bg); border-radius: 6px 6px 0 0; }
-.exam-course-list[data-tool='sinav'] .tool-course::after { display: none; }
-.exam-course-list[data-tool='sinav'] .tool-course .tool-course-tab { left: 20px; top: 22px; }
-.exam-course-list[data-tool='sinav'] .tool-course .tool-course-body { padding: 44px 20px 16px; border-radius: 6px; border-style: dashed; }
-/* Kendin Anlat: çizgili defter sayfası, sol kenarda boşluk çizgisi. */
-.exam-course-list[data-tool='kontrol'] .tool-course::before { display: none; }
-.exam-course-list[data-tool='kontrol'] .tool-course::after { left: 30px; background: color-mix(in srgb, var(--color-amber) 55%, var(--color-sheet)); }
-.exam-course-list[data-tool='kontrol'] .tool-course .tool-course-tab { left: 44px; }
-.exam-course-list[data-tool='kontrol'] .tool-course .tool-course-body { padding: 38px 20px 16px 44px; border-radius: 4px 12px 12px 4px; background: repeating-linear-gradient(var(--color-sheet) 0 27px, var(--color-hair) 27px 28px); }
+/* Ders seçimi: Quiz, Sınav ve Kendin Anlat için üç ayrı düzen (kart yok). */
+.tool-pick ul { list-style: none; margin: 0; padding: 0; }
+.tool-pick-row { display: grid; width: 100%; text-align: left; color: inherit; cursor: pointer; background: none; border: 0; font: inherit; }
+.tool-pick-no { font-size: 12px; color: var(--color-amber); }
+.tool-pick-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tool-pick-meta { font-size: 12px; color: var(--color-ink-3); }
+.tool-pick-nums { display: flex; gap: 14px; font-size: 13px; color: var(--color-ink-3); }
+.tool-pick-nums b { font-family: var(--font-serif); font-size: 20px; font-weight: 500; color: var(--color-ink); }
+.tool-pick-go { font-size: 13px; font-weight: 600; color: var(--color-accent); white-space: nowrap; }
+.tool-pick-row:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+/* Quiz: tek sütun, geniş satırlar; sol numara, sağda sayılar. Alt çizgi ile ayrılır. */
+.tool-pick[data-tool='alistirma'] ul { border-top: 2px solid var(--color-ink); }
+.tool-pick[data-tool='alistirma'] .tool-pick-row { grid-template-columns: 36px minmax(0, 1fr) auto auto; align-items: center; gap: 18px; padding: 18px 4px; border-bottom: 1px solid var(--color-line); }
+.tool-pick[data-tool='alistirma'] .tool-pick-row:hover { background: var(--color-wash); }
+.tool-pick[data-tool='alistirma'] .tool-pick-row:hover .tool-pick-go { text-decoration: underline; }
+/* Sınav: iki sütunlu sınav kâğıdı; kesik çizgili hücreler, numara üstte, ders adı büyük, altta işlem. */
+.tool-pick[data-tool='sinav'] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--color-ink); border-radius: 2px; background: var(--color-sheet); }
+.tool-pick[data-tool='sinav'] li { border-bottom: 1px dashed var(--color-line-strong); }
+.tool-pick[data-tool='sinav'] li:nth-child(odd) { border-right: 1px dashed var(--color-line-strong); }
+.tool-pick[data-tool='sinav'] li:nth-last-child(-n+2):nth-child(odd), .tool-pick[data-tool='sinav'] li:last-child { border-bottom: 0; }
+.tool-pick[data-tool='sinav'] .tool-pick-row { grid-template-columns: 1fr; gap: 10px; padding: 18px 20px; }
+.tool-pick[data-tool='sinav'] .tool-pick-no::before { content: 'Soru '; }
+.tool-pick[data-tool='sinav'] .tool-pick-row:hover { background: var(--color-wash); }
+/* Kendin Anlat: tek bir çizgili defter sayfası; her ders bir satır, solda boşluk çizgisi. */
+.tool-pick[data-tool='kontrol'] ul { padding: 8px 24px 8px 64px; border: 1px solid var(--color-line); border-left: 0; border-radius: 4px 12px 12px 4px; background: repeating-linear-gradient(var(--color-sheet) 0 55px, var(--color-hair) 55px 56px); position: relative; }
+.tool-pick[data-tool='kontrol'] ul::before { content: ''; position: absolute; left: 44px; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--color-amber) 60%, var(--color-sheet)); }
+.tool-pick[data-tool='kontrol'] .tool-pick-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: 56px; gap: 14px; }
+.tool-pick[data-tool='kontrol'] .tool-pick-no, .tool-pick[data-tool='kontrol'] .tool-pick-nums { display: none; }
+.tool-pick[data-tool='kontrol'] .tool-pick-main { flex-direction: row; align-items: baseline; gap: 12px; }
+.tool-pick[data-tool='kontrol'] .tool-course-name { font-size: 22px; }
+.tool-pick[data-tool='kontrol'] .tool-pick-row:hover .tool-course-name { color: var(--color-accent); }
+@media (max-width: 720px) {
+  .tool-pick[data-tool='alistirma'] .tool-pick-row { grid-template-columns: 28px minmax(0, 1fr); }
+  .tool-pick[data-tool='alistirma'] .tool-pick-nums, .tool-pick[data-tool='alistirma'] .tool-pick-go { grid-column: 2; }
+  .tool-pick[data-tool='sinav'] ul { grid-template-columns: 1fr; }
+  .tool-pick[data-tool='sinav'] li:nth-child(odd) { border-right: 0; }
+  .tool-pick[data-tool='kontrol'] ul { padding-left: 40px; }
+  .tool-pick[data-tool='kontrol'] ul::before { left: 24px; }
+  .tool-pick[data-tool='kontrol'] .tool-pick-go { display: none; }
+}

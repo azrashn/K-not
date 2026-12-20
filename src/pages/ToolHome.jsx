@@ -71,26 +71,27 @@ export default function ToolHome({ tool = "sinav" }) {
       {courses.loading && <p role="status" className="product-note">Dersler yükleniyor…</p>}
       {!courses.loading && !courses.error && !list.length && <EmptyState title="Henüz ders yok">{t.empty}</EmptyState>}
       {list.length > 1 && (
-        <section aria-label={`${t.name} için ders seç`} className="exam-course-list" data-tool={tool}>
+        <section aria-label={`${t.name} için ders seç`} className="exam-course-list tool-pick" data-tool={tool}>
           <h2 className="section-title">Hangi ders için?</h2>
           <ul>
-            {list.map((c) => (
+            {list.map((c, i) => (
               <li key={c.id}>
-                <button type="button" className="tool-course" onClick={() => navigate(`/dersler/${c.id}/${tool}`)}>
-                  <span className="tool-course-tab">{visibleCode(c.code) || c.category || "Ders"}</span>
-                  <span className="tool-course-body">
+                <button type="button" className="tool-pick-row" onClick={() => navigate(`/dersler/${c.id}/${tool}`)}>
+                  <span className="tool-pick-no font-mono">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="tool-pick-main">
                     <strong className="tool-course-name">{c.name}</strong>
-                    {c.term && <span className="product-note">{c.term}</span>}
-                    <dl className="course-nums">
-                      {statsOf(c, tool).map(([n, label]) => (
-                        <div key={label}>
-                          <dd className="num">{n}</dd>
-                          <dt>{label}</dt>
-                        </div>
-                      ))}
-                    </dl>
-                    <span className="tool-course-go">{t.go} →</span>
+                    <span className="tool-pick-meta font-mono">
+                      {[visibleCode(c.code) || c.category || "Ders", c.term].filter(Boolean).join(" · ")}
+                    </span>
                   </span>
+                  <span className="tool-pick-nums">
+                    {statsOf(c, tool).map(([n, label]) => (
+                      <span key={label}>
+                        <b className="num">{n}</b> {label}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="tool-pick-go">{t.go} →</span>
                 </button>
               </li>
             ))}
