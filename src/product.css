@@ -3830,3 +3830,9 @@ article.continue-panel::after { background: var(--color-amber); }
 .chat-turn .answer-sources-panel > :first-child { margin-top: 0; }
 .chat-turn .answer-sources-panel .answer-sources { margin-top: 8px; }
 .chat-turn .answer-secondary { border-top: 0; padding-top: 4px; }
+
+/* Tahta: dar sohbet sütununda değil, kendi geniş sekmesinde açılır. */
+.board-sheet { width: min(64rem, 100%); height: min(46rem, calc(100dvh - 32px)); }
+.board-sheet > header { align-items: flex-start; }
+.board-sheet .board-sheet-q { margin: 4px 0 0; font-size: 14px; font-weight: 550; letter-spacing: -0.01em; color: var(--color-ink); }
+.board-sheet .board-scroll { max-height: none; }
