@@ -3836,3 +3836,22 @@ article.continue-panel::after { background: var(--color-amber); }
 .board-sheet > header { align-items: flex-start; }
 .board-sheet .board-sheet-q { margin: 4px 0 0; font-size: 14px; font-weight: 550; letter-spacing: -0.01em; color: var(--color-ink); }
 .board-sheet .board-scroll { max-height: none; }
+
+/* Quiz / Sınav / Kendin Anlat giriş sayfaları: her aracın kendi sayfa görseli ve 3 adımı. */
+.tool-intro { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: stretch; margin: 4px 0 26px; }
+.tool-sketch { display: flex; flex-direction: column; gap: 9px; padding: 14px 16px; border: 1px solid var(--color-line); border-radius: 4px 10px 10px 4px; background: var(--color-sheet); min-height: 118px; }
+.tool-sketch .ts-no { font: 500 11px var(--font-mono); color: var(--color-amber); letter-spacing: 0.02em; }
+.tool-sketch .ts-line { display: block; height: 6px; border-radius: 3px; background: var(--color-line); }
+.tool-sketch .ts-opts { display: flex; gap: 6px; margin-top: 2px; }
+.tool-sketch .ts-opts b { flex: 1; height: 16px; border: 1px solid var(--color-line); border-radius: 4px; background: var(--color-paper); }
+.tool-sketch .ts-opts b[data-on] { border-color: var(--color-amber); background: var(--color-amber-tint); }
+.tool-sketch[data-tool='sinav'] { border-style: dashed; border-width: 1px 1px 1px 1px; }
+.tool-sketch .ts-q { display: flex; align-items: center; gap: 8px; }
+.tool-sketch .ts-q em { font: normal 500 11px var(--font-mono); color: var(--color-accent); }
+.tool-sketch[data-tool='kontrol'] { background: repeating-linear-gradient(var(--color-sheet) 0 19px, var(--color-hair) 19px 20px); border-left: 2px solid color-mix(in srgb, var(--color-amber) 55%, var(--color-sheet)); }
+.tool-sketch[data-tool='kontrol'] .ts-line { background: color-mix(in srgb, var(--color-accent) 35%, var(--color-sheet)); }
+.tool-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: center; }
+.tool-steps li { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-sheet); font-size: 14px; font-weight: 550; letter-spacing: -0.01em; color: var(--color-ink); }
+.tool-steps li:first-child { background: var(--nav-bg); border-color: var(--nav-bg); color: #fff; }
+.tool-steps li > span { font-size: 12px; color: var(--color-amber); }
+@media (max-width: 720px) { .tool-intro { grid-template-columns: 1fr; } .tool-steps { grid-template-columns: 1fr; } }
