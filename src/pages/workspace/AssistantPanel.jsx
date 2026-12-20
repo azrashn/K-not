@@ -177,6 +177,7 @@ export default function AssistantPanel({
               steps={boardTurn.steps}
               evidence={boardTurn.evidence || []}
               onSource={openBoardSource}
+              showSourceList={false}
             />
           </Suspense>
         </BoardSheet>
