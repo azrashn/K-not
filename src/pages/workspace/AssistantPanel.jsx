@@ -190,7 +190,8 @@ function CenterSheet({ eyebrow, title, closeLabel, onClose, children }) {
   const box = useRef(null);
   useEffect(() => {
     const back = document.activeElement;
-    box.current?.querySelector("[data-autofocus]")?.focus();
+    box.current?.querySelector("[data-autofocus]")?.focus({ preventScroll: true });
+    if (box.current) box.current.scrollTop = 0;
     return () => back?.focus?.();
   }, []);
   const slot = typeof document !== "undefined" ? document.getElementById("center-panel-slot") : null;
@@ -221,7 +222,8 @@ function BoardSheet({ title, onClose, children }) {
   const box = useRef(null);
   useEffect(() => {
     const back = document.activeElement;
-    box.current?.querySelector("[data-autofocus]")?.focus();
+    box.current?.querySelector("[data-autofocus]")?.focus({ preventScroll: true });
+    if (box.current) box.current.scrollTop = 0;
     return () => back?.focus?.();
   }, []);
   const slot = typeof document !== "undefined" ? document.getElementById("center-panel-slot") : null;
