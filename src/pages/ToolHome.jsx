@@ -81,7 +81,8 @@ export default function ToolHome({ tool = "sinav" }) {
                   <span className="tool-pick-main">
                     <strong className="tool-course-name">{c.name}</strong>
                     <span className="tool-pick-meta font-mono">
-                      {[visibleCode(c.code) || c.category || "Ders", c.term].filter(Boolean).join(" · ")}
+                      <span>{visibleCode(c.code) || c.category || "Ders"}</span>
+                      {c.term && <span> · {c.term}</span>}
                     </span>
                   </span>
                   <span className="tool-pick-nums">
