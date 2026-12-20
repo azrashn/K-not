@@ -3877,3 +3877,8 @@ article.continue-panel::after { background: var(--color-amber); }
   .tool-pick[data-tool='kontrol'] ul::before { left: 24px; }
   .tool-pick[data-tool='kontrol'] .tool-pick-go { display: none; }
 }
+
+/* Eski ders kartı ızgarası (.exam-course-list ul) üç düzene karışmasın. */
+.exam-course-list.tool-pick > ul { display: block; gap: 0; margin-top: 14px; }
+.exam-course-list.tool-pick[data-tool='sinav'] > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+@media (max-width: 720px) { .exam-course-list.tool-pick[data-tool='sinav'] > ul { grid-template-columns: 1fr; } }
