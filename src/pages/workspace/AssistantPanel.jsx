@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Voice from "../../components/Voice";
+import LessonVideoControls from "../../components/LessonVideo";
+import { pagesFromEvidence } from "../../lib/lesson-video";
 import { hasSteps } from "../../lib/board/content";
 import { CopyButton } from "./helpers";
 import Thread from "./Thread";
@@ -13,7 +15,7 @@ export default function AssistantPanel({
   asideRef, boardVisible, setTextView, boardPending, boardTurn, lastBoardable, showOnBoard, setToolbarEl,
   shownTurn, turns, freshAnswer, autoSpoken, boardSpeaks, setError, courseId, toolbarEl, openBoardSource,
   chats, chatId, busy, chatLoading, openChat, newChat, navigate, selected, question, shownPage, openChapterPage,
-  openEvidence, threadProps, composerProps,
+  openEvidence, threadProps, composerProps, showTurnOnBoard,
 }) {
   const [tab, setTab] = useState("sohbet");
   // Soru gönderilince ya da bir kaynak açılınca sohbet görünür kalır.
@@ -82,6 +84,26 @@ export default function AssistantPanel({
               onAutoPlay={() => autoSpoken.current.add(shownTurn)}
             />
             <CopyButton text={shownTurn.answer || ""} onError={() => setError("Yanıt kopyalanamadı.")} />
+            {(hasSteps(shownTurn) || shownTurn.steps_status === "PENDING") && (
+              <button
+                type="button"
+                className="board-control"
+                disabled={shownTurn.steps_status === "PENDING"}
+                title={shownTurn.steps_status === "PENDING" ? "Tahta adımları hazırlanıyor" : "Cevabı ortadaki çalışma alanında tahtada anlat"}
+                onClick={() => showTurnOnBoard(shownTurn)}
+              >
+                {shownTurn.steps_status === "PENDING" ? "Tahta hazırlanıyor…" : "Tahtada anlat"}
+              </button>
+            )}
+            {(shownTurn.evidence || []).length > 0 && (
+              <LessonVideoControls
+                courseId={courseId}
+                pages={pagesFromEvidence(shownTurn.evidence, threadProps.materials)}
+                question={shownTurn.question || ""}
+                answerText={shownTurn.answer || ""}
+                onOpenPage={openChapterPage}
+              />
+            )}
           </div>
         )}
         <Thread boardVisible={false} {...threadProps} />

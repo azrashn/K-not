@@ -5,8 +5,6 @@ import WhyFound from "../../components/WhyFound";
 import ClaimSupport from "../../components/ClaimSupport";
 import { modeLabel, statusLabel, stampFor, isExcerpt } from "../../lib/answer-labels";
 import { OCR_NOTE, fromImage, locationLabel } from "../../lib/source-label";
-import LessonVideoControls from "../../components/LessonVideo";
-import { pagesFromEvidence } from "../../lib/lesson-video";
 import { hasSteps } from "../../lib/board/content";
 import AnswerMoreMenu from "./AnswerMoreMenu";
 import { QuoteBlock, suggestionQuestions, watchLabel } from "./helpers";
@@ -259,27 +257,6 @@ export default function Thread({
                             >
                               {openSources[i] ? "Kaynakları gizle" : `Kaynaklar · ${shown.length}`}
                             </button>
-                          )}
-                          {(hasSteps(t) || t.steps_status === "PENDING") && (
-                            <button
-                              type="button"
-                              className="board-show"
-                              data-variant="text"
-                              disabled={t.steps_status === "PENDING"}
-                              title={t.steps_status === "PENDING" ? "Tahta adımları hazırlanıyor" : "Cevabı tahtada anlat"}
-                              onClick={() => showTurnOnBoard(t)}
-                            >
-                              {t.steps_status === "PENDING" ? "Tahta hazırlanıyor…" : "Tahtada anlat"}
-                            </button>
-                          )}
-                          {evidence.length > 0 && (
-                            <LessonVideoControls
-                              courseId={courseId}
-                              pages={pagesFromEvidence(t.evidence, materials)}
-                              question={t.question || ""}
-                              answerText={t.answer || ""}
-                              onOpenPage={openChapterPage}
-                            />
                           )}
                           {evidence.length > 0 && (
                             <AnswerMoreMenu
