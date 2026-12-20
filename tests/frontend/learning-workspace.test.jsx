@@ -86,6 +86,7 @@ test("one course workspace searches without limiting to selected file and opens 
     scope: { mode: "course" },
     response_mode: "default",
   });
+  await user.click(screen.getByRole("button", { name: /^Kaynaklar · \d/ }));
   await user.click(screen.getByRole("button", { name: /\[1\] PPTX/ }));
   await screen.findByRole("img", { name: "Water cycle · Slayt 2" });
   expect(api.knowledgeVisual).toHaveBeenLastCalledWith(
@@ -124,6 +125,7 @@ test("source gone shows honest error, no made-up slide", async () => {
   await user.click(
     screen.getByRole("button", { name: "Gönder", exact: true }),
   );
+  await user.click(await screen.findByRole("button", { name: /^Kaynaklar · \d/ }));
   await user.click(await screen.findByRole("button", { name: /\[1\] PPTX/ }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "kaldırılmış veya güncellenmiş",
@@ -545,6 +547,7 @@ test("U5: below 1024 px the three tabs switch the pane; a citation opens Oku", a
   expect(grid).toHaveAttribute("data-pane", "sor");
   await user.click(within(tabs).getByRole("tab", { name: "Kaynaklar" }));
   expect(grid).toHaveAttribute("data-pane", "kaynaklar");
+  await user.click(screen.getByRole("button", { name: /^Kaynaklar · \d/ }));
   await user.click(screen.getAllByRole("button", { name: /Water cycle|\[1\]/ }).find((b) => b.closest(".answer-sources")));
   expect(grid).toHaveAttribute("data-pane", "oku");
 });

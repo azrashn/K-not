@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Btn } from "../../components/ui";
 import AnswerText from "../../components/AnswerText";
 import WhyFound from "../../components/WhyFound";
@@ -16,6 +17,8 @@ export default function Thread({
   setQuestion, openEvidence, references, setReferences, scopeMode, setScopeMode, setSelectedMaterials,
   busy, ask, navigate, courseId, materials, openChapterPage, showTurnOnBoard, draft,
 }) {
+  // Kaynaklar varsayılan olarak kapalı; kişi isterse "Kaynaklar" düğmesiyle açar.
+  const [openSources, setOpenSources] = useState({});
   function sourceButton(e) {
     return (
       <button key={e.id} onClick={() => openEvidence(e)} className="answer-source" data-kind={e.kind} title={e.title}>
@@ -164,7 +167,7 @@ export default function Thread({
                           {t.visual_analysis.region ? " · Seçili bölge" : ""}
                         </p>
                       )}
-                      <p className={stampFor(t) && !isExcerpt(t) ? "answer-status answer-status-quiet" : "answer-status"}>{statusLabel(t)}</p>
+                      {(isExcerpt(t) || !stampFor(t) || openSources[i]) && <p className={stampFor(t) && !isExcerpt(t) ? "answer-status answer-status-quiet" : "answer-status"}>{statusLabel(t)}</p>}
                       {t.generation_detail && (
                         <p className="answer-status-detail">
                           Ayrıntı: <code>{t.generation_detail}</code>
@@ -194,7 +197,8 @@ export default function Thread({
                           {c.message}
                         </p>
                       ))}
-                      {evidence.length > 0 && (
+                      {evidence.length > 0 && openSources[i] && (
+                        <div className="answer-sources-panel">
                         <div
                           className="answer-sources"
                           aria-label="Ortak yanıt kaynakları"
@@ -241,9 +245,21 @@ export default function Thread({
                           <WhyFound evidence={evidence} />
                           </details>
                         </div>
+                        </div>
                       )}
                       {(hasSteps(t) || t.steps_status === "PENDING" || evidence.length > 0) && (
                         <div className="answer-secondary">
+                          {evidence.length > 0 && (
+                            <button
+                              type="button"
+                              className="board-show"
+                              data-variant="text"
+                              aria-expanded={!!openSources[i]}
+                              onClick={() => setOpenSources((o) => ({ ...o, [i]: !o[i] }))}
+                            >
+                              {openSources[i] ? "Kaynakları gizle" : `Kaynaklar · ${shown.length}`}
+                            </button>
+                          )}
                           {(hasSteps(t) || t.steps_status === "PENDING") && (
                             <button
                               type="button"

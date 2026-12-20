@@ -3825,3 +3825,8 @@ article.continue-panel::after { background: var(--color-amber); }
 .tool-course .tool-course-body { padding: 38px 20px 16px 48px; border-radius: 4px 12px 12px 4px; }
 .tool-course:hover .tool-course-tab { border-color: transparent; }
 .tool-course:hover .tool-course-body { border-color: var(--color-accent); }
+/* ── Sohbet: varsayılan olarak yalnızca cevap. Kaynaklar "Kaynaklar" düğmesiyle açılır. ── */
+.chat-turn .answer-sources-panel { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-paper); }
+.chat-turn .answer-sources-panel > :first-child { margin-top: 0; }
+.chat-turn .answer-sources-panel .answer-sources { margin-top: 8px; }
+.chat-turn .answer-secondary { border-top: 0; padding-top: 4px; }
