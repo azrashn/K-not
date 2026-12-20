@@ -3807,3 +3807,13 @@ article.continue-panel > button { margin-top: 12px; background: var(--color-acce
 .knot-thread > button[data-current] strong { font-size: 22px; }
 .knot-thread small { color: var(--color-ink-3); }
 @media (max-width: 640px) { article.continue-panel, article.continue-panel:hover { padding-left: 44px; } article.continue-panel::before { left: 28px; } }
+/* ── İkinci ton: kehribar. Yalnızca küçük işaretlerde: ayraç, düğüm halkası, vurgu çizgisi, "eşleşti". ── */
+:root { --color-amber: #c28a2c; --color-amber-tint: #f6e8c8; }
+:root[data-theme='dark'] { --color-amber: #d9a447; --color-amber-tint: color-mix(in srgb, #d9a447 22%, var(--color-sheet)); }
+article.continue-panel::after { background: var(--color-amber); }
+.knot-thread > button[data-current]::before { border-color: var(--color-amber); }
+.attempt-day li[data-state='ok'] { --st: var(--color-amber); }
+.attempt-day li[data-state='ok'] .attempt-state { background: var(--color-amber-tint); border-radius: 6px; padding: 2px 8px; justify-self: start; }
+.section-heading h2::before, .section-heading:nth-of-type(2n) h2::before, .section-heading:nth-of-type(3n) h2::before, .dashboard-grid > aside .section-heading h2::before { background: var(--color-accent); }
+.dashboard-grid > section .section-heading:first-child h2::before { background: var(--color-amber); }
+.week-strip li[data-today='true'] .week-day { text-decoration-color: var(--color-amber); text-decoration-thickness: 2px; }
