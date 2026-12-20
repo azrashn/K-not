@@ -68,7 +68,7 @@ export function fileProblem(file) {
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E']
 
 // The paper groups its questions by kind, as a teacher's exam does: one section per kind, each with
-// its own instruction. Points are left blank for the teacher to fill in; nothing is scored here.
+// its own instruction. Points are handed out in exam-score.js.
 export const SECTION_ORDER = ['MULTIPLE_CHOICE', 'TRUE_FALSE', 'CLOZE', 'MATCHING', 'SHORT_ANSWER', 'OPEN']
 export const SECTION_RULES = {
   MULTIPLE_CHOICE: ['Çoktan seçmeli', 'Her soruda yalnız bir doğru şık vardır; doğru şıkkı işaretleyin.'],

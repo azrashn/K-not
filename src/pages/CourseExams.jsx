@@ -8,6 +8,8 @@ import { useHeadingTag } from "../app/shell-context";
 import { PageTitle, EmptyState } from "../components/ProductUI";
 import { videoErrorText } from "../lib/video";
 import ExamAnswer from "../components/ExamAnswer";
+import ExamSolve from "../components/ExamSolve";
+import { defaultPoints } from "../lib/exam-score";
 import { describeExamAsks, describeExamStyle, examStyleProblem } from "../lib/exam-style";
 import { DIFFICULTY_CHOICES, DIFFICULTY_NOTE, HARD_NOTE } from "../lib/difficulty";
 import {
@@ -17,7 +19,7 @@ import {
 
 // The exam as printed paper. The same component is shown on screen and, while printing, as a copy
 // outside the app shell (the shell clips content to the window, which would cut the paper).
-function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
+function ExamSheet({ exam, answerKey, courseId, navigate, points, setPoint, template, school, printOnly = false }) {
   const sections = examSections(exam.questions);
   // Which questions are open for solving in place (screen only).
   const [solving, setSolving] = useState({});
@@ -26,7 +28,8 @@ function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
   const order = new Map(sections.flatMap((sec) => sec.items).map((q, i) => [q.id, i]));
   const keyRows = answerKey ? [...answerKey.key].sort((x, y) => (order.get(x.quiz_id) ?? 999) - (order.get(y.quiz_id) ?? 999)) : [];
   return (
-    <div className={printOnly ? "exam-print-sheet" : "exam-sheet"}>
+    <div className={`${printOnly ? "exam-print-sheet" : "exam-sheet"} exam-${template}`}>
+      {school && <p className="exam-school-line">{school}</p>}
       <H className="exam-sheet-title">{exam.title}</H>
       <dl className="exam-sheet-meta">
         <div><dt>Ad Soyad</dt><dd /></div>
@@ -36,7 +39,7 @@ function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
         <div><dt>Puan</dt><dd /></div>
       </dl>
       <p className="exam-sheet-rules">
-        {exam.questions?.length || 0} soru. Her bölümün başındaki yönergeyi okuyun; cevapları kâğıdın üzerine yazın.
+        {exam.questions?.length || 0} soru, toplam {Object.values(points).reduce((a, b) => a + b, 0)} puan. Her bölümün başındaki yönergeyi okuyun; cevapları kâğıdın üzerine yazın.
       </p>
       {sections.map((sec, n) => (
         <section key={sec.kind} className="exam-section" aria-label={SECTION_RULES[sec.kind]?.[0] || "Diğer sorular"}>
@@ -55,7 +58,7 @@ function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
                   <>
                     <p className="exam-stem">
                       {q.question}
-                      <span className="exam-points" aria-hidden="true">( ___ puan)</span>
+                      <span className="exam-points">({points[q.id] || 0} puan)</span>
                     </p>
                     {q.options?.length > 0 && !(solving[q.id] && !printOnly) && (
                       <ul className="exam-options">
@@ -71,6 +74,10 @@ function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
                       <p className="exam-meta">
                         <span className="source-badge">{KIND_LABELS[q.kind] || q.kind}</span>
                         {q.source?.title && <span className="source-badge"> · {q.source.title}</span>}
+                        <label>
+                          Puan
+                          <input type="number" min={0} max={100} className="exam-points-input" aria-label="Sorunun puanı" value={points[q.id] ?? 0} onChange={(e) => setPoint(q.id, e.target.value)} />
+                        </label>
                         <button type="button" className="product-link" aria-expanded={Boolean(solving[q.id])} onClick={() => setSolving((s) => ({ ...s, [q.id]: !s[q.id] }))}>
                           {solving[q.id] ? "Çözümü kapat" : "Burada çöz"}
                         </button>
@@ -108,6 +115,16 @@ function ExamSheet({ exam, answerKey, courseId, navigate, printOnly = false }) {
   );
 }
 
+const PAPERS = [
+  ["classic", "Klasik", "Times New Roman, çerçeveli bilgi tablosu"],
+  ["modern", "Modern", "Arial, kalın başlık, puanlar sağda kutuda"],
+  ["compact", "İki sütun", "Calibri, az kâğıt harcar"],
+];
+
+function readPoints(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
+}
+
 // Past exam → saved style → a new source-bound exam. Questions that no course source supports are
 // not written; the exam lists what could not be prepared and why.
 export default function CourseExams({ courseId, pollMs = 2500 }) {
@@ -142,7 +159,23 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
     reveal.current = false;
     detail.current?.scrollIntoView?.({ block: "start" });
   }, [exam]);
+  // The paper's look and heading are the teacher's choice, remembered in this browser.
+  const [template, setTemplate] = useState(() => readPoints("knot.exam.paper").template || "classic"),
+    [school, setSchool] = useState(() => readPoints("knot.exam.paper").school || "");
+  useEffect(() => {
+    try { localStorage.setItem("knot.exam.paper", JSON.stringify({ template, school })); } catch { /* private mode */ }
+  }, [template, school]);
   const selected = styles.filter((s) => styleIds.includes(s.id));
+  // Points set by the teacher are kept in this browser only, per exam.
+  const [solveId, setSolveId] = useState(null),
+    [edited, setEdited] = useState({});
+  const pointsKey = exam ? `knot.exam.points.${exam.id}` : "";
+  const points = exam ? { ...defaultPoints(exam.questions), ...(edited[exam.id] ?? readPoints(pointsKey)) } : {};
+  function setPoint(id, value) {
+    const next = { ...(edited[exam.id] ?? readPoints(pointsKey)), [id]: Math.min(100, Math.max(0, Math.round(Number(value) || 0))) };
+    setEdited((all) => ({ ...all, [exam.id]: next }));
+    try { localStorage.setItem(pointsKey, JSON.stringify(next)); } catch { /* private mode */ }
+  }
 
   useEffect(() => {
     if (countTouched) return;
@@ -533,24 +566,53 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                 )}
                 {exam.questions?.length > 0 && (
                   <div className="product-actions">
+                    <button type="button" className="exam-print" onClick={() => setSolveId(solveId === exam.id ? null : exam.id)}>
+                      {solveId === exam.id ? "Kâğıda dön" : "Sınavı çöz"}
+                    </button>
                     <button type="button" className="exam-print" onClick={() => print(false)}>Yazdır / PDF olarak kaydet</button>
                     <button type="button" className="exam-print" onClick={() => print(true)}>Cevap anahtarıyla yazdır</button>
                   </div>
                 )}
               </div>
-              <ExamSheet
-                exam={exam}
-                answerKey={showKey ? key : null}
-                courseId={courseId}
-                navigate={navigate}
-              />
+              {exam.questions?.length > 0 && solveId !== exam.id && (
+                <div className="no-print">
+                  <fieldset className="exam-templates">
+                    <legend>Kâğıt şablonu</legend>
+                    {PAPERS.map(([value, name, about]) => (
+                      <label key={value}>
+                        <input type="radio" name="exam-template" value={value} checked={template === value} onChange={() => setTemplate(value)} />
+                        <strong>{name}</strong>
+                        {about}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <label className="exam-school">
+                    Kâğıdın üst yazısı (okul, bölüm, ders)
+                    <input value={school} maxLength={120} onChange={(e) => setSchool(e.target.value)} placeholder="Örn. Bilgisayar Mühendisliği · Vize" />
+                  </label>
+                </div>
+              )}
+              {solveId === exam.id ? (
+                <ExamSolve key={exam.id} courseId={courseId} exam={exam} points={points} onClose={() => setSolveId(null)} />
+              ) : (
+                <ExamSheet
+                  exam={exam}
+                  answerKey={showKey ? key : null}
+                  courseId={courseId}
+                  navigate={navigate}
+                  points={points}
+                  setPoint={setPoint}
+                  template={template}
+                  school={school}
+                />
+              )}
             </article>
           )}
         </section>
       </div>
       {printing && exam && createPortal(
         <div className="exam-print-root">
-          <ExamSheet exam={exam} answerKey={showKey ? key : null} courseId={courseId} navigate={navigate} printOnly />
+          <ExamSheet exam={exam} answerKey={showKey ? key : null} courseId={courseId} navigate={navigate} points={points} template={template} school={school} printOnly />
         </div>,
         document.body,
       )}
