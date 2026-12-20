@@ -3783,3 +3783,27 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) div[title] { background: rgba(255
 .attempt-day li[data-state='ok'] { --st: var(--color-accent); }
 .attempt-day li[data-state='review'] { --st: var(--color-ink-3); }
 .section-heading h2::before, .section-heading:nth-of-type(2n) h2::before, .section-heading:nth-of-type(3n) h2::before, .dashboard-grid > aside .section-heading h2::before { background: var(--color-accent); }
+/* ── Bugün: defter sayfası + düğümlü ip ── */
+article.continue-panel, article.continue-panel:hover {
+  position: relative; max-width: none; margin-bottom: 28px; padding: 22px 28px 22px 56px;
+  background-color: var(--color-sheet); border: 1px solid var(--color-line); border-radius: 10px; box-shadow: var(--shadow-card);
+  background-image: repeating-linear-gradient(transparent 0, transparent 31px, var(--color-hair) 31px, var(--color-hair) 32px);
+  background-position: 0 14px;
+}
+article.continue-panel::before { content: ''; position: absolute; left: 38px; top: 0; bottom: 0; width: 1px; background: var(--color-accent-line); }
+article.continue-panel::after { content: ''; position: absolute; right: 24px; top: -1px; width: 16px; height: 36px; background: var(--color-accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+article.continue-panel > :is(.product-eyebrow, p, p:hover) { color: var(--color-ink-3); line-height: 32px; margin: 0; }
+article.continue-panel > .product-eyebrow { color: var(--color-accent); }
+article.continue-panel > :is(h3, h3:hover) { color: var(--color-ink); margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: 26px; line-height: 32px; letter-spacing: -0.03em; }
+article.continue-panel > button { margin-top: 12px; background: var(--color-accent) !important; color: #fff !important; }
+.knot-thread { position: relative; display: grid; gap: 0; padding-left: 4px; }
+.knot-thread::before { content: ''; position: absolute; left: 11px; top: 18px; bottom: 18px; width: 2px; background: var(--color-accent); opacity: 0.3; }
+.knot-thread > button, .knot-thread > button:hover { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 8px 12px 36px; background: transparent; border: 0; border-radius: 8px; }
+.knot-thread > button:hover { background: var(--color-wash); }
+.knot-thread > button::before { content: ''; position: absolute; left: 6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--color-paper); border: 2px solid var(--color-accent); z-index: 1; }
+.knot-thread > button[data-current]::before { left: 3px; width: 16px; height: 16px; margin-top: -8px; background: var(--color-accent); box-shadow: 0 0 0 4px var(--color-paper); }
+.knot-thread > button > span:first-child { flex: 1; min-width: 0; }
+.knot-thread strong { font-family: var(--font-serif); font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
+.knot-thread > button[data-current] strong { font-size: 22px; }
+.knot-thread small { color: var(--color-ink-3); }
+@media (max-width: 640px) { article.continue-panel, article.continue-panel:hover { padding-left: 44px; } article.continue-panel::before { left: 28px; } }
