@@ -11,7 +11,7 @@ import { QuoteBlock, suggestionQuestions, watchLabel } from "./helpers";
 
 // Konuşma: öneriler ve cevap kartları (damga, atıflar, kaynaklar, devam düğmeleri).
 export default function Thread({
-  boardVisible, onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
+  boardVisible, sheetTurn, onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
   setQuestion, openEvidence, references, setReferences, scopeMode, setScopeMode, setSelectedMaterials,
   busy, ask, navigate, courseId, materials, openChapterPage, showTurnOnBoard, draft,
 }) {
@@ -139,7 +139,9 @@ export default function Thread({
                           {modeLabel(t.response_mode)}
                         </span>
                       )}
-                      {isExcerpt(t) ? (
+                      {t === sheetTurn ? (
+                        <p className="answer-in-tab">Cevap ortadaki “Cevap” sekmesinde açık.</p>
+                      ) : isExcerpt(t) ? (
                         <QuoteBlock
                           text={t.answer}
                           label={"KAYNAKTAN ALINTI" + ((primary[0] || evidence[0]) ? " · " + locationLabel((primary[0] || evidence[0]).location) : "")}

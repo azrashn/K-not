@@ -3900,3 +3900,5 @@ article.continue-panel::after { background: var(--color-amber); }
 .answer-sheet-sources summary { cursor: pointer; font: 500 13px var(--font-mono); color: var(--color-accent); }
 .answer-sheet-sources ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .answer-sheet-sources .board-chip { max-width: 100%; }
+
+.answer-in-tab { margin: 0; padding: 10px 12px; border: 1px dashed var(--color-line-strong); border-radius: 8px; font-size: 13px; color: var(--color-ink-3); }

@@ -22,6 +22,11 @@ export default function AssistantPanel({
 }) {
   const [tab, setTab] = useState("sohbet");
   const [answerOpen, setAnswerOpen] = useState(false);
+  // Yeni cevap gelince ortadaki "Cevap" sekmesi kendiliğinden açılır; eski konuşma açılınca açılmaz.
+  useEffect(() => {
+    if (freshAnswer) setAnswerOpen(true);
+  }, [freshAnswer]);
+  const sheetTurn = answerOpen && !boardVisible ? shownTurn : null;
   // Soru gönderilince ya da bir kaynak açılınca sohbet görünür kalır.
   useEffect(() => {
     if (busy) setTab("sohbet");
@@ -119,7 +124,7 @@ export default function AssistantPanel({
             )}
           </div>
         )}
-        <Thread boardVisible={false} {...threadProps} />
+        <Thread boardVisible={false} sheetTurn={sheetTurn} {...threadProps} />
         <Composer {...composerProps} />
       </div>
       <div className="assistant-pane assistant-tools-pane" hidden={chat}>
