@@ -17,36 +17,6 @@ const statsOf = (c, tool) => {
   return [sources];
 };
 
-// Her aracın kendi küçük sayfa görseli: soru ve şıklar / sınav kâğıdı / çizgili yazı.
-function ToolSketch({ tool }) {
-  if (tool === "alistirma")
-    return (
-      <div className="tool-sketch" data-tool="alistirma" aria-hidden="true">
-        <span className="ts-no">Soru 1</span>
-        <i className="ts-line" style={{ width: "82%" }} />
-        <i className="ts-line" style={{ width: "56%" }} />
-        <span className="ts-opts"><b /><b data-on="" /><b /><b /></span>
-      </div>
-    );
-  if (tool === "sinav")
-    return (
-      <div className="tool-sketch" data-tool="sinav" aria-hidden="true">
-        <span className="ts-no">Sınav kâğıdı</span>
-        <span className="ts-q"><em>1.</em><i className="ts-line" style={{ width: "70%" }} /></span>
-        <span className="ts-q"><em>2.</em><i className="ts-line" style={{ width: "58%" }} /></span>
-        <span className="ts-q"><em>3.</em><i className="ts-line" style={{ width: "76%" }} /></span>
-      </div>
-    );
-  return (
-    <div className="tool-sketch" data-tool="kontrol" aria-hidden="true">
-      <span className="ts-no">Kendi cümlelerin</span>
-      <i className="ts-line" style={{ width: "92%" }} />
-      <i className="ts-line" style={{ width: "74%" }} />
-      <i className="ts-line" style={{ width: "40%" }} />
-    </div>
-  );
-}
-
 const TOOLS = {
   alistirma: {
     name: "Quiz",
@@ -56,7 +26,6 @@ const TOOLS = {
     empty: "Alıştırma yapmak için önce bir derse kayıtlı olmalısın.",
     tone: undefined,
     go: "Alıştırma yap",
-    steps: ["Konuyu seç", "Soruları çöz", "Kaynağını gör"],
   },
   sinav: {
     name: "Sınav",
@@ -66,7 +35,6 @@ const TOOLS = {
     empty: "Sınav hazırlamak için önce bir derse kayıtlı olmalısın.",
     tone: "red",
     go: "Sınav hazırla",
-    steps: ["Geçmiş sınavı yükle", "Soru biçimi öğrenilir", "Yeni sınav hazırlanır"],
   },
   kontrol: {
     name: "Kendin Anlat",
@@ -76,7 +44,6 @@ const TOOLS = {
     empty: "Kendin Anlat için önce bir derse kayıtlı olmalısın.",
     tone: undefined,
     go: "Anlatmaya başla",
-    steps: ["Konuyu kendin yaz", "Kaynakla karşılaştır", "Eksikleri gör"],
   },
 };
 
@@ -95,17 +62,6 @@ export default function ToolHome({ tool = "sinav" }) {
       <PageTitle eyebrow={t.eyebrow} title={t.title} tone={t.tone}>
         {t.intro}
       </PageTitle>
-      <section className="tool-intro" data-tool={tool} aria-label={`${t.name} nasıl çalışır`}>
-        <ToolSketch tool={tool} />
-        <ol className="tool-steps">
-          {t.steps.map((st, i) => (
-            <li key={st}>
-              <span className="font-mono">{i + 1}</span>
-              {st}
-            </li>
-          ))}
-        </ol>
-      </section>
       {courses.error && (
         <div className="product-error" role="alert">
           Dersler yüklenemedi.{" "}
@@ -115,7 +71,7 @@ export default function ToolHome({ tool = "sinav" }) {
       {courses.loading && <p role="status" className="product-note">Dersler yükleniyor…</p>}
       {!courses.loading && !courses.error && !list.length && <EmptyState title="Henüz ders yok">{t.empty}</EmptyState>}
       {list.length > 1 && (
-        <section aria-label={`${t.name} için ders seç`} className="exam-course-list">
+        <section aria-label={`${t.name} için ders seç`} className="exam-course-list" data-tool={tool}>
           <h2 className="section-title">Hangi ders için?</h2>
           <ul>
             {list.map((c) => (
