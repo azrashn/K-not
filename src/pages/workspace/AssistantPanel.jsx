@@ -119,8 +119,9 @@ function BoardSheet({ title, onClose, children }) {
     box.current?.querySelector("[data-autofocus]")?.focus();
     return () => back?.focus?.();
   }, []);
+  const slot = typeof document !== "undefined" ? document.getElementById("center-panel-slot") : null;
   return createPortal(
-    <div className="lv-backdrop board-sheet-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`lv-backdrop board-sheet-backdrop${slot ? " lv-in-center" : ""}`} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section
         ref={box}
         className="lv-dialog board-sheet"
@@ -137,6 +138,6 @@ function BoardSheet({ title, onClose, children }) {
         {children}
       </section>
     </div>,
-    document.body,
+    slot || document.body,
   );
 }
