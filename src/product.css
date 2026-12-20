@@ -3903,3 +3903,15 @@ article.continue-panel::after { background: var(--color-amber); }
 
 .answer-in-tab { margin: 0; padding: 10px 12px; border: 1px dashed var(--color-line-strong); border-radius: 8px; font-size: 13px; color: var(--color-ink-3); }
 .board-sheet > header { position: sticky; top: -16px; z-index: 3; margin: -16px -20px 0; padding: 14px 20px 10px; background: var(--color-sheet); border-bottom: 1px solid var(--color-hair); }
+
+/* Tahta sekmesi: düzenli, iki sütun (adımlar | kaynaklar), defter çizgisi yok. */
+.board-sheet .board-surface { background: var(--color-sheet); background-image: none; border: 1px solid var(--color-line); border-radius: 10px; }
+.board-sheet .board-scroll { padding: 6px 4px; }
+.board-sheet .board-layout { align-items: start; gap: 16px; }
+@container (min-width: 560px) { .board-sheet .board-layout { grid-template-columns: minmax(0, 1fr) 15rem; } }
+.board-sheet .board-sources { position: sticky; top: 76px; background: var(--color-paper); }
+.board-sheet .board-sources h3 { padding: 12px 14px 4px; font: 500 11px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-ink-3); }
+.board-sheet .board-source-row { border-radius: 6px; }
+.board-sheet .board-caption { margin-top: 12px; border-radius: 10px; }
+.board-sheet .board-step { border-bottom: 1px solid var(--color-hair); padding-bottom: 14px; }
+.board-sheet ol > li:last-child.board-step, .board-sheet .board-step:last-child { border-bottom: 0; }
