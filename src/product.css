@@ -4002,3 +4002,28 @@ button.coverage-topic:hover { border-color: var(--color-accent); }
   .quiz-layout[data-idle='true'] .product-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; align-items: start; }
   .quiz-layout[data-idle='true'] .product-form > h2 { grid-column: 1 / -1; margin: 0; }
 }
+
+/* Kendin Anlat: adımlar, ipucu düğmeleri, dağılım çubuğu ve süzgeç. Çubuk bir sayımdır, not ya da başarı oranı değildir. */
+.self-check-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; padding: 0; list-style: none; }
+.self-check-steps p { margin: 0; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px dashed var(--color-line-strong); border-radius: 10px; font-size: 14px; color: var(--color-ink-2); }
+.self-check-steps b { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 1.5px solid var(--color-accent); border-radius: 50%; font-family: var(--font-serif); font-size: 16px; color: var(--color-accent); }
+.self-check .choices { margin-bottom: 14px; }
+.self-check-area { border-color: var(--color-line-strong); border-radius: 12px; padding: 16px; font-size: 16px; line-height: 1.7; }
+.self-check-terms li { padding: 0; border: 0; }
+.self-check-terms li button, .self-check-missing li button { padding: 3px 10px; border: 1px solid var(--color-line-strong); border-radius: 8px; background: var(--color-sheet); color: var(--color-ink); font: inherit; font-size: 14px; cursor: pointer; }
+.self-check-terms li button:hover, .self-check-missing li button:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.self-check-bar-stack { display: flex; gap: 3px; height: 12px; margin: 10px 0 12px; }
+.self-check-bar-stack span { min-width: 8px; border-radius: 6px; background: var(--color-line-strong); }
+.self-check-bar-stack [data-tone='ok'] { background: var(--color-siki); }
+.self-check-bar-stack [data-tone='warn'] { background: var(--color-gevesek); }
+.self-check-bar-stack [data-tone='no'] { background: var(--color-kopuk); }
+.self-check-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.self-check-filter button[aria-pressed='true'] { background: var(--color-paper); border-color: var(--color-accent); color: var(--color-accent); font-weight: 600; }
+.self-check-list > li { border-left-width: 4px; border-left-color: var(--color-line-strong); }
+.self-check-list > li[data-label='IN_SOURCE'] { border-left-color: var(--color-siki); }
+.self-check-list > li[data-label='PARTIAL'] { border-left-color: var(--color-gevesek); }
+.self-check-list > li[data-label='CONFLICTS'] { border-left-color: var(--color-kopuk); }
+.self-check-missing { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--color-line-strong); border-radius: 12px; background: var(--color-paper); }
+.self-check-missing h3 { margin: 0 0 4px; font-size: 16px; letter-spacing: -0.02em; }
+.self-check-missing ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+@media (max-width: 720px) { .self-check-steps { grid-template-columns: 1fr; } }

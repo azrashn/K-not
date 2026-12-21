@@ -2,7 +2,7 @@ import { useId } from "react";
 
 // Açılır liste yerine hepsi görünen seçenekler. options: [değer, ad, kısa açıklama?]
 // multiple: birden fazlası seçilir; value dizi olur, onChange yeni diziyi alır.
-export default function Choices({ label, options, value, onChange, disabled, variant = "chips", multiple = false }) {
+export default function Choices({ label, options, value, onChange, disabled, variant = "chips", multiple = false, disabledIds = [] }) {
   const name = useId();
   return (
     <div className="choices">
@@ -16,7 +16,7 @@ export default function Choices({ label, options, value, onChange, disabled, var
               value={id}
               aria-label={text}
               checked={multiple ? value.includes(id) : value === id}
-              disabled={disabled}
+              disabled={disabled || disabledIds.includes(id)}
               onChange={() => onChange(!multiple ? id : value.includes(id) ? value.filter((v) => v !== id) : [...value, id])}
             />
             <strong>{text}</strong>
