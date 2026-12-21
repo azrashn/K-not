@@ -20,7 +20,7 @@ from pathlib import Path
 
 from knot_rag.lesson_video.config import LessonVideoSettings
 
-PIPELINE_VERSION = "lv9"  # lv9: the sentence is written on screen, formulas steer the mark; lv8: the marked place is also shown enlarged; lv7: a translated sentence marks its lines, marks are tinted, footers are not narrated; lv6: two-column tables count as tables; lv5 (V1e): caption text no longer drawn into the frames
+PIPELINE_VERSION = "lv10"  # lv10: frames without a fill; lv9: the sentence is written on screen, formulas steer the mark; lv8: the marked place is also shown enlarged; lv7: a translated sentence marks its lines, marks are tinted, footers are not narrated; lv6: two-column tables count as tables; lv5 (V1e): caption text no longer drawn into the frames
 JOB_ID = re.compile(r"^[a-f0-9]{32}$")
 KEY = re.compile(r"^[a-f0-9]{64}$")
 ACTIVE = ("QUEUED", "RUNNING")

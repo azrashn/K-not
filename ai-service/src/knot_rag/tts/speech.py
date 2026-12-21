@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import re
 
+from knot_rag.tts.terms_tr import respell
+
 _WORDS = {
     "tr": {
         "=": "eşittir", "+": "artı", "-": "eksi", "*": "çarpı", "/": "bölü", "≠": "eşit değildir",
@@ -67,6 +69,7 @@ def speakable(text: str, lang: str | None) -> str:
     t = re.sub(r"(?:(?<=^)|(?<=[\s(=,]))-(?=[\d(]|[a-zA-Z]\b)", f"{words['-']} ", t)
     t = re.sub(r"(?<=\d)\s*-\s*(?=\d)", f" {words['-']} ", t)
     if lang != "en":
+        t = respell(t)   # English terms are said the English way
         # A lone letter in Turkish text is a variable: say its name.
         t = re.sub(r"(?<![\w'’])([b-df-hj-np-tv-zB-DF-HJ-NP-TV-Z])(?![\w])", lambda m: _LETTERS[m[1].lower()], t)
     return re.sub(r"\s{2,}", " ", t).strip()

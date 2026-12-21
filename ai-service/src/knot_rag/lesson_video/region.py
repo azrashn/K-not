@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from knot_rag.claim_check import anchor_terms, check_claim
+from knot_rag.claim_check import _is_turkish, anchor_terms, check_claim
 from knot_rag.lesson_video.lines import LinesError, PageLine, PageLines, clean_text
 from knot_rag.text import content_tokens, fold, stem, stem_in, stem_set
 
@@ -166,20 +166,26 @@ def _by_formula(say: str, lines: tuple[PageLine, ...]) -> list[PageLine]:
     return list(lines[start:end])
 
 
-def pointed(say: str, lines: tuple[PageLine, ...]) -> list[PageLine]:
-    """Lines to mark when no region carries the sentence alone: where its original term stands on the page
-    (up to MAX_LINES neighbouring lines, a term may be broken over them), else the line sharing the most
-    words. This only shows where to look; the choice stays FULL_PAGE with its reason."""
+def pointed(say: str, lines: tuple[PageLine, ...], line_index: int | None = None) -> list[PageLine]:
+    """Lines to mark when no region carries the sentence alone. This only shows where to look; the choice stays
+    FULL_PAGE with its reason. In this order: where the intervals and roots it names stand; for a sentence in
+    another language than the page, where its original term stands (up to MAX_LINES lines, a term may be broken
+    over them); the line the model pointed at; for a sentence read word for word, the lines holding it."""
     formula = _by_formula(say, lines)
     if formula:
         return formula
-    for term in sorted(anchor_terms(say), key=len, reverse=True):
-        wanted = fold(term)
-        for size in range(1, MAX_LINES + 1):
-            for i in range(len(lines) - size + 1):
-                if wanted in fold(" ".join(line.text for line in lines[i:i + size])):
-                    return list(lines[i:i + size])
-    # No original term: the neighbouring lines that together share the most words, the fewest lines that do.
+    page_text = " ".join(line.text for line in lines)
+    if _is_turkish(say) != _is_turkish(page_text):
+        for term in sorted((t for t in anchor_terms(say) if " " in t), key=len, reverse=True):
+            wanted = fold(term)
+            for size in range(1, MAX_LINES + 1):
+                for i in range(len(lines) - size + 1):
+                    if wanted in fold(" ".join(line.text for line in lines[i:i + size])):
+                        return list(lines[i:i + size])
+    if line_index is not None:
+        return [lines[line_index]]
+    if fold(say) not in fold(page_text):
+        return []
     stems = stem_set(say)
     best, shared = [], POINT_STEMS - 1
     for size in range(1, MAX_LINES + 1):
@@ -252,5 +258,5 @@ def find_region(say: str, page: PageLines, line_index: int | None, pdf: Path, nu
         return Choice(DROP, (), TABLE_REGION_NOT_FOUND)
     if tied:
         return Choice(FULL_PAGE, tuple(padded((line,), page) for line in tied), reason)
-    run = pointed(say, page.lines) or ([page.lines[line_index]] if line_index is not None else [])
+    run = pointed(say, page.lines, line_index)
     return Choice(FULL_PAGE, (padded(tuple(run), page),) if run else (), reason)

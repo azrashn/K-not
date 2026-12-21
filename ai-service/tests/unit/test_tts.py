@@ -193,3 +193,9 @@ def test_control_characters_of_tex_pdfs_do_not_break_page_reading():
     xml = (b'<doc><page width="100" height="100"><block><line xMin="1" yMin="1" xMax="9" yMax="9">'
            b"<word>\x10aral\x11</word></line></block></page></doc>")
     assert parse_bbox_layout(xml).text == "aral"
+
+
+def test_english_course_terms_are_said_the_english_way_only_in_turkish():
+    assert speakable("Fonksiyon differentiable on an open interval.", "tr") == "Fonksiyon difırenşiıbıl on an opın intırvıl."
+    assert speakable("differentiable", "en") == "differentiable"
+    assert speakable("Her limit için can sıkılmaz, but kelimesi de.", "tr") == "Her limit için can sıkılmaz, but kelimesi de."

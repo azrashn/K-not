@@ -3936,3 +3936,7 @@ article.continue-panel::after { background: var(--color-amber); }
 
 .answer-extras > summary { cursor: pointer; padding: 6px 0; font-size: 12px; font-weight: 600; color: var(--color-ink-2); }
 .answer-extras > summary:hover { color: var(--color-accent); }
+
+/* The first paragraph answers the question: it leads, the rest explains. */
+.assistant-message .answer-text p:first-child { font-size: 1.06rem; font-weight: 550; color: var(--color-ink); }
+.assistant-message .answer-text p + p { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--color-accent-tint); }

@@ -110,7 +110,6 @@ CROP_MIN_SHARE = 0.45
 PROBE_DPI = 36.0     # small picture of the whole page, only to check its size
 SCALE_SLACK_PX = 2
 FRAME_PX = 5
-MARK_ALPHA = 0.18   # how strongly the marked place is tinted
 ZOOM_HEIGHT = 330
 ZOOM_MIN_W, ZOOM_PAD, ZOOM_MAX = 700, 24, 3.0   # enlarged copy of the marked place: room needed, border, factor
 
@@ -245,7 +244,7 @@ class Renderer:
             frames = []
         frames = frames if view.aligned else []
         # A narrow (portrait) page moves left, so the marked place can be shown enlarged beside it.
-        zoom = bool(frames or say) and W - 3 * MARGIN - shown.width >= ZOOM_MIN_W
+        zoom = bool(say) and W - 3 * MARGIN - shown.width >= ZOOM_MIN_W
         ox, oy = MARGIN if zoom else (W - shown.width) // 2, MARGIN + 36 + (area_h - shown.height) // 2
         img.paste(shown, (ox, oy))
         draw.rectangle((ox - 1, oy - 1, ox + shown.width, oy + shown.height), outline=self.c["line"], width=1)
@@ -260,9 +259,6 @@ class Renderer:
             x0, y0 = max(0, x0), max(0, y0)
             x1, y1 = min(shown.width, x1), min(shown.height, y1)
             if x1 > x0 and y1 > y0:
-                # A marker stroke under the frame: the accent colour mixed into the page, the text stays readable.
-                part = img.crop((ox + x0, oy + y0, ox + x1, oy + y1))
-                img.paste(Image.blend(part, Image.new("RGB", part.size, self.c["accent"]), MARK_ALPHA), (ox + x0, oy + y0))
                 draw.rectangle((ox + x0, oy + y0, ox + x1, oy + y1), outline=self.c["accent"], width=FRAME_PX)
         self.source_chip(draw, label)
         draw.text((MARGIN, 24), "K-not · kaynaktan anlatım", font=font("sans", 24), fill=self.c["ink-3"])
