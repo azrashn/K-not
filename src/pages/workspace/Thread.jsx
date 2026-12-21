@@ -153,7 +153,6 @@ export default function Thread({
                           }}
                         />
                       )}
-                      <ClaimSupport claims={t.claims} calm />
                       {t.visual_analysis?.status === "IMAGE_PROVIDED" && (
                         <p className="product-note">
                           Özgün kaynak görüntüsü yerel modele gönderildi ·
@@ -167,6 +166,22 @@ export default function Thread({
                           Ayrıntı: <code>{t.generation_detail}</code>
                         </p>
                       )}
+                      {t.status === "GUIDANCE" && (
+                        <Btn disabled={busy} onClick={() => ask(null, t)}>
+                          Şimdi açıkla
+                        </Btn>
+                      )}
+                      {(t.conflicts || []).map((c, n) => (
+                        <p key={n} className="product-note">
+                          Olası kaynak uyuşmazlığı · kesinleştirilmedi.{" "}
+                          {c.message}
+                        </p>
+                      ))}
+                      {(evidence.length > 0 || (t.claims || []).some((c) => c.support) || (t.video_learning || []).length > 0 || hasSteps(t) || t.steps_status === "PENDING" || t.note) && (
+                        // Kaynak kontrolü, izleme kayıtları ve kaynak düğmeleri tek başlıkta açılıp kapanır.
+                        <details className="answer-extras">
+                          <summary>Kaynak ve kontrol bilgileri</summary>
+                      <ClaimSupport claims={t.claims} calm />
                       {(t.video_learning || []).map((l) => {
                         // Withheld (unwatched) spans are not in the answer's
                         // evidence; their location comes with the watch state.
@@ -180,17 +195,6 @@ export default function Thread({
                           </p>
                         );
                       })}
-                      {t.status === "GUIDANCE" && (
-                        <Btn disabled={busy} onClick={() => ask(null, t)}>
-                          Şimdi açıkla
-                        </Btn>
-                      )}
-                      {(t.conflicts || []).map((c, n) => (
-                        <p key={n} className="product-note">
-                          Olası kaynak uyuşmazlığı · kesinleştirilmedi.{" "}
-                          {c.message}
-                        </p>
-                      ))}
                       {evidence.length > 0 && openSources[i] && (
                         <div className="answer-sources-panel">
                         <div
@@ -277,6 +281,8 @@ export default function Thread({
                         <details className="answer-note">
                           <summary>Yanıt hakkında</summary>
                           <p>{t.note}</p>
+                        </details>
+                      )}
                         </details>
                       )}
                     </div>

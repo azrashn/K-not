@@ -43,9 +43,10 @@ class MissingVoice:
 
 
 def test_speakable_reads_symbols_as_words_and_drops_labels():
-    assert speakable("y(0) = 1 [07:14]", "tr") == "y(0) eşittir 1"
+    assert speakable("y(0) = 1 [07:14]", "tr") == "ye 0 eşittir 1"
     assert speakable("x^2 + 1 [2]", "en") == "x squared plus 1"
-    assert speakable("n <= 3 ve/veya n-1", "tr") == "n küçük eşittir 3 ve/veya n-1"
+    assert speakable("n <= 3 ve/veya n-1", "tr") == "ne küçük eşittir 3 ve/veya ne-1"
+    assert speakable("(a,b) açık; f'(x) = √x, (0,∞)", "tr") == "a, be açık; fe üssü iks eşittir karekök iks, 0, sonsuz"
 
 
 def test_voice_url_layout():
@@ -104,7 +105,7 @@ def test_speak_returns_a_key_and_the_same_text_comes_from_the_cache(tmp_path):
     first = c.post("/api/v1/tts", headers=H, json={"text": "y(0) = 1", "lang": "tr"}).json()
     again = c.post("/api/v1/tts", headers=H, json={"text": "y(0) = 1", "lang": "tr"}).json()
     assert first["cached"] is False and again == {**first, "cached": True}
-    assert voice.calls == [("y(0) eşittir 1", "tr_TR-dfki-medium")]
+    assert voice.calls == [("ye 0 eşittir 1", "tr_TR-dfki-medium")]
     audio = c.get(f"/api/v1/tts/audio/{first['key']}.wav", headers=H)
     assert audio.status_code == 200 and audio.headers["content-type"] == "audio/wav"
     assert audio.content[:4] == b"RIFF"
@@ -184,3 +185,11 @@ def test_network_terms_and_phrases_win_over_their_parts():
     assert respell("neural network ve networks") == "nuyral netvörk ve netvörks"
     assert respell("Wi-Fi ve DNS, HTTP'de") == "vayfay ve di en es, ey çi ti ti pide"
     assert respell("netlik ve internet") == "netlik ve internet"  # Turkish words stay
+
+
+def test_control_characters_of_tex_pdfs_do_not_break_page_reading():
+    from knot_rag.lesson_video.lines import parse_bbox_layout
+
+    xml = (b'<doc><page width="100" height="100"><block><line xMin="1" yMin="1" xMax="9" yMax="9">'
+           b"<word>\x10aral\x11</word></line></block></page></doc>")
+    assert parse_bbox_layout(xml).text == "aral"

@@ -43,6 +43,9 @@ class PageLines:
         return "\n".join(line.text for line in self.lines)
 
 
+_CONTROL = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
 class LinesError(RuntimeError):
     """Poppler is missing or could not read the page."""
 
@@ -63,7 +66,8 @@ def _local(tag: str) -> str:
 def parse_bbox_layout(xml_bytes: bytes) -> PageLines:
     """The first <page> of a `-bbox-layout` document → cleaned lines in reading order."""
     try:
-        root = ET.fromstring(xml_bytes)
+        # TeX PDFs carry glyphs as control characters (math delimiters), which XML does not allow.
+        root = ET.fromstring(_CONTROL.sub(b"", xml_bytes))
     except ET.ParseError as exc:
         raise LinesError("pdftotext output is not valid XML") from exc
     page = next((el for el in root.iter() if _local(el.tag) == "page"), None)
