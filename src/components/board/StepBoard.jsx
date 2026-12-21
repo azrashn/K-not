@@ -45,7 +45,7 @@ function StepBoardInner({ steps, evidence, onSource, fetchAudio, autoPlay, keybo
   const pick = onSource ? (step) => (item) => onSource(item, step) : () => undefined
 
   return (
-    <div ref={wrapperRef} className="space-y-3">
+    <div ref={wrapperRef} className="board-wrapper space-y-3">
       {toolbarTarget === undefined
         ? toolbar
         : toolbarTarget ? createPortal(toolbar, toolbarTarget) : null}

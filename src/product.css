@@ -3921,3 +3921,10 @@ article.continue-panel::after { background: var(--color-amber); }
 .board-sheet .board-scroll { padding: 10px 14px; }
 .board-sheet .board-scroll { min-height: 24rem; max-height: none; }
 .board-sheet .board-step h3, .board-sheet .board-step [class*='text-'] { font-size: 1.35em; }
+
+/* Cevap araç çubuğu en fazla iki satır: ses seçici sohbette gizli (video ekranında durur). */
+.learning-assistant .assistant-tools .lv-voice { display: none; }
+.learning-assistant .assistant-tools:not(.board-tools) { gap: 6px; }
+.learning-assistant .assistant-tools:not(.board-tools) button { font-size: 13px; padding-inline: 10px; }
+/* Tahta, adım kaydırılırken başlığın altında kalsın. */
+.board-sheet .board-wrapper { scroll-margin-top: 96px; }

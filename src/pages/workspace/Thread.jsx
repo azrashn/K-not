@@ -7,7 +7,7 @@ import { modeLabel, statusLabel, stampFor, isExcerpt } from "../../lib/answer-la
 import { OCR_NOTE, fromImage, locationLabel } from "../../lib/source-label";
 import { hasSteps } from "../../lib/board/content";
 import AnswerMoreMenu from "./AnswerMoreMenu";
-import { QuoteBlock, suggestionQuestions, watchLabel } from "./helpers";
+import { QuoteBlock, shownSources, suggestionQuestions, watchLabel } from "./helpers";
 
 // Konuşma: öneriler ve cevap kartları (damga, atıflar, kaynaklar, devam düğmeleri).
 export default function Thread({
@@ -105,14 +105,8 @@ export default function Thread({
               {turns.map((t, i) => {
                 const evidence = t.evidence || [],
                   used = t.retrieval?.used_source_ids || [],
-                  // Metinde [n] ile anılan kaynaklar da "kullanılan" sayılır (model atıfı doğrulanamasa bile).
-                  citedNumbers = new Set(
-                    [...String(t.answer || "").matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])),
-                  ),
-                  primary = evidence.filter(
-                    (e) => used.includes(e.id) || citedNumbers.has(Number(e.n)),
-                  ),
-                  shown = primary.length ? primary : evidence,
+                  shown = shownSources(t),
+                  primary = shown === evidence ? [] : shown,
                   rest = evidence.filter(
                     (e) => !shown.some((s) => s.id === e.id),
                   );

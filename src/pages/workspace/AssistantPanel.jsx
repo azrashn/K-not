@@ -4,7 +4,7 @@ import Voice from "../../components/Voice";
 import LessonVideoControls from "../../components/LessonVideo";
 import { pagesFromEvidence } from "../../lib/lesson-video";
 import { hasSteps } from "../../lib/board/content";
-import { CopyButton } from "./helpers";
+import { CopyButton, shownSources } from "./helpers";
 import AnswerText from "../../components/AnswerText";
 import { isExcerpt } from "../../lib/answer-labels";
 import { locationLabel } from "../../lib/source-label";
@@ -153,11 +153,11 @@ export default function AssistantPanel({
                 }}
               />
             )}
-            {(shownTurn.evidence || []).length > 0 && (
+            {shownSources(shownTurn).length > 0 && (
               <details className="answer-sheet-sources">
-                <summary>Kaynaklar · {(shownTurn.evidence || []).length}</summary>
+                <summary>Kaynaklar · {shownSources(shownTurn).length}</summary>
                 <ul>
-                  {(shownTurn.evidence || []).map((e) => (
+                  {shownSources(shownTurn).map((e) => (
                     <li key={e.id}>
                       <button type="button" className="board-chip press" title={e.title} onClick={() => { setAnswerOpen(false); void openEvidence(e); }}>
                         [{e.n}] {e.title} · {locationLabel(e.location)}
