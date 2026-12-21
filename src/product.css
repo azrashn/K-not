@@ -4027,3 +4027,20 @@ button.coverage-topic:hover { border-color: var(--color-accent); }
 .self-check-missing h3 { margin: 0 0 4px; font-size: 16px; letter-spacing: -0.02em; }
 .self-check-missing ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 @media (max-width: 720px) { .self-check-steps { grid-template-columns: 1fr; } }
+
+/* Kapsam haritası: sayfa kareleri numaralı, konu başlıkları yalnızca okunabilir olanlar. Çubuk bir sayımdır, başarı oranı değildir. */
+.coverage-tree { display: grid; gap: 12px; }
+.coverage-tree .coverage-grid { gap: 6px; }
+.coverage-tree .coverage-cell { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; border-color: var(--color-line-strong); background: var(--color-paper); font-size: 10px; color: var(--color-sheet); }
+.coverage-tree .coverage-cell::before { content: attr(data-page); font-size: 13px; line-height: 1; color: var(--color-ink-2); }
+.coverage-tree .coverage-cell[data-touched='true']::before { color: var(--color-sheet); }
+.coverage-tree .coverage-cell[data-touched='true'][data-asked='false']::before { color: var(--color-accent-deep); }
+.coverage-tree .coverage-cell:hover { border-color: var(--color-accent); }
+.coverage-meter { height: 8px; border-radius: 6px; background: var(--color-line); overflow: hidden; }
+.coverage-meter span { display: block; height: 100%; background: var(--color-accent); border-radius: 6px; }
+.coverage-topics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px dashed var(--color-line-strong); }
+.coverage-topics-h { margin-right: 4px; font-family: var(--font-stamp, var(--font-mono)); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-ink-3); }
+.coverage-topics .coverage-topic { padding: 3px 10px; font-size: 14px; }
+.coverage-tree li::before, .coverage-tree li::after { display: none; }
+.coverage-tree .coverage-cell[data-touched='true'] { background: var(--color-accent); border-color: var(--color-accent-deep); }
+.coverage-tree .coverage-cell[data-touched='true'][data-asked='false'] { background: var(--color-accent-tint); border-color: var(--color-accent); }

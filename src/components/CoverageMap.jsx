@@ -27,6 +27,7 @@ function PageGrid({ material, onOpen }) {
   const [focus, setFocus] = useState(1)
   const box = useRef(null)
   const linked = material.kind === 'PDF'
+  const topics = useMemo(() => topicBranches(material.pages), [material.pages])
   const pageOf = (el) => Number(el?.closest?.('[data-page]')?.dataset.page)
   const move = (to) => {
     const next = Math.min(material.page_count, Math.max(1, to))
@@ -59,22 +60,26 @@ function PageGrid({ material, onOpen }) {
         if (p) setFocus(p)
       }}
     >
-      <ul>
-        {topicBranches(material.pages).map((b) => (
-          <li key={b.pages[0].page}>
-            {linked ? (
-              <button type="button" className="coverage-topic" onClick={() => onOpen(material, b.pages[0].page)}>{b.title}</button>
-            ) : (
-              <span className="coverage-topic">{b.title}</span>
-            )}
-            <span className="coverage-leaves">
-              {b.pages.map((p) => (
-                <Cell key={p.page} page={p} tab={p.page === focus} />
-              ))}
-            </span>
-          </li>
+      <div className="coverage-grid">
+        {material.pages.map((p) => (
+          <Cell key={p.page} page={p} tab={p.page === focus} />
         ))}
-      </ul>
+      </div>
+      {topics.length > 0 && (
+        <div className="coverage-topics">
+          <span className="coverage-topics-h">Konu başlıkları</span>
+          {topics.map((b) => {
+            const first = b.pages[0].page
+            const last = b.pages[b.pages.length - 1].page
+            const text = `${b.title} · ${first === last ? `s. ${first}` : `s. ${first}–${last}`}`
+            return linked ? (
+              <button key={first} type="button" className="coverage-topic" onClick={() => onOpen(material, first)}>{text}</button>
+            ) : (
+              <span key={first} className="coverage-topic">{text}</span>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -141,6 +146,9 @@ export default function CoverageMap({ courseId, onOpenPage, onCards }) {
                 <p className="coverage-count">
                   <span className="coverage-num">{m.touched_count}</span> / <span className="coverage-num">{m.page_count}</span> sayfa
                 </p>
+                <div className="coverage-meter" aria-hidden="true">
+                  <span style={{ width: `${m.page_count ? (100 * m.touched_count) / m.page_count : 0}%` }} />
+                </div>
                 <PageGrid material={m} onOpen={open} />
                 {showExam && m.untouched_pages.length > 0 && (
                   <p className="coverage-untouched" data-testid="coverage-untouched">
