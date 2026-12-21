@@ -72,6 +72,8 @@ export function pageTitle(text: string): string {
     const line = raw.replace(/^\s*(?:o(?=\s)|[§•▪●◦·‣–—-]|\d{1,2}[.)])\s*/, "").replace(/\s+/g, " ").trim();
     const letters = (line.match(/\p{L}/gu) || []).length;
     if (letters < 4 || letters < line.replace(/\s/g, "").length * 0.55) continue;
+    // Başlık büyük harfle (ya da "3 Velocity" gibi numarayla) başlar; formül ve yarım satır ad olmaz.
+    if (!/^(\d+(\.\d+)* )?[\p{Lu}(]/u.test(line) || /[=→′]/.test(line)) continue;
     const words = line.replace(/[.:;,]+$/, "").split(" ");
     return words.length > 7 ? `${words.slice(0, 7).join(" ")}…` : words.join(" ");
   }
