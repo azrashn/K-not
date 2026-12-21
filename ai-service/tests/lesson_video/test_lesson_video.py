@@ -466,3 +466,87 @@ def test_design_tokens_file_matches_the_css_tokens():
         pytest.skip("node or token script not available")
     done = subprocess.run([node, str(root / "scripts" / "export-design-tokens.mjs"), "--check"], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_an_unreadable_page_costs_no_hourly_quota(tmp_path):
+    js = make_store(tmp_path, per_user_hourly=1)
+    failed = js.create("u1", "c1", REQ, KEY1)
+    js.update(failed["id"], status="FAILED", code="SOURCE_UNREADABLE")
+    assert js.create("u1", "c1", REQ, KEY1)["status"] == "QUEUED"
+
+
+def test_a_translated_script_without_original_terms_is_asked_for_once_more():
+    from knot_rag.lesson_video.lines import PageLine, PageLines
+    from knot_rag.lesson_video.script import TERM_REMINDER, generate_script
+
+    line = PageLine("It is differentiable on an open interval.", 0, 0, 10, 10)
+    pages = [("s.6", PageLines(100, 100, (line,), (line,)))]
+    asked = []
+
+    def complete(request):
+        asked.append(request.system)
+        term = " (open interval)" if TERM_REMINDER in request.system else ""
+        return json.dumps({"beats": [{"line": 1, "say": f"Fonksiyon bu açık aralıkta türevlenebilir{term}."}], "closing": ""})
+
+    result = generate_script(complete, pages, "açık aralık nedir?", "tr")
+    assert len(asked) == 2 and [b.support for b in result.beats] == ["ANCHORED"]
+
+
+def test_without_a_language_the_video_follows_the_question():
+    from knot_rag.explanations import question_language
+    from knot_rag.lesson_video.routes import LessonVideoRequest
+
+    assert LessonVideoRequest.model_fields["lang"].default is None
+    assert question_language("open interval nedir?") == "tr"
+    assert question_language("what is an open interval?") == "en"
+
+
+def test_when_no_own_wording_passes_the_pages_own_sentence_is_read():
+    from knot_rag.lesson_video.lines import PageLine, PageLines
+    from knot_rag.lesson_video.script import generate_script
+
+    said = "It is differentiable on an open interval if it is differentiable at every number in the interval."
+    line = PageLine(said, 0, 0, 10, 10)
+    pages = [("s.6", PageLines(100, 100, (line,), (line,)))]
+
+    def complete(request):
+        return json.dumps({"beats": [{"line": 1, "say": "Basically smooth everywhere inside, which teachers love a lot."}], "closing": ""})
+
+    result = generate_script(complete, pages, "what does differentiable on an open interval mean?", "en")
+    assert [b.say for b in result.beats] == [said] and result.beats[0].support == "SUPPORTED"
+
+
+def test_a_translated_sentence_marks_the_lines_holding_its_original_term():
+    from knot_rag.lesson_video.lines import PageLine
+    from knot_rag.lesson_video.region import pointed
+
+    lines = (PageLine("A function f is differentiable at a. It is differentiable", 0, 0, 90, 10),
+             PageLine("on an open interval (a, b) if it is differentiable at every number.", 0, 12, 90, 22),
+             PageLine("Example 3.", 0, 30, 30, 40))
+    found = pointed("Bu aralıkta türevlenebilir demektir (differentiable on an open interval).", lines)
+    assert found == list(lines[:2]) and pointed("Bunun sayfada karşılığı yok.", lines) == []
+
+
+def test_a_footer_is_not_offered_for_narration():
+    from knot_rag.lesson_video.lines import parse_bbox_layout
+
+    def line(y, words):
+        return f'<block><line xMin="1" yMin="{y}" xMax="90" yMax="{y + 4}">' + "".join(f"<word>{w}</word>" for w in words.split()) + "</line></block>"
+
+    xml = f'<doc><page width="100" height="100">{line(10, "Open interval definition")}{line(95, "MATH 101 Calculus")}</page></doc>'
+    page = parse_bbox_layout(xml.encode())
+    assert [l.text for l in page.lines] == ["Open interval definition"] and len(page.all_lines) == 2
+
+
+def test_a_named_interval_is_marked_where_it_stands_and_a_term_is_said_once():
+    from knot_rag.lesson_video.lines import PageLine
+    from knot_rag.lesson_video.region import pointed
+    from knot_rag.lesson_video.script import Beat, drop_repeated_terms
+
+    lines = (PageLine("It is differentiable on an open interval (a, b).", 0, 0, 90, 10),
+             PageLine("In other words, f is differentiable on (0, ∞).", 0, 40, 90, 50))
+    say = "Türev (0, ∞) aralığında tanımlıdır (differentiable on an open interval)."
+    assert pointed(say, lines) == [lines[1]]
+
+    first, second = drop_repeated_terms([Beat(say, 0), Beat(say, 0)])
+    assert first.say == say and second.say == "Türev (0, ∞) aralığında tanımlıdır." and second.compared == say

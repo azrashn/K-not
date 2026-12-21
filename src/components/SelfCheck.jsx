@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api/endpoints";
 import { videoErrorText } from "../lib/video";
+import { userScopedKey } from "../api/session";
 import { matchPrevious, similarity, wordDiff } from "../lib/self-check-compare";
+import Choices from "./Choices";
 
 const MAX_CHARS = 4000;
 const TERMS_SHOWN = 4;
@@ -17,6 +19,7 @@ const LABELS = {
   UNCHECKED: { text: "Karşılaştırılamadı", tone: "none", count: "karşılaştırılamadı" },
 };
 const ORDER = ["IN_SOURCE", "PARTIAL", "NOT_IN_SOURCE", "CONFLICTS", "UNCHECKED"];
+const draftKey = (courseId) => userScopedKey(`knot-self-check-draft-${courseId}`);
 const SKIP_REASONS = { QUESTION: "soru", OPINION: "görüş", TOO_SHORT: "çok kısa" };
 
 const clock = (ms) => {
@@ -82,11 +85,38 @@ function Change({ before, claim }) {
 // "Kendin Anlat": öğrencinin kendi cümleleri iddialara bölünür ve her biri ders materyalleriyle
 // karşılaştırılır. Sonuç bir not değil, kayıtlı kaynakla sözcük/sayı karşılaştırmasıdır; doğruluk kanıtı sayılmaz.
 export default function SelfCheck({ courseId, onOpenSource, openSource = null }) {
-  const [text, setText] = useState("");
+  // Yazılan metin bu tarayıcıda taslak olarak tutulur; sayfadan çıkınca kaybolmaz.
+  const [text, setText] = useState(() => {
+    try {
+      return localStorage.getItem(draftKey(courseId)) || "";
+    } catch {
+      return "";
+    }
+  });
+  useEffect(() => {
+    try {
+      if (text) localStorage.setItem(draftKey(courseId), text);
+      else localStorage.removeItem(draftKey(courseId));
+    } catch {
+      /* depolama kapalı: taslak tutulmaz */
+    }
+  }, [text, courseId]);
   // Varsayılan kapsam: ekranda açık olan kaynak ("o kaynaktan aklımda kalanlar"). Kaynak yoksa tüm ders.
   const [scope, setScope] = useState("open");
-  const scopeId = useId();
+  const [picked, setPicked] = useState([]);
+  const [materials, setMaterials] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    Promise.resolve(api.knowledgeMaterials?.(courseId))
+      .then((r) => alive && setMaterials((r?.materials || []).filter((m) => m.status === "READY")))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [courseId]);
   const useOpen = Boolean(openSource) && scope === "open";
+  const usePick = scope === "pick" && picked.length > 0;
+  const choice = useOpen ? "open" : scope === "pick" ? "pick" : "course";
   const [state, setState] = useState({ status: "idle" });
   const area = useRef(null);
   const abort = useRef(null);
@@ -97,18 +127,20 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
   // Başlamak için birkaç çapa kelime; bulunamazsa satır hiç görünmez.
   const [terms, setTerms] = useState([]);
   const [termStart, setTermStart] = useState(0);
-  const scopedId = useOpen ? openSource.id : null;
+  const scopeIds = useOpen ? [openSource.id] : usePick ? picked : null;
+  const scopedKey = scopeIds ? scopeIds.join(",") : null;
   const checked = state.status === "ready";
   useEffect(() => {
     const controller = new AbortController();
     setTerms([]);
     setTermStart(0);
-    Promise.resolve(api.selfCheckTerms?.(courseId, scopedId ? { material_ids: [scopedId] } : {}, controller.signal))
+    Promise.resolve(api.selfCheckTerms?.(courseId, scopeIds ? { material_ids: scopeIds } : {}, controller.signal))
       .then((r) => !controller.signal.aborted && setTerms(Array.isArray(r?.terms) ? r.terms : []))
       .catch(() => {});
     return () => controller.abort();
     // İlk kontrolden sonra yeniden istenir: materyaller o sırada arama dizinine girmiş olur.
-  }, [courseId, scopedId, checked]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courseId, scopedKey, checked]);
   const shownTerms = terms.slice(termStart, termStart + TERMS_SHOWN);
 
   useEffect(() => () => abort.current?.abort(), []);
@@ -122,6 +154,11 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
     setState({ status: "idle" });
   }, [courseId]);
 
+  // İpucu kelimesi metnin sonuna eklenir; öğrenci cümlesini oradan sürdürür.
+  function insert(term) {
+    setText((t) => (t && !/\s$/.test(t) ? `${t} ${term}` : `${t}${term}`).slice(0, MAX_CHARS));
+    area.current?.focus();
+  }
   const empty = !text.trim();
   const loading = state.status === "loading";
   // Beklerken gerçek durum: kaç materyal henüz hazırlanıyor?
@@ -151,7 +188,11 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
     const controller = new AbortController();
     abort.current = controller;
     const sent = text;
-    const scoped = useOpen ? { id: openSource.id, title: openSource.title } : null;
+    const scoped = useOpen
+      ? { id: openSource.id, ids: [openSource.id], title: openSource.title }
+      : usePick
+        ? { id: scopedKey, ids: picked, title: materials.filter((m) => picked.includes(m.id)).map((m) => m.title).join(", ") }
+        : null;
     const sure = confidence;
     // Aynı kapsamdaki önceki sonuç, "Önce → Şimdi" için tutulur.
     const last = state.status === "ready" ? state : state.last;
@@ -160,7 +201,7 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
     try {
       const result = await api.selfCheck(
         courseId,
-        { text: sent, ...(scoped ? { material_ids: [scoped.id] } : {}) },
+        { text: sent, ...(scoped ? { material_ids: scoped.ids } : {}) },
         controller.signal,
       );
       if (!controller.signal.aborted) {
@@ -187,7 +228,7 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
     try {
       const next = await api.selfCheck(
         courseId,
-        { text: sent, offset: prev.next_offset, ...(scoped ? { material_ids: [scoped.id] } : {}) },
+        { text: sent, offset: prev.next_offset, ...(scoped ? { material_ids: scoped.ids } : {}) },
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -201,7 +242,10 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
     }
   }
 
+  const [only, setOnly] = useState("ALL");
   const shown = state.status === "loading" ? state.keep : state.status === "ready" ? state : null;
+  const sentLower = (shown?.sent || "").toLocaleLowerCase("tr");
+  const missingTerms = terms.filter((t) => !sentLower.includes(String(t).toLocaleLowerCase("tr"))).slice(0, 8);
   const result = shown ? shown.result : null;
   const summary = result?.summary;
   const parts = summary ? ORDER.filter((k) => summary[k] > 0) : [];
@@ -217,21 +261,26 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
   }
   return (
     <div className="self-check">
-      <fieldset className="self-check-scope">
-        <legend>Neye göre kontrol edilsin?</legend>
-        <label>
-          <input type="radio" name={scopeId} checked={useOpen} disabled={!openSource} onChange={() => setScope("open")} />
-          {openSource ? (
-            <>Açık kaynaktan aklımda kalanlar: <b title={openSource.title}>{openSource.title}</b></>
-          ) : (
-            "Açık kaynaktan aklımda kalanlar (önce soldan hazır bir kaynak aç)"
-          )}
-        </label>
-        <label>
-          <input type="radio" name={scopeId} checked={!useOpen} onChange={() => setScope("course")} />
-          Tüm ders kaynakları
-        </label>
-      </fieldset>
+      <div className="self-check-steps">
+        <p><b>1</b> Konuyu kendi cümlelerinle yaz</p>
+        <p><b>2</b> Her iddia kaynakla karşılaştırılır</p>
+        <p><b>3</b> Kaynağa bak, düzelt, tekrar dene</p>
+      </div>
+      <Choices
+        label="Neye göre kontrol edilsin?"
+        variant="cards"
+        disabledIds={openSource ? [] : ["open"]}
+        value={choice}
+        onChange={setScope}
+        options={[
+          ["open", openSource ? `Açık kaynaktan aklımda kalanlar: ${openSource.title}` : "Açık kaynaktan aklımda kalanlar (önce soldan hazır bir kaynak aç)"],
+          ["course", "Tüm ders kaynakları"],
+          ["pick", "Seçtiğim kaynaklar"],
+        ]}
+      />
+      {choice === "pick" && (
+        <Choices label="Kaynaklar (seçmezsen tüm ders)" multiple value={picked} onChange={setPicked} options={materials.map((m) => [m.id, m.title])} />
+      )}
       <label htmlFor={areaId} className="self-check-label">
         Konuyu kendi cümlelerinle yaz
       </label>
@@ -240,7 +289,9 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
           <span>İpucu (kullanman şart değil):</span>
           <ul aria-label="Çapa kelimeler">
             {shownTerms.map((t) => (
-              <li key={t}>{t}</li>
+              <li key={t}>
+                <button type="button" title="Metne ekle" onClick={() => insert(t)}>{t}</button>
+              </li>
             ))}
           </ul>
           {terms.length > TERMS_SHOWN && (
@@ -323,6 +374,22 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
               ))}
             </p>
           )}
+          {summary.total > 0 && (
+            <>
+              <div className="self-check-bar-stack" role="img" aria-label="Karşılaştırma sonuçlarının dağılımı (sayım, not değil)">
+                {parts.map((k) => (
+                  <span key={k} data-tone={LABELS[k].tone} data-label={k} style={{ flexGrow: summary[k] }} title={`${summary[k]} ${LABELS[k].count}`} />
+                ))}
+              </div>
+              <div className="self-check-filter" role="group" aria-label="Sonuçları süz">
+                {["ALL", ...parts].map((k) => (
+                  <button key={k} type="button" className="board-control" aria-pressed={only === k} onClick={() => setOnly(k)}>
+                    {k === "ALL" ? `Hepsi (${summary.total})` : `${LABELS[k].text} (${summary[k]})`}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <p className="product-note self-check-scope-note">
             Kapsam: {shown.scoped ? <b>{shown.scoped.title}</b> : "tüm ders kaynakları"}
           </p>
@@ -348,6 +415,7 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
             <ol className="self-check-list">
               {result.claims.map((c, i) => {
                 const label = LABELS[c.label] || LABELS.UNCHECKED;
+                if (only !== "ALL" && c.label !== only) return null;
                 return (
                   <li key={i} data-label={c.label}>
                     <div className="self-check-row">
@@ -446,6 +514,19 @@ export default function SelfCheck({ courseId, onOpenSource, openSource = null })
                 );
               })}
             </ol>
+          )}
+          {summary.total > 0 && missingTerms.length > 0 && (
+            <div className="self-check-missing">
+              <h3>Metninde geçmeyen önemli terimler</h3>
+              <p className="product-note">Kaynağın öne çıkardığı terimlerden bunlar yazdığın metinde yok. Eksik listesi değildir; istersen bir sonraki denemene ekle.</p>
+              <ul>
+                {missingTerms.map((t) => (
+                  <li key={t}>
+                    <button type="button" onClick={() => insert(t)}>{t}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {result.skipped.length > 0 && (
             <details className="self-check-skipped">

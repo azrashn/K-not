@@ -118,11 +118,12 @@ def question_language(question, context=""):
 
 STYLES = {
     "default": (
-        "Write a short, useful answer in 2 or 3 claims; no introduction and no repetition. The FIRST claim must directly answer the question in one or two "
-        "sentences (define the key term in plain words). The following claims explain how it works or why it matters, "
-        "using concrete details, terms and relationships from the sources. Explain jargon instead of repeating it.",
+        "Explain like a good teacher talking to one student, in 3 or 4 claims; no introduction and no repetition. "
+        "(1) Answer directly: what it means in everyday words, with the picture behind it (what you would see on a graph or in a situation). "
+        "(2) The precise rule, with the key formula written readably. (3) A concrete example from the sources, worked in one or two steps, "
+        "saying why each step happens. (4) Optionally one memorable takeaway or the usual mistake, only if the sources support it.",
         4,
-        140,
+        180,
     ),
     "short": (
         "Write ONE new, shorter answer to the original question, at most 55 words. Paraphrase its main idea. Do not evaluate, critique or describe the previous answer. Do not repeat it.",

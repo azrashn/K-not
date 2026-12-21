@@ -43,6 +43,12 @@ class PageLines:
         return "\n".join(line.text for line in self.lines)
 
 
+_CONTROL = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+FOOTER_FROM, FOOTER_WORDS = 0.92, 10
+
+
 class LinesError(RuntimeError):
     """Poppler is missing or could not read the page."""
 
@@ -56,6 +62,12 @@ def usable(text: str) -> bool:
     return sum(ch.isalnum() for ch in text) >= MIN_ALNUM and len(text) <= MAX_LINE_CHARS
 
 
+def running_text(line: PageLine, height: float) -> bool:
+    """A short line in the bottom strip of the page: a footer (course name, page number), never something
+    to narrate. It stays in `all_lines`."""
+    return line.y0 > height * FOOTER_FROM and len(line.text.split()) <= FOOTER_WORDS
+
+
 def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
@@ -63,7 +75,8 @@ def _local(tag: str) -> str:
 def parse_bbox_layout(xml_bytes: bytes) -> PageLines:
     """The first <page> of a `-bbox-layout` document → cleaned lines in reading order."""
     try:
-        root = ET.fromstring(xml_bytes)
+        # TeX PDFs carry glyphs as control characters (math delimiters), which XML does not allow.
+        root = ET.fromstring(_CONTROL.sub(b"", xml_bytes))
     except ET.ParseError as exc:
         raise LinesError("pdftotext output is not valid XML") from exc
     page = next((el for el in root.iter() if _local(el.tag) == "page"), None)
@@ -92,7 +105,7 @@ def parse_bbox_layout(xml_bytes: bytes) -> PageLines:
             continue
         line = PageLine(text, *box, block)
         every.append(line)
-        if usable(text):
+        if usable(text) and not running_text(line, height):
             lines.append(line)
     return PageLines(width, height, tuple(lines[:MAX_LINES_PER_PAGE]), tuple(every))
 

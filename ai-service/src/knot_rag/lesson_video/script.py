@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Iterable
 
 from knot_rag.claim_check import SEPARATE_SENTENCES, check_claim, check_claims
@@ -65,6 +65,13 @@ def script_schema(max_beats: int, line_count: int) -> dict:
         "beats": array(obj({"line": {"type": "integer", "minimum": 0, "maximum": max(1, line_count)}, "say": string(SAY_MAX)}), 1, max_beats),
         "closing": string(CLOSING_MAX),
     })
+
+
+TERM_REMINDER = (
+    " IMPORTANT: your sentences are checked against the lines. Every sentence MUST contain, in parentheses, "
+    "one or two English words copied letter for letter from its line. "
+    "Example: Fonksiyon bu aralıkta türevlenebilir (differentiable on an open interval)."
+)
 
 
 def system_prompt(lang: str, max_beats: int) -> str:
@@ -215,6 +222,48 @@ def pick_voice_language(texts: list[str], requested: str) -> str:
     return max(("tr", "en"), key=lambda lang: (langs.count(lang), lang == requested))
 
 
+_TERM = re.compile(r"\s*\(([A-Za-z][A-Za-z' -]{3,60})\)")
+
+
+def drop_repeated_terms(beats: list[Beat]) -> list[Beat]:
+    """An original term in parentheses is said once. Later repeats are left out of the spoken text; the
+    sentence that was checked, term included, stays in `compared`."""
+    said: set[str] = set()
+    out = []
+    for beat in beats:
+        repeated = [m for m in _TERM.finditer(beat.say) if m[1].lower() in said]
+        said.update(m[1].lower() for m in _TERM.finditer(beat.say))
+        if repeated:
+            say = beat.say
+            for m in reversed(repeated):
+                say = say[:m.start()] + say[m.end():]
+            beat = replace(beat, say=say, compared=beat.compared or beat.say)
+        out.append(beat)
+    return out
+
+
+QUOTED_BEATS = 3
+
+
+def readable(sentence: str) -> str:
+    """Words the page broke at a line end are joined; TeX primes, which pdftotext gives as "0", become "'"."""
+    return re.sub(r"\b([fgh]) 0 ?(?=\()", r"\1'", re.sub(r"(?<=[a-z])- (?=[a-z])", "", sentence))
+
+
+def quoted_beats(pages: list[PageLines], question: str) -> list[Beat]:
+    """The sentences of the pages that share the most words with the question, word for word, in page order."""
+    asked = stem_set(question)
+    found: list[tuple[int, int, int, str]] = []   # (shared words, page, position, sentence)
+    for p, page in enumerate(pages):
+        text = " ".join(line.text for line in page.lines)
+        for n, sentence in enumerate(re.split(r"(?<=[.!?])\s+", text)):
+            shared = len(asked & stem_set(sentence))
+            if shared >= 2 and len(sentence.split()) >= 6 and SAY_MIN <= len(sentence) <= SAY_MAX:
+                found.append((shared, p, n, sentence))
+    best = sorted(found, key=lambda f: -f[0])[:QUOTED_BEATS]
+    return [Beat(sentence, p) for _, p, _, sentence in sorted(best, key=lambda f: (f[1], f[2]))]
+
+
 def generate_script(
     complete: Callable[[LLMRequest], str],
     pages: list[tuple[str, PageLines]],
@@ -235,33 +284,51 @@ def generate_script(
         temperature=0.0, top_p=0.9, max_output_tokens=1400, json_mode=True, timeout_seconds=timeout,
         response_schema=script_schema(max_beats, len(index)),
     )
-    try:
-        raw = complete(request)
-    except ProviderError as exc:
-        from knot_rag.explanations import failure_code
-        raise ScriptError(failure_code(exc), str(exc)) from exc
-    if on_stage:
-        on_stage("verify")
-    length_skipped: list[str] = []
-    parsed, closing = parse_model_json(raw, len(index), max_beats, length_skipped)
-    beats = []
-    for line, say in parsed:
-        page_index, line_index = index[line - 1] if line else (0, None)
-        beats.append(Beat(say, page_index, line_index))
-    if not beats:
-        raise ScriptError("NO_GROUNDED_NARRATION", NO_NARRATION_MESSAGE)
+    def attempt(request: LLMRequest):
+        try:
+            raw = complete(request)
+        except ProviderError as exc:
+            from knot_rag.explanations import failure_code
+            raise ScriptError(failure_code(exc), str(exc)) from exc
+        if on_stage:
+            on_stage("verify")
+        length_skipped: list[str] = []
+        parsed, closing = parse_model_json(raw, len(index), max_beats, length_skipped)
+        beats = []
+        for line, say in parsed:
+            page_index, line_index = index[line - 1] if line else (0, None)
+            beats.append(Beat(say, page_index, line_index))
+        if not beats:
+            return [], [], closing, length_skipped
 
-    # Language: one rewrite for the sentences in the wrong language; what stays wrong is voiced in its own language.
-    if translate is not None:
-        wrong = [i for i, b in enumerate(beats) if len(b.say.split()) >= 6 and language_of(b.say) != lang]
-        if wrong:
-            done = translate([{"text": beats[i].say, "sources": [1]} for i in wrong], lang)
-            for i, claim in zip(wrong, done):
-                beats[i] = Beat(claim["text"], beats[i].page_index, beats[i].line_index)
+        # Language: one rewrite for the sentences in the wrong language; what stays wrong is voiced in its own language.
+        if translate is not None:
+            wrong = [i for i, b in enumerate(beats) if len(b.say.split()) >= 6 and language_of(b.say) != lang]
+            if wrong:
+                done = translate([{"text": beats[i].say, "sources": [1]} for i in wrong], lang)
+                for i, claim in zip(wrong, done):
+                    beats[i] = Beat(claim["text"], beats[i].page_index, beats[i].line_index)
 
-    kept, dropped = verify(beats, [p for _, p in pages], to_source_language)
+        kept, dropped = verify(beats, [p for _, p in pages], to_source_language)
+        return kept, dropped, closing, length_skipped
+
+    kept, dropped, closing, length_skipped = attempt(request)
+    translated = any(language_of(p.text) != lang for _, p in pages)
+    if not kept and translated:
+        # A small model often skips the "original term in parentheses" rule, and without it a sentence in
+        # another language than the page cannot be compared. Ask once more; the check is the same.
+        kept, dropped, closing, length_skipped = attempt(replace(request, system=request.system + TERM_REMINDER))
+    if not kept and not translated:
+        # Same language and the model's own wording did not pass: read the page's own sentences instead.
+        kept = verify(quoted_beats([p for _, p in pages], question), [p for _, p in pages])[0]
+        # Checked as the page has it, spoken as written.
+        kept = [replace(b, say=readable(b.say), compared=b.say) for b in kept]
     if not kept:
         raise ScriptError("NO_GROUNDED_NARRATION", NO_NARRATION_MESSAGE)
+    seen: set[str] = set()
+    kept = [b for b in kept if not (b.say in seen or seen.add(b.say))]
+
+    kept = drop_repeated_terms(kept)
 
     closing_checked = False
     if closing:

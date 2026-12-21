@@ -1,3 +1,5 @@
+import Choices from "../components/Choices";
+import Flashcards from "../components/Flashcards";
 import { useEffect, useMemo, useRef, useState } from "react";
 import RichText, { RichInline } from "../components/RichText";
 import KeyPoints from "../components/KeyPoints";
@@ -22,6 +24,19 @@ const labels = {
   OPEN: "Açık uçlu yansıtma",
   MATCHING: "Eşleştirme",
 };
+const KIND_HINTS = {
+  MULTIPLE_CHOICE: "Şıklardan birini seç",
+  TRUE_FALSE: "Cümle doğru mu, karar ver",
+  CLOZE: "Eksik kelimeyi yaz",
+  SHORT_ANSWER: "Bir iki cümleyle yanıtla",
+  OPEN: "Kendi cümlelerinle anlat",
+  MATCHING: "Terimleri eşleştir",
+  MIXED: "Her türden sırayla",
+};
+const MODES = [
+  ["quiz", "Soru çöz", "Kaynaktan soru hazırla, yanıtla, açıklamasını gör"],
+  ["cards", "Bilgi kartları", "Soru-cevap kartlarını çevirerek tekrar et"],
+];
 // Sohbetteki sorunun tamamı konu alanına yazılmasın: ilk cümle, en fazla 80 karakter, kelime sınırında.
 function shortTopic(text) {
   const first = String(text).trim().split(/(?<=[.?!])\s/)[0].replace(/[?!.]+$/, "");
@@ -59,6 +74,8 @@ const kindChoices = { ...labels, MIXED: "Karışık (türler sırayla)" };
 const QUIZ_COUNTS = Array.from({ length: 15 }, (_, i) => i + 1);
 const SET_POLL_MS = 2000;
 export default function CourseQuiz({ courseId }) {
+  const [cardsFor, setCardsFor] = useState("");
+  const [mode, setMode] = useState("quiz");
   const { navigate, takeIntent } = useApp(),
     // In the course shell the course is already chosen: no course list is asked for and no selector shown.
     inShell = useInShell(),
@@ -96,13 +113,16 @@ export default function CourseQuiz({ courseId }) {
   const consumed = useRef(false), requestEpoch = useRef(0);
   // Topic ideas: what was practised before and what the course materials are called.
   const suggestions = useMemo(() => {
-    const names = materials
-      .filter((m) => m.status === "READY")
-      .map((m) => String(m.title || "").replace(/\.[A-Za-z0-9]+$/, ""));
-    return [...new Set([...history.slice(0, 3).map((h) => h.topic), ...names.slice(0, 3)].map((t) => String(t || "").trim()).filter(Boolean))]
-      .filter((t) => t !== topic.trim())
-      .slice(0, 5);
-  }, [history, materials, topic]);
+    return [...new Set(history.slice(0, 3).map((h) => String(h.topic || "").trim()).filter(Boolean))]
+      .filter((t) => t !== topic.trim());
+  }, [history, topic]);
+  // Görünür kaynak seçimi ile "Kaynak kapsamı" aynı durumu yazar; hiçbiri seçili değilse tüm ders.
+  const readyMaterials = materials.filter((m) => m.status === "READY");
+  const chosenSources = scopeMode === "selected" ? selectedMaterials : scopeMode === "active" && material ? [material] : [];
+  const chooseSources = (ids) => {
+    setSelectedMaterials(ids);
+    setScopeMode(ids.length ? "selected" : "course");
+  };
   const advancedSummary = [
     scopeMode === "course" ? "Tüm ders kaynakları" : scopeMode === "active" ? "Bir materyal" : `${selectedMaterials.length} materyal`,
     watchedOnly ? "izlenen bölümler" : null,
@@ -164,6 +184,10 @@ export default function CourseQuiz({ courseId }) {
     consumed.current = true;
     const intent = takeIntent?.();
     if (intent?.topic) setTopic(shortTopic(intent.topic));
+    if (intent?.flashcards !== undefined) {
+      setMode("cards");
+      setCardsFor(intent.flashcards || "");
+    }
     if (intent?.materialId) {
       // Started from the study screen: keep the quiz on the material the student was looking at.
       setScopeMode("active");
@@ -287,7 +311,23 @@ export default function CourseQuiz({ courseId }) {
         veya video bölümüne dönebilirsin.
       </PageTitle>
       {courses.error && <div className="product-error" role="alert">Dersler yüklenemedi. <button className="product-link" onClick={courses.reload}>Dersleri yeniden yükle</button></div>}
-      <div className="quiz-layout">
+      <div className="quiz-modes">
+        <Choices label="Nasıl çalışmak istersin?" variant="cards" value={mode} onChange={setMode} options={MODES} />
+      </div>
+      {mode === "cards" && !(course && materials.length > 0) && <p className="product-note">Kart çıkarmak için bu derste hazır bir materyal olmalı.</p>}
+      {course && materials.length > 0 && (
+        <div hidden={mode !== "cards"}>
+        <Flashcards
+          key={`${course}-${cardsFor}`}
+          courseId={course}
+          materials={materials}
+          initial={cardsFor}
+          onOpenSource={(m, location) => navigate(`/dersler/${course}/calis`, { openPage: { materialId: m.id, page: location?.page ?? location?.slide ?? 1 } })}
+        />
+        </div>
+      )}
+      {mode === "quiz" && (
+      <div className="quiz-layout" data-idle={!quiz && !quizSet && !error && !busy}>
         <aside>
           <form
             className="product-panel product-form"
@@ -295,6 +335,7 @@ export default function CourseQuiz({ courseId }) {
             onChange={() => setError("")}
           >
             <h2>Yeni alıştırma</h2>
+            <div className="quiz-col">
             {!inShell && (
               <label>
                 Ders
@@ -335,38 +376,34 @@ export default function CourseQuiz({ courseId }) {
                 placeholder="Boş bırakırsan karışık sorulur"
               />
             </label>
-            <div className="quiz-count-row">
-              <label>
-                Soru türü
-                <select
-                  aria-label="Soru türü"
-                  disabled={busy}
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value)}
-                >
-                  {Object.entries(kindChoices).map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Soru sayısı
-                <select
-                  aria-label="Soru sayısı"
-                  disabled={busy}
-                  value={count}
-                  onChange={(e) => setCount(Number(e.target.value))}
-                >
-                  {QUIZ_COUNTS.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {readyMaterials.length > 1 && (
+              <Choices
+                label="Kaynaklar (seçmezsen hepsinden)"
+                multiple
+                disabled={busy}
+                value={chosenSources}
+                onChange={chooseSources}
+                options={readyMaterials.map((m) => [m.id, m.title])}
+              />
+            )}
+            <Choices
+              label="Soru türü"
+              variant="cards"
+              disabled={busy}
+              value={kind}
+              onChange={setKind}
+              options={Object.entries(kindChoices).map(([id, label]) => [id, label, KIND_HINTS[id]])}
+            />
             </div>
+            <div className="quiz-col">
+            <Choices
+              label="Soru sayısı"
+              variant="numbers"
+              disabled={busy}
+              value={String(count)}
+              onChange={(v) => setCount(Number(v))}
+              options={QUIZ_COUNTS.map((n) => [String(n), String(n)])}
+            />
             {!topic.trim() && (
               <p className="product-note">
                 {watchedOnly
@@ -383,21 +420,13 @@ export default function CourseQuiz({ courseId }) {
                 ))}
               </div>
             )}
-            <label>
-              Zorluk
-              <select
-                aria-label="Zorluk"
-                disabled={busy}
-                value={difficulty}
-                onChange={(e) => setDifficulty(e.target.value)}
-              >
-                {Object.entries(DIFFICULTY_CHOICES).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Choices
+              label="Zorluk"
+              disabled={busy}
+              value={difficulty}
+              onChange={setDifficulty}
+              options={Object.entries(DIFFICULTY_CHOICES)}
+            />
             {difficulty !== "medium" && <p className="product-note">{DIFFICULTY_NOTE}{difficulty === "hard" && ` ${HARD_NOTE}`}</p>}
             {count > 1 && (
               <p className="product-note">
@@ -529,6 +558,7 @@ export default function CourseQuiz({ courseId }) {
               açıklamayı ve ilgili kaynağı görebilirsin. Açık uçlu yanıtlar
               otomatik puanlanmaz.
             </p>
+            </div>
           </form>
           <div className="section-heading mt-6">
             <h2>Önceki alıştırmalar</h2>
@@ -892,6 +922,7 @@ export default function CourseQuiz({ courseId }) {
           )}
         </section>
       </div>
+      )}
     </PageFrame>
   );
 }

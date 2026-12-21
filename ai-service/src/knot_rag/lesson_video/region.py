@@ -11,12 +11,13 @@ Nothing is scored.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from knot_rag.claim_check import check_claim
+from knot_rag.claim_check import _is_turkish, anchor_terms, check_claim
 from knot_rag.lesson_video.lines import LinesError, PageLine, PageLines, clean_text
 from knot_rag.text import content_tokens, fold, stem, stem_in, stem_set
 
@@ -144,6 +145,58 @@ def choose(say: str, lines: tuple[PageLine, ...], rows: list[list[PageLine]],
     return smallest[0], []
 
 
+POINT_STEMS = 3   # words a single line must share with the sentence to be pointed at without an original term
+
+
+_FORMULA = re.compile(r"[(\[]\s*[^()\[\]\s]{1,8}\s*,\s*[^()\[\]\s]{1,8}\s*[)\]]|√\s*\w+")
+
+
+def _by_formula(say: str, lines: tuple[PageLine, ...]) -> list[PageLine]:
+    """Where the intervals and roots the sentence names stand on the page: the line holding most of them,
+    with the lines right under it that hold one too."""
+    squeeze = lambda text: re.sub(r"\s+", "", text)
+    wanted = {squeeze(m) for m in _FORMULA.findall(say)}
+    held = [sum(w in squeeze(line.text) for w in wanted) for line in lines]
+    if not any(held):
+        return []
+    start = held.index(max(held))
+    end = start + 1
+    while end < len(lines) and end - start < MAX_LINES and held[end]:
+        end += 1
+    return list(lines[start:end])
+
+
+def pointed(say: str, lines: tuple[PageLine, ...], line_index: int | None = None) -> list[PageLine]:
+    """Lines to mark when no region carries the sentence alone. This only shows where to look; the choice stays
+    FULL_PAGE with its reason. In this order: where the intervals and roots it names stand; for a sentence in
+    another language than the page, where its original term stands (up to MAX_LINES lines, a term may be broken
+    over them); the line the model pointed at; for a sentence read word for word, the lines holding it."""
+    formula = _by_formula(say, lines)
+    if formula:
+        return formula
+    page_text = " ".join(line.text for line in lines)
+    if _is_turkish(say) != _is_turkish(page_text):
+        for term in sorted((t for t in anchor_terms(say) if " " in t), key=len, reverse=True):
+            wanted = fold(term)
+            for size in range(1, MAX_LINES + 1):
+                for i in range(len(lines) - size + 1):
+                    if wanted in fold(" ".join(line.text for line in lines[i:i + size])):
+                        return list(lines[i:i + size])
+    if line_index is not None:
+        return [lines[line_index]]
+    if fold(say) not in fold(page_text):
+        return []
+    stems = stem_set(say)
+    best, shared = [], POINT_STEMS - 1
+    for size in range(1, MAX_LINES + 1):
+        for i in range(len(lines) - size + 1):
+            part = lines[i:i + size]
+            found = len(stems & stem_set(" ".join(line.text for line in part)))
+            if found > shared:
+                best, shared = list(part), found
+    return best
+
+
 def padded(lines: tuple[PageLine, ...], page: PageLines) -> Box:
     """One rectangle around the lines, a little wider, inside the page."""
     return (max(0.0, min(l.x0 for l in lines) - PAD_PT), max(0.0, min(l.y0 for l in lines) - PAD_PT),
@@ -203,5 +256,7 @@ def find_region(say: str, page: PageLines, line_index: int | None, pdf: Path, nu
             reason = REREAD_FAILED
     if rows:
         return Choice(DROP, (), TABLE_REGION_NOT_FOUND)
-    marked = tied or ([page.lines[line_index]] if line_index is not None else [])
-    return Choice(FULL_PAGE, tuple(padded((line,), page) for line in marked), reason)
+    if tied:
+        return Choice(FULL_PAGE, tuple(padded((line,), page) for line in tied), reason)
+    run = pointed(say, page.lines, line_index)
+    return Choice(FULL_PAGE, (padded(tuple(run), page),) if run else (), reason)

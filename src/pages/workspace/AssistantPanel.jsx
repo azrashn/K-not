@@ -22,10 +22,11 @@ export default function AssistantPanel({
 }) {
   const [tab, setTab] = useState("sohbet");
   const [answerOpen, setAnswerOpen] = useState(false);
-  // Yeni cevap gelince ortadaki "Cevap" sekmesi kendiliğinden açılır; eski konuşma açılınca açılmaz.
+  // Cevap sohbet panelinde kalır; ortadaki geniş görünüm yalnız "Cevabı büyüt" ile açılır.
+  // Yeni bir soruyla gelen cevap, açık kalmış geniş görünümü de kapatır.
   useEffect(() => {
-    if (freshAnswer) setAnswerOpen(true);
-  }, [freshAnswer]);
+    if (busy) setAnswerOpen(false);
+  }, [busy]);
   const sheetTurn = answerOpen && !boardVisible ? shownTurn : null;
   // Soru gönderilince ya da bir kaynak açılınca sohbet görünür kalır.
   useEffect(() => {
@@ -98,9 +99,9 @@ export default function AssistantPanel({
               className="board-control"
               aria-expanded={answerOpen}
               title="Cevabı ortadaki çalışma alanında geniş aç"
-              onClick={() => setAnswerOpen(true)}
+              onClick={() => setAnswerOpen((v) => !v)}
             >
-              Cevabı büyüt
+              {answerOpen ? "Cevabı küçült" : "Cevabı büyüt"}
             </button>
             {(hasSteps(shownTurn) || shownTurn.steps_status === "PENDING") && (
               <button
@@ -137,7 +138,7 @@ export default function AssistantPanel({
         />
       </div>
       {answerOpen && !boardVisible && shownTurn && (
-        <CenterSheet eyebrow="Cevap" title={shownTurn.question || "Önceki soru"} closeLabel="Kapat" onClose={() => setAnswerOpen(false)}>
+        <CenterSheet eyebrow="Cevap" title={shownTurn.question || "Önceki soru"} closeLabel="Küçült" onClose={() => setAnswerOpen(false)}>
           <div className="answer-sheet">
             {isExcerpt(shownTurn) ? (
               <p className="answer-text answer-sheet-text">{shownTurn.answer}</p>

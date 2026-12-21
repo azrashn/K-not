@@ -27,7 +27,8 @@ function Progress({ courseId }) {
   return (
     <PageFrame>
       <h2 className="m-0 pt-4 text-[24px] font-semibold tracking-[-0.03em] text-ink">İlerleme</h2>
-      <CoverageMap courseId={courseId} onOpenPage={(m, page) => navigate(`/dersler/${courseId}/calis`, { openPage: { materialId: m.material_id, page } })} />
+      <CoverageMap courseId={courseId} onOpenPage={(m, page) => navigate(`/dersler/${courseId}/calis`, { openPage: { materialId: m.material_id, page } })}
+        onCards={(m) => navigate(`/dersler/${courseId}/alistirma`, { flashcards: m.material_id })} />
     </PageFrame>
   )
 }

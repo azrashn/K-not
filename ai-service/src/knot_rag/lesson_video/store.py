@@ -20,7 +20,7 @@ from pathlib import Path
 
 from knot_rag.lesson_video.config import LessonVideoSettings
 
-PIPELINE_VERSION = "lv6"  # lv6: two-column tables count as tables; lv5 (V1e): caption text no longer drawn into the frames
+PIPELINE_VERSION = "lv10"  # lv10: frames without a fill; lv9: the sentence is written on screen, formulas steer the mark; lv8: the marked place is also shown enlarged; lv7: a translated sentence marks its lines, marks are tinted, footers are not narrated; lv6: two-column tables count as tables; lv5 (V1e): caption text no longer drawn into the frames
 JOB_ID = re.compile(r"^[a-f0-9]{32}$")
 KEY = re.compile(r"^[a-f0-9]{64}$")
 ACTIVE = ("QUEUED", "RUNNING")
@@ -127,7 +127,8 @@ class JobStore:
             if not cached:
                 if sum(1 for j in mine if j["status"] in ACTIVE) >= self.s.per_user_active:
                     raise QuotaError("ACTIVE_JOB_EXISTS")
-                if sum(1 for j in mine if now - j["created_at"] < 3600 and not j.get("cached")) >= self.s.per_user_hourly:
+                # A page that could not be read never reached the model, so it costs no quota.
+                if sum(1 for j in mine if now - j["created_at"] < 3600 and not j.get("cached") and j.get("code") not in ("SOURCE_UNREADABLE", "NO_PAGE_TEXT")) >= self.s.per_user_hourly:
                     raise QuotaError("HOURLY_LIMIT")
             job = {
                 "id": uuid.uuid4().hex, "user_id": user_id, "course_id": course_id, "key": key,

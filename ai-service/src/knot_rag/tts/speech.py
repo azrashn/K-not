@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import re
 
+from knot_rag.tts.terms_tr import respell
+
 _WORDS = {
     "tr": {
         "=": "eşittir", "+": "artı", "-": "eksi", "*": "çarpı", "/": "bölü", "≠": "eşit değildir",
@@ -20,11 +22,34 @@ _WORDS = {
 
 _REF = re.compile(r"\[\d{1,2}:\d{2}(?::\d{2})?\]|\[\d{1,2}\]")
 _OPERAND = r"[\w)\]²³]"
+_SIGNS = {
+    "tr": {"√": "karekök", "∞": "sonsuz", "∈": "elemanıdır", "≈": "yaklaşık", "prime": "üssü", "prime2": "iki üssü"},
+    "en": {"√": "square root of", "∞": "infinity", "∈": "in", "≈": "is about", "prime": "prime", "prime2": "double prime"},
+}
+# Turkish letter names; "o" is a word of its own, "a", "e", "u" are already said right.
+_LETTERS = {
+    "b": "be", "c": "ce", "d": "de", "f": "fe", "g": "ge", "h": "he", "j": "je", "k": "ke", "l": "le",
+    "m": "me", "n": "ne", "p": "pe", "q": "kü", "r": "re", "s": "se", "t": "te", "v": "ve", "w": "çift ve",
+    "x": "iks", "y": "ye", "z": "ze",
+}
+
+
+def _math(t: str, signs: dict[str, str]) -> str:
+    """f'(x) → "f üssü x", (a,b) → "a, b", √ and ∞ by name."""
+    t = re.sub(r"(?<![^\W\d_])([a-zA-Z])\s*(?:''|″|’’)(?=\s*\()", rf"\1 {signs['prime2']} ", t)
+    t = re.sub(r"(?<![^\W\d_])([a-zA-Z])\s*(?:['’′](?=\s*\()|′)", rf"\1 {signs['prime']} ", t)
+    t = re.sub(r"(?<![^\W\d_])([a-zA-Z])(\s(?:%s|%s))?\s*\(([^()]{1,30})\)" % (signs["prime"], signs["prime2"]),
+               lambda m: f"{m[1]}{m[2] or ''} {m[3]} ", t)
+    end = r"-?(?:\d+(?:\.\d+)?|[a-zA-Z]|∞)"
+    t = re.sub(rf"[(\[\]]\s*({end})\s*[,;]\s*\+?({end})\s*[)\]\[]", r" \1, \2 ", t)
+    for sign in ("√", "∞", "∈", "≈"):
+        t = t.replace(sign, f" {signs[sign]} ")
+    return re.sub(r"\s+([,.;:!?])", r"\1", t)
 
 
 def speakable(text: str, lang: str | None) -> str:
     words = _WORDS["en" if lang == "en" else "tr"]
-    t = _REF.sub("", text)
+    t = _math(_REF.sub("", text), _SIGNS["en" if lang == "en" else "tr"])
     t = t.replace("−", "-").replace("×", "*").replace("·", "*").replace("=>", "⇒").replace("→", "⇒")
     t = t.replace("<=", "≤").replace(">=", "≥").replace("!=", "≠")
     t = t.replace("²", "^2").replace("³", "^3")
@@ -43,4 +68,8 @@ def speakable(text: str, lang: str | None) -> str:
     t = re.sub(r"(?<=\s)-\s+(?=[\w(])", f"{words['-']} ", t)
     t = re.sub(r"(?:(?<=^)|(?<=[\s(=,]))-(?=[\d(]|[a-zA-Z]\b)", f"{words['-']} ", t)
     t = re.sub(r"(?<=\d)\s*-\s*(?=\d)", f" {words['-']} ", t)
+    if lang != "en":
+        t = respell(t)   # English terms are said the English way
+        # A lone letter in Turkish text is a variable: say its name.
+        t = re.sub(r"(?<![\w'’])([b-df-hj-np-tv-zB-DF-HJ-NP-TV-Z])(?![\w])", lambda m: _LETTERS[m[1].lower()], t)
     return re.sub(r"\s{2,}", " ", t).strip()

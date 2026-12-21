@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "../api/endpoints";
 import { videoErrorText } from "../lib/video";
+import { cachedPage, loadPage, preloadPages } from "../lib/page-images";
 export default function DocumentCanvas({
   onShowText,
   courseId,
@@ -47,17 +47,17 @@ export default function DocumentCanvas({
   useEffect(() => {
     const abort = new AbortController();
     let objectUrl;
-    setLoading(true);
     setError("");
     setUrl(null);
-    api
-      .knowledgeVisual(courseId, material.id, page, abort.signal)
-      .then((blob) => {
-        if (!abort.signal.aborted) {
-          objectUrl = URL.createObjectURL(blob);
-          setUrl({ page, value: objectUrl });
-        }
-      })
+    const show = (blob) => {
+      if (abort.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setUrl({ page, value: objectUrl });
+    };
+    const ready = cachedPage(courseId, material, page);
+    setLoading(!ready);
+    (ready ? Promise.resolve(ready) : loadPage(courseId, material, page, abort.signal))
+      .then(show)
       .catch((e) => {
         if (e.name !== "AbortError") setError(videoErrorText(e));
       })
@@ -69,6 +69,13 @@ export default function DocumentCanvas({
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [courseId, material.id, page]);
+  // Diğer sayfalar arkadan yüklenir: çevirirken beklenmez.
+  useEffect(() => {
+    const abort = new AbortController();
+    void preloadPages(courseId, material, count, page, abort.signal);
+    return () => abort.abort();
+    // Yalnızca materyal değişince baştan başlar.
+  }, [courseId, material.id, material.version, count]);
   function go(n) {
     setRegion(null);
     setDrag(null);

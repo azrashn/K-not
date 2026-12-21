@@ -108,7 +108,8 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
             image, view = images[beat.page_index]
             if not view.aligned:
                 chosen[n] = region.Choice(region.FULL_PAGE, (), region.SCALE_MISMATCH)
-            scenes.append(Scene("page", renderer.page_scene(image, lines, view, beat.line_index, ref["label"], list(chosen[n].boxes)),
+            scenes.append(Scene("page", renderer.page_scene(image, lines, view, beat.line_index, ref["label"], list(chosen[n].boxes),
+                                                    say=beat.say, step=f"{n + 1} / {len(script.beats)}"),
                                 beat.say, ref["label"], ref["material_id"], ref["page"], line_text))
         scenes.append(Scene("closing", renderer.closing_card(labels), script.closing, " · ".join(labels)))
         rendered = time.monotonic()

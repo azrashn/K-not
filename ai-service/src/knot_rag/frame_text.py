@@ -60,7 +60,11 @@ def _ocr():
             try:
                 from rapidocr import RapidOCR
 
-                _engine = RapidOCR()
+                # Screen text is never upside down (no angle step); more threads than the default.
+                _engine = RapidOCR(params={
+                    "Global.use_cls": False,
+                    "EngineConfig.onnxruntime.intra_op_num_threads": min(8, os.cpu_count() or 4),
+                })
             except Exception:  # not installed / models unavailable: degrade, do not crash
                 _engine = False
         return _engine or None

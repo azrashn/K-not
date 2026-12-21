@@ -33,6 +33,7 @@ export default function ToolsGrid({
           })
         }
       />
+      <Tile title="Bilgi kartları" hint="Kaynaktan soru-cevap kartı üret" onClick={() => navigate(`/dersler/${courseId}/alistirma`, { flashcards: selected?.id })} />
       <Tile title="Kapsam haritası" hint="Hangi konular işlendi" onClick={() => navigate(`/dersler/${courseId}/ilerleme`)} />
       <Tile title="Kendin Anlat" hint="Kendi cümlelerini kaynakla karşılaştır" onClick={() => navigate(`/dersler/${courseId}/kontrol`)} />
       <Tile

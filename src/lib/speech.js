@@ -4,6 +4,22 @@
 const RATES = [0.8, 0.9, 1, 1.1, 1.25]
 export const SPEECH_RATES = RATES
 
+const LETTERS = { b: 'be', c: 'ce', d: 'de', f: 'fe', g: 'ge', h: 'he', j: 'je', k: 'ke', l: 'le', m: 'me', n: 'ne', p: 'pe', q: 'kü', r: 're', s: 'se', t: 'te', v: 've', w: 'çift ve', x: 'iks', y: 'ye', z: 'ze' }
+
+/** f'(x) → "fe üssü iks", (a,b) → "a, be": tarayıcı sesi matematik işaretlerini atlamasın. Yalnız Türkçe metinde. */
+function mathSpeech(text) {
+  return text
+    .replace(/(?<!\p{L})([a-zA-Z])\s*(?:''|″)(?=\s*\()/gu, '$1 iki üssü ')
+    .replace(/(?<!\p{L})([a-zA-Z])\s*(?:['’′](?=\s*\()|′)/gu, '$1 üssü ')
+    .replace(/(?<!\p{L})([a-zA-Z])(\s(?:iki )?üssü)?\s*\(([^()]{1,30})\)/gu, (_, f, prime, arg) => `${f}${prime || ''} ${arg} `)
+    .replace(/[([\]]\s*(-?(?:\d+(?:\.\d+)?|[a-zA-Z]|∞))\s*[,;]\s*\+?(-?(?:\d+(?:\.\d+)?|[a-zA-Z]|∞))\s*[)\][]/g, ' $1, $2 ')
+    .replace(/√/g, ' karekök ')
+    .replace(/∞/g, ' sonsuz ')
+    .replace(/=/g, ' eşittir ')
+    .replace(/(?<![\p{L}\p{N}_'’])[b-df-hj-np-tv-zB-DF-HJ-NP-TV-Z](?![\p{L}\p{N}_])/gu, (c) => LETTERS[c.toLowerCase()])
+    .replace(/[ \t]+([,.;:!?])/g, '$1')
+}
+
 /** Markdown/formül/kod/bağlantı işaretlerini sesli okunacak hale getirir. */
 export function speechText(source) {
   let t = String(source ?? '')
@@ -24,6 +40,7 @@ export function speechText(source) {
   t = t.replace(/\s*\|\s*/g, ', ')
   t = t.replace(/[✳✦★→←↗↘⇒]/g, ' ')
   t = t.replace(/\s*[–—]\s*/g, ', ')
+  if (textLanguage(t) === 'tr') t = mathSpeech(t)
   // Her satır/madde kendi içinde bir cümle olsun: sonda noktalama yoksa nokta ekle (doğal duraklama).
   t = t
     .split('\n')

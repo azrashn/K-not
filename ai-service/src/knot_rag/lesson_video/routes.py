@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import ConfigDict, Field
 
+from knot_rag.explanations import question_language
 from knot_rag.lesson_video.config import LessonVideoSettings
 from knot_rag.lesson_video.store import JOB_ID, JobStore, QuotaError, cache_key
 from knot_rag.lesson_video.voice import (
@@ -51,7 +52,7 @@ class LessonVideoRequest(StrictModel):
     course_id: Identifier
     pages: list[PageRef] = Field(min_length=1, max_length=3)
     question: str = Field(default="", max_length=500)
-    lang: Literal["tr", "en"] = "tr"
+    lang: Literal["tr", "en"] | None = None   # None = the language of the question
     answer_text: str = Field(default="", max_length=3000)
     voice: Literal["standard", "ahenk-cep"] = "standard"
 
@@ -183,6 +184,9 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
 
     @router.post("", status_code=202)
     def create(body: LessonVideoRequest):
+        if body.lang is None:
+            lang = question_language(body.question, body.answer_text) if body.question.strip() else "tr"
+            body = body.model_copy(update={"lang": lang})
         if body.voice == AHENK_VOICE and not ahenk_ready(tts_cfg):
             return _error(503, "UNAVAILABLE_AHENK_MISSING")
         v_cfg, t_cfg = settings_for_choice(body.voice, voice_cfg, tts_cfg)

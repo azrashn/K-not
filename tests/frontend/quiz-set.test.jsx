@@ -23,8 +23,8 @@ afterEach(() => vi.useRealTimers())
 
 async function fill(user, { count, kind } = {}) {
   await user.type(await screen.findByLabelText('Konu'), 'nesne')
-  if (kind) await user.selectOptions(screen.getByLabelText('Soru türü'), kind)
-  if (count) await user.selectOptions(screen.getByLabelText('Soru sayısı'), String(count))
+  if (kind) await user.click(screen.getByLabelText('Soru türü').querySelector(`input[value="${kind}"]`))
+  if (count) await user.click(screen.getByLabelText('Soru sayısı').querySelector(`input[value="${count}"]`))
   await user.click(screen.getByRole('button', { name: 'Alıştırma hazırla' }))
 }
 
@@ -33,9 +33,9 @@ test('the count (1-15) and "Karışık" are basics; one question sends no count'
   api.createQuiz.mockResolvedValue({ id: 'q', topic: 'nesne', kind: 'OPEN', question: 'Nesne nedir?', options: [] })
   render(<CourseQuiz courseId="c" />)
   const counts = await screen.findByLabelText('Soru sayısı')
-  expect(Array.from(counts.querySelectorAll('option')).map((o) => o.value)).toEqual(Array.from({ length: 15 }, (_, i) => String(i + 1)))
+  expect(Array.from(counts.querySelectorAll('input')).map((o) => o.value)).toEqual(Array.from({ length: 15 }, (_, i) => String(i + 1)))
   expect(screen.getByText('Gelişmiş ayarlar').closest('details')).not.toContainElement(counts)
-  expect(screen.getByRole('option', { name: 'Karışık (türler sırayla)' })).toBeInTheDocument()
+  expect(screen.getByRole('radio', { name: 'Karışık (türler sırayla)' })).toBeInTheDocument()
   await fill(user)
   expect(api.createQuiz.mock.calls[0][1]).not.toHaveProperty('count')
   expect(await screen.findByText('Nesne nedir?')).toBeInTheDocument()

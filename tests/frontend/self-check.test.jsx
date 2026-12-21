@@ -39,6 +39,7 @@ const result = {
 };
 
 beforeEach(() => {
+  localStorage.clear();
   vi.resetAllMocks();
   api.conversations.mockResolvedValue([]);
   api.activity.mockResolvedValue({});
@@ -394,4 +395,21 @@ test("Eminim + çelişki notu; düzeltip tekrar kontrol edince Önce → Şimdi 
   expect((await screen.findByText(/^Önce:/)).textContent).toBe("Önce: Kaynakla çelişiyor → Şimdi: Kaynakta var");
   expect(screen.getByText(/Önceki cümlen:/)).toHaveTextContent("Kuyrukta son giren ilk çıkar");
   expect(screen.queryByText("Emindin, ama bu cümle kaynakla çelişiyor.")).toBeNull();
+});
+
+test("the draft is kept for the next visit, a hint word is added to the text, several sources can be picked", async () => {
+  const user = userEvent.setup();
+  api.selfCheckTerms.mockResolvedValue({ terms: ["segment", "ACK"] });
+  api.selfCheck.mockResolvedValue(result);
+  const first = render(<SelfCheck courseId="course" onOpenSource={vi.fn()} />);
+  await user.type(screen.getByLabelText("Konuyu kendi cümlelerinle yaz"), "TCP");
+  await user.click(await screen.findByRole("button", { name: "segment" }));
+  expect(screen.getByLabelText("Konuyu kendi cümlelerinle yaz")).toHaveValue("TCP segment");
+  first.unmount();
+  render(<SelfCheck courseId="course" onOpenSource={vi.fn()} />);
+  expect(screen.getByLabelText("Konuyu kendi cümlelerinle yaz")).toHaveValue("TCP segment");
+  await user.click(screen.getByRole("radio", { name: "Seçtiğim kaynaklar" }));
+  await user.click(await screen.findByRole("checkbox", { name: material.title }));
+  await user.click(screen.getByRole("button", { name: "Kontrol et" }));
+  expect(api.selfCheck).toHaveBeenLastCalledWith("course", { text: "TCP segment", material_ids: [material.id] }, expect.any(AbortSignal));
 });

@@ -82,3 +82,7 @@ describe('textLanguage', () => {
     expect(textLanguage('')).toBe('en')
   })
 })
+
+test('math signs are spoken: intervals, primes, roots and lone letters', () => {
+  expect(speechText("Açık aralık (a,b) için f'(x) = √x")).toBe('Açık aralık a, be için fe üssü iks eşittir karekök iks.')
+})
