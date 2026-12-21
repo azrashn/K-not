@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from knot_rag.claim_check import check_claim
+from knot_rag.claim_check import anchor_terms, check_claim
 from knot_rag.lesson_video.lines import LinesError, PageLine, PageLines, clean_text
 from knot_rag.text import content_tokens, fold, stem, stem_in, stem_set
 
@@ -144,6 +144,24 @@ def choose(say: str, lines: tuple[PageLine, ...], rows: list[list[PageLine]],
     return smallest[0], []
 
 
+POINT_STEMS = 3   # words a single line must share with the sentence to be pointed at without an original term
+
+
+def pointed(say: str, lines: tuple[PageLine, ...]) -> list[PageLine]:
+    """Lines to mark when no region carries the sentence alone: where its original term stands on the page
+    (up to MAX_LINES neighbouring lines, a term may be broken over them), else the line sharing the most
+    words. This only shows where to look; the choice stays FULL_PAGE with its reason."""
+    for term in sorted(anchor_terms(say), key=len, reverse=True):
+        wanted = fold(term)
+        for size in range(1, MAX_LINES + 1):
+            for i in range(len(lines) - size + 1):
+                if wanted in fold(" ".join(line.text for line in lines[i:i + size])):
+                    return list(lines[i:i + size])
+    stems = stem_set(say)
+    best = max(lines, key=lambda line: len(stems & stem_set(line.text)), default=None)
+    return [best] if best is not None and len(stems & stem_set(best.text)) >= POINT_STEMS else []
+
+
 def padded(lines: tuple[PageLine, ...], page: PageLines) -> Box:
     """One rectangle around the lines, a little wider, inside the page."""
     return (max(0.0, min(l.x0 for l in lines) - PAD_PT), max(0.0, min(l.y0 for l in lines) - PAD_PT),
@@ -204,4 +222,7 @@ def find_region(say: str, page: PageLines, line_index: int | None, pdf: Path, nu
     if rows:
         return Choice(DROP, (), TABLE_REGION_NOT_FOUND)
     marked = tied or ([page.lines[line_index]] if line_index is not None else [])
-    return Choice(FULL_PAGE, tuple(padded((line,), page) for line in marked), reason)
+    if marked:
+        return Choice(FULL_PAGE, tuple(padded((line,), page) for line in marked), reason)
+    run = pointed(say, page.lines)
+    return Choice(FULL_PAGE, (padded(tuple(run), page),) if run else (), reason)

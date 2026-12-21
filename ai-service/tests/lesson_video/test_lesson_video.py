@@ -514,3 +514,14 @@ def test_when_no_own_wording_passes_the_pages_own_sentence_is_read():
 
     result = generate_script(complete, pages, "what does differentiable on an open interval mean?", "en")
     assert [b.say for b in result.beats] == [said] and result.beats[0].support == "SUPPORTED"
+
+
+def test_a_translated_sentence_marks_the_lines_holding_its_original_term():
+    from knot_rag.lesson_video.lines import PageLine
+    from knot_rag.lesson_video.region import pointed
+
+    lines = (PageLine("A function f is differentiable at a. It is differentiable", 0, 0, 90, 10),
+             PageLine("on an open interval (a, b) if it is differentiable at every number.", 0, 12, 90, 22),
+             PageLine("Example 3.", 0, 30, 30, 40))
+    found = pointed("Bu aralıkta türevlenebilir demektir (differentiable on an open interval).", lines)
+    assert found == list(lines[:2]) and pointed("Bunun sayfada karşılığı yok.", lines) == []

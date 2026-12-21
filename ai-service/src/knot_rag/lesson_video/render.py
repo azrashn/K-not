@@ -109,7 +109,8 @@ CROP_PAD_PT = 36.0
 CROP_MIN_SHARE = 0.45
 PROBE_DPI = 36.0     # small picture of the whole page, only to check its size
 SCALE_SLACK_PX = 2
-FRAME_PX = 3
+FRAME_PX = 5
+MARK_ALPHA = 0.18   # how strongly the marked place is tinted
 
 
 @dataclass(frozen=True)
@@ -247,6 +248,9 @@ class Renderer:
             x0, y0 = max(0, x0), max(0, y0)
             x1, y1 = min(shown.width, x1), min(shown.height, y1)
             if x1 > x0 and y1 > y0:
+                # A marker stroke under the frame: the accent colour mixed into the page, the text stays readable.
+                part = img.crop((ox + x0, oy + y0, ox + x1, oy + y1))
+                img.paste(Image.blend(part, Image.new("RGB", part.size, self.c["accent"]), MARK_ALPHA), (ox + x0, oy + y0))
                 draw.rectangle((ox + x0, oy + y0, ox + x1, oy + y1), outline=self.c["accent"], width=FRAME_PX)
         self.source_chip(draw, label)
         draw.text((MARGIN, 24), "K-not · kaynaktan anlatım", font=font("sans", 24), fill=self.c["ink-3"])
