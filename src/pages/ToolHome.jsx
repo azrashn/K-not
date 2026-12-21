@@ -47,6 +47,12 @@ const TOOLS = {
   },
 };
 
+const EXAM_STEPS = [
+  ["Geçmiş sınavı yükle", "Soruların biçimi ve dağılımı okunur."],
+  ["Yeni sınav hazırla", "Sorular ders kaynaklarından çıkar."],
+  ["Yazdır ya da çöz", "Kâğıt şablonu seç veya ekranda yanıtla."],
+];
+
 export default function ToolHome({ tool = "sinav" }) {
   const t = TOOLS[tool] || TOOLS.sinav;
   const { navigate } = useApp();
@@ -62,6 +68,17 @@ export default function ToolHome({ tool = "sinav" }) {
       <PageTitle eyebrow={t.eyebrow} title={t.title} tone={t.tone}>
         {t.intro}
       </PageTitle>
+      {tool === "sinav" && (
+        <ol className="exam-steps">
+          {EXAM_STEPS.map(([title, text], i) => (
+            <li key={title}>
+              <span className="exam-step-no" aria-hidden>{i + 1}</span>
+              <strong>{title}</strong>
+              <span>{text}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       {courses.error && (
         <div className="product-error" role="alert">
           Dersler yüklenemedi.{" "}
@@ -92,6 +109,7 @@ export default function ToolHome({ tool = "sinav" }) {
                       </span>
                     ))}
                   </span>
+                  {tool === "sinav" && !statsOf(c, tool)[0][0] && <span className="tool-pick-need">Önce bu derse kaynak ekle.</span>}
                   <span className="tool-pick-go">{t.go} →</span>
                 </button>
               </li>
