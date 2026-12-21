@@ -99,9 +99,9 @@ export default function AssistantPanel({
               className="board-control"
               aria-expanded={answerOpen}
               title="Cevabı ortadaki çalışma alanında geniş aç"
-              onClick={() => setAnswerOpen(true)}
+              onClick={() => setAnswerOpen((v) => !v)}
             >
-              Cevabı büyüt
+              {answerOpen ? "Cevabı küçült" : "Cevabı büyüt"}
             </button>
             {(hasSteps(shownTurn) || shownTurn.steps_status === "PENDING") && (
               <button
