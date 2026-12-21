@@ -525,3 +525,14 @@ def test_a_translated_sentence_marks_the_lines_holding_its_original_term():
              PageLine("Example 3.", 0, 30, 30, 40))
     found = pointed("Bu aralıkta türevlenebilir demektir (differentiable on an open interval).", lines)
     assert found == list(lines[:2]) and pointed("Bunun sayfada karşılığı yok.", lines) == []
+
+
+def test_a_footer_is_not_offered_for_narration():
+    from knot_rag.lesson_video.lines import parse_bbox_layout
+
+    def line(y, words):
+        return f'<block><line xMin="1" yMin="{y}" xMax="90" yMax="{y + 4}">' + "".join(f"<word>{w}</word>" for w in words.split()) + "</line></block>"
+
+    xml = f'<doc><page width="100" height="100">{line(10, "Open interval definition")}{line(95, "MATH 101 Calculus")}</page></doc>'
+    page = parse_bbox_layout(xml.encode())
+    assert [l.text for l in page.lines] == ["Open interval definition"] and len(page.all_lines) == 2
