@@ -536,3 +536,17 @@ def test_a_footer_is_not_offered_for_narration():
     xml = f'<doc><page width="100" height="100">{line(10, "Open interval definition")}{line(95, "MATH 101 Calculus")}</page></doc>'
     page = parse_bbox_layout(xml.encode())
     assert [l.text for l in page.lines] == ["Open interval definition"] and len(page.all_lines) == 2
+
+
+def test_a_named_interval_is_marked_where_it_stands_and_a_term_is_said_once():
+    from knot_rag.lesson_video.lines import PageLine
+    from knot_rag.lesson_video.region import pointed
+    from knot_rag.lesson_video.script import Beat, drop_repeated_terms
+
+    lines = (PageLine("It is differentiable on an open interval (a, b).", 0, 0, 90, 10),
+             PageLine("In other words, f is differentiable on (0, ∞).", 0, 40, 90, 50))
+    say = "Türev (0, ∞) aralığında tanımlıdır (differentiable on an open interval)."
+    assert pointed(say, lines) == [lines[1]]
+
+    first, second = drop_repeated_terms([Beat(say, 0), Beat(say, 0)])
+    assert first.say == say and second.say == "Türev (0, ∞) aralığında tanımlıdır." and second.compared == say

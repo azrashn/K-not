@@ -222,6 +222,26 @@ def pick_voice_language(texts: list[str], requested: str) -> str:
     return max(("tr", "en"), key=lambda lang: (langs.count(lang), lang == requested))
 
 
+_TERM = re.compile(r"\s*\(([A-Za-z][A-Za-z' -]{3,60})\)")
+
+
+def drop_repeated_terms(beats: list[Beat]) -> list[Beat]:
+    """An original term in parentheses is said once. Later repeats are left out of the spoken text; the
+    sentence that was checked, term included, stays in `compared`."""
+    said: set[str] = set()
+    out = []
+    for beat in beats:
+        repeated = [m for m in _TERM.finditer(beat.say) if m[1].lower() in said]
+        said.update(m[1].lower() for m in _TERM.finditer(beat.say))
+        if repeated:
+            say = beat.say
+            for m in reversed(repeated):
+                say = say[:m.start()] + say[m.end():]
+            beat = replace(beat, say=say, compared=beat.compared or beat.say)
+        out.append(beat)
+    return out
+
+
 QUOTED_BEATS = 3
 
 
@@ -307,6 +327,8 @@ def generate_script(
         raise ScriptError("NO_GROUNDED_NARRATION", NO_NARRATION_MESSAGE)
     seen: set[str] = set()
     kept = [b for b in kept if not (b.say in seen or seen.add(b.say))]
+
+    kept = drop_repeated_terms(kept)
 
     closing_checked = False
     if closing:

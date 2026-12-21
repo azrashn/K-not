@@ -11,6 +11,7 @@ Nothing is scored.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -147,10 +148,31 @@ def choose(say: str, lines: tuple[PageLine, ...], rows: list[list[PageLine]],
 POINT_STEMS = 3   # words a single line must share with the sentence to be pointed at without an original term
 
 
+_FORMULA = re.compile(r"[(\[]\s*[^()\[\]\s]{1,8}\s*,\s*[^()\[\]\s]{1,8}\s*[)\]]|√\s*\w+")
+
+
+def _by_formula(say: str, lines: tuple[PageLine, ...]) -> list[PageLine]:
+    """Where the intervals and roots the sentence names stand on the page: the line holding most of them,
+    with the lines right under it that hold one too."""
+    squeeze = lambda text: re.sub(r"\s+", "", text)
+    wanted = {squeeze(m) for m in _FORMULA.findall(say)}
+    held = [sum(w in squeeze(line.text) for w in wanted) for line in lines]
+    if not any(held):
+        return []
+    start = held.index(max(held))
+    end = start + 1
+    while end < len(lines) and end - start < MAX_LINES and held[end]:
+        end += 1
+    return list(lines[start:end])
+
+
 def pointed(say: str, lines: tuple[PageLine, ...]) -> list[PageLine]:
     """Lines to mark when no region carries the sentence alone: where its original term stands on the page
     (up to MAX_LINES neighbouring lines, a term may be broken over them), else the line sharing the most
     words. This only shows where to look; the choice stays FULL_PAGE with its reason."""
+    formula = _by_formula(say, lines)
+    if formula:
+        return formula
     for term in sorted(anchor_terms(say), key=len, reverse=True):
         wanted = fold(term)
         for size in range(1, MAX_LINES + 1):

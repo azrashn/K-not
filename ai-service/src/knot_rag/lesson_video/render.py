@@ -111,6 +111,7 @@ PROBE_DPI = 36.0     # small picture of the whole page, only to check its size
 SCALE_SLACK_PX = 2
 FRAME_PX = 5
 MARK_ALPHA = 0.18   # how strongly the marked place is tinted
+ZOOM_HEIGHT = 330
 ZOOM_MIN_W, ZOOM_PAD, ZOOM_MAX = 700, 24, 3.0   # enlarged copy of the marked place: room needed, border, factor
 
 
@@ -225,7 +226,8 @@ class Renderer:
         return out
 
     def page_scene(self, page_img: Image.Image, page: PageLines, view: PageView, line_index: int | None, label: str,
-                   boxes: list[tuple[float, float, float, float]] | None = None) -> Image.Image:
+                   boxes: list[tuple[float, float, float, float]] | None = None,
+                   say: str = "", step: str = "") -> Image.Image:
         """Page + frames + source label; no caption yet. `boxes` (PDF points) are drawn as given; without
         them the line `line_index` is framed when it names a real line. Nothing is drawn on a picture that
         does not match the page."""
@@ -243,12 +245,16 @@ class Renderer:
             frames = []
         frames = frames if view.aligned else []
         # A narrow (portrait) page moves left, so the marked place can be shown enlarged beside it.
-        zoom = bool(frames) and W - 3 * MARGIN - shown.width >= ZOOM_MIN_W
+        zoom = bool(frames or say) and W - 3 * MARGIN - shown.width >= ZOOM_MIN_W
         ox, oy = MARGIN if zoom else (W - shown.width) // 2, MARGIN + 36 + (area_h - shown.height) // 2
         img.paste(shown, (ox, oy))
         draw.rectangle((ox - 1, oy - 1, ox + shown.width, oy + shown.height), outline=self.c["line"], width=1)
         if zoom:
-            self._enlarge(img, draw, shown, [tuple(round(v * scale) for v in f) for f in frames], ox + shown.width + MARGIN)
+            left, below = ox + shown.width + MARGIN, MARGIN + 60
+            if frames:
+                below = self._enlarge(img, draw, shown, [tuple(round(v * scale) for v in f) for f in frames], left)
+            if say:
+                self._explain(draw, say, step, left, below + 48)
         for frame in frames:
             x0, y0, x1, y1 = (round(v * scale) for v in frame)
             x0, y0 = max(0, x0), max(0, y0)
@@ -263,20 +269,31 @@ class Renderer:
         return img
 
     def _enlarge(self, img: Image.Image, draw: ImageDraw.ImageDraw, shown: Image.Image,
-                 frames: list[tuple[int, ...]], left: int) -> None:
+                 frames: list[tuple[int, ...]], left: int) -> int:
         """The part of the page inside the frames, copied larger into the free space on the right."""
         box = (max(0, min(f[0] for f in frames)), max(0, min(f[1] for f in frames)),
                min(shown.width, max(f[2] for f in frames)), min(shown.height, max(f[3] for f in frames)))
         if box[2] <= box[0] or box[3] <= box[1]:
-            return
+            return MARGIN + 60
         part = shown.crop(box)
-        area_w, area_h = W - MARGIN - left - 2 * ZOOM_PAD, H - 2 * MARGIN - CAPTION_H - 40 - 2 * ZOOM_PAD
+        area_w, area_h = W - MARGIN - left - 2 * ZOOM_PAD, ZOOM_HEIGHT
         factor = min(area_w / part.width, area_h / part.height, ZOOM_MAX)
         big = part.resize((max(1, round(part.width * factor)), max(1, round(part.height * factor))), Image.LANCZOS)
-        x, y = left + ZOOM_PAD, MARGIN + 36 + ZOOM_PAD + (area_h - big.height) // 2
+        x, y = left + ZOOM_PAD, MARGIN + 36 + ZOOM_PAD
         draw.rectangle((x - ZOOM_PAD, y - ZOOM_PAD, x + big.width + ZOOM_PAD, y + big.height + ZOOM_PAD),
                        fill=part.getpixel((0, 0)), outline=self.c["accent"], width=FRAME_PX)
         img.paste(big, (x, y))
+        return y + big.height + ZOOM_PAD
+
+    def _explain(self, draw: ImageDraw.ImageDraw, say: str, step: str, left: int, top: int) -> None:
+        """The sentence being read, written large under the enlarged lines."""
+        if step:
+            draw.text((left, top), step, font=font("mono", 30), fill=self.c["accent"])
+        f = font("sans", 44)
+        y = top + 52
+        for line in wrap_pixels(say, f, W - MARGIN - left, 0, 7):
+            draw.text((left, y), line, font=f, fill=self.c["ink"])
+            y += 62
 
     def intro_card(self, title: str, labels: list[str]) -> Image.Image:
         img, draw = self._canvas()
