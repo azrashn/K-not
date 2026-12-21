@@ -115,7 +115,7 @@ export class LessonVideosService {
     });
     const r = await this.ai.call('POST', '/api/v1/lesson-videos', {
       body: {
-        user_id: user.id, course_id: course, pages, question: (input.question ?? '').trim(), lang: input.lang ?? 'tr', answer_text: input.answer_text ?? '',
+        user_id: user.id, course_id: course, pages, question: (input.question ?? '').trim(), lang: input.lang, answer_text: input.answer_text ?? '',
         voice: input.voice ?? 'standard',
       },
       timeoutMs: 10_000,

@@ -473,3 +473,29 @@ def test_an_unreadable_page_costs_no_hourly_quota(tmp_path):
     failed = js.create("u1", "c1", REQ, KEY1)
     js.update(failed["id"], status="FAILED", code="SOURCE_UNREADABLE")
     assert js.create("u1", "c1", REQ, KEY1)["status"] == "QUEUED"
+
+
+def test_a_translated_script_without_original_terms_is_asked_for_once_more():
+    from knot_rag.lesson_video.lines import PageLine, PageLines
+    from knot_rag.lesson_video.script import TERM_REMINDER, generate_script
+
+    line = PageLine("It is differentiable on an open interval.", 0, 0, 10, 10)
+    pages = [("s.6", PageLines(100, 100, (line,), (line,)))]
+    asked = []
+
+    def complete(request):
+        asked.append(request.system)
+        term = " (open interval)" if TERM_REMINDER in request.system else ""
+        return json.dumps({"beats": [{"line": 1, "say": f"Fonksiyon bu açık aralıkta türevlenebilir{term}."}], "closing": ""})
+
+    result = generate_script(complete, pages, "açık aralık nedir?", "tr")
+    assert len(asked) == 2 and [b.support for b in result.beats] == ["ANCHORED"]
+
+
+def test_without_a_language_the_video_follows_the_question():
+    from knot_rag.explanations import question_language
+    from knot_rag.lesson_video.routes import LessonVideoRequest
+
+    assert LessonVideoRequest.model_fields["lang"].default is None
+    assert question_language("open interval nedir?") == "tr"
+    assert question_language("what is an open interval?") == "en"
