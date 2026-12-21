@@ -70,3 +70,12 @@ export function suggestionQuestions(selected, viewport) {
     { label: "Kaynakları karşılaştır", text: `Bu konu hakkında kaynakları karşılaştır${about}` },
   ];
 }
+
+// Cevabın "Kaynaklar" listesi: metinde kullanılan ya da [n] ile anılanlar; hiçbiri yoksa hepsi.
+export function shownSources(t) {
+  const evidence = t.evidence || [],
+    used = t.retrieval?.used_source_ids || [],
+    cited = new Set([...String(t.answer || "").matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1]))),
+    primary = evidence.filter((e) => used.includes(e.id) || cited.has(Number(e.n)));
+  return primary.length ? primary : evidence;
+}

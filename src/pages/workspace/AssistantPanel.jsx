@@ -1,7 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Voice from "../../components/Voice";
+import LessonVideoControls from "../../components/LessonVideo";
+import { pagesFromEvidence } from "../../lib/lesson-video";
 import { hasSteps } from "../../lib/board/content";
-import { CopyButton } from "./helpers";
+import { CopyButton, shownSources } from "./helpers";
+import AnswerText from "../../components/AnswerText";
+import { isExcerpt } from "../../lib/answer-labels";
+import { locationLabel } from "../../lib/source-label";
 import Thread from "./Thread";
 import Composer from "./Composer";
 import ToolsGrid from "./ToolsGrid";
@@ -12,9 +18,15 @@ export default function AssistantPanel({
   asideRef, boardVisible, setTextView, boardPending, boardTurn, lastBoardable, showOnBoard, setToolbarEl,
   shownTurn, turns, freshAnswer, autoSpoken, boardSpeaks, setError, courseId, toolbarEl, openBoardSource,
   chats, chatId, busy, chatLoading, openChat, newChat, navigate, selected, question, shownPage, openChapterPage,
-  openEvidence, threadProps, composerProps,
+  openEvidence, threadProps, composerProps, showTurnOnBoard,
 }) {
   const [tab, setTab] = useState("sohbet");
+  const [answerOpen, setAnswerOpen] = useState(false);
+  // Yeni cevap gelince ortadaki "Cevap" sekmesi kendiliğinden açılır; eski konuşma açılınca açılmaz.
+  useEffect(() => {
+    if (freshAnswer) setAnswerOpen(true);
+  }, [freshAnswer]);
+  const sheetTurn = answerOpen && !boardVisible ? shownTurn : null;
   // Soru gönderilince ya da bir kaynak açılınca sohbet görünür kalır.
   useEffect(() => {
     if (busy) setTab("sohbet");
@@ -47,11 +59,6 @@ export default function AssistantPanel({
           ))}
         </div>
         <div className="assistant-actions">
-          {chat && boardVisible && (
-            <button className="board-show" data-variant="text" onClick={() => setTextView(true)}>
-              Yazılı metne dön
-            </button>
-          )}
           <details className="viewer-more assistant-more">
             <summary aria-label="Konuşma seçenekleri" title="Konuşma seçenekleri">⋮</summary>
             <div className="assistant-more-body">
@@ -77,7 +84,6 @@ export default function AssistantPanel({
         </div>
       </header>
       <div className="assistant-pane" hidden={!chat}>
-        {boardVisible && <div key="board-tools" className="assistant-tools board-tools" ref={setToolbarEl} />}
         {!boardVisible && shownTurn && (
           <div key="voice-tools" className="assistant-tools">
             <Voice
@@ -87,33 +93,38 @@ export default function AssistantPanel({
               onAutoPlay={() => autoSpoken.current.add(shownTurn)}
             />
             <CopyButton text={shownTurn.answer || ""} onError={() => setError("Yanıt kopyalanamadı.")} />
-          </div>
-        )}
-        {boardVisible && shownTurn && (
-          <div className="active-question" key={`q-${turns.indexOf(shownTurn)}`} title={shownTurn.question || "Önceki soru"}>
-            <span>SEN</span>
-            <p>{shownTurn.question || "Önceki soru"}</p>
-          </div>
-        )}
-        {boardVisible && (
-          <section className="workspace-board center-board" aria-label="Tahtada anlatım">
-            <div className="workspace-board-head">
-              <div>
-                <span className="product-eyebrow">Tahtada anlatım</span>
-                <p>{boardTurn.question || "Önceki soru"}</p>
-              </div>
-            </div>
-            <Suspense fallback={<p role="status" className="text-sm text-ink-2">Tahta yükleniyor…</p>}>
-              <StepBoard
-                steps={boardTurn.steps}
-                evidence={boardTurn.evidence || []}
-                onSource={openBoardSource}
-                toolbarTarget={toolbarEl}
+            <button
+              type="button"
+              className="board-control"
+              aria-expanded={answerOpen}
+              title="Cevabı ortadaki çalışma alanında geniş aç"
+              onClick={() => setAnswerOpen(true)}
+            >
+              Cevabı büyüt
+            </button>
+            {(hasSteps(shownTurn) || shownTurn.steps_status === "PENDING") && (
+              <button
+                type="button"
+                className="board-control"
+                disabled={shownTurn.steps_status === "PENDING"}
+                title={shownTurn.steps_status === "PENDING" ? "Tahta adımları hazırlanıyor" : "Cevabı ortadaki çalışma alanında tahtada anlat"}
+                onClick={() => showTurnOnBoard(shownTurn)}
+              >
+                {shownTurn.steps_status === "PENDING" ? "Tahta hazırlanıyor…" : "Tahtada anlat"}
+              </button>
+            )}
+            {(shownTurn.evidence || []).length > 0 && (
+              <LessonVideoControls
+                courseId={courseId}
+                pages={pagesFromEvidence(shownTurn.evidence, threadProps.materials)}
+                question={shownTurn.question || ""}
+                answerText={shownTurn.answer || ""}
+                onOpenPage={openChapterPage}
               />
-            </Suspense>
-          </section>
+            )}
+          </div>
         )}
-        <Thread boardVisible={boardVisible} {...threadProps} />
+        <Thread boardVisible={false} sheetTurn={sheetTurn} {...threadProps} />
         <Composer {...composerProps} />
       </div>
       <div className="assistant-pane assistant-tools-pane" hidden={chat}>
@@ -125,6 +136,116 @@ export default function AssistantPanel({
           quickReady={Boolean(selected && selected.status === "READY" && !busy)}
         />
       </div>
+      {answerOpen && !boardVisible && shownTurn && (
+        <CenterSheet eyebrow="Cevap" title={shownTurn.question || "Önceki soru"} closeLabel="Kapat" onClose={() => setAnswerOpen(false)}>
+          <div className="answer-sheet">
+            {isExcerpt(shownTurn) ? (
+              <p className="answer-text answer-sheet-text">{shownTurn.answer}</p>
+            ) : (
+              <AnswerText
+                className="answer-text answer-sheet-text"
+                sentences={shownTurn.sentence_support}
+                summary={shownTurn.sentence_support_summary}
+                text={shownTurn.answer}
+                onCite={(n) => {
+                  const e = (shownTurn.evidence || []).find((x) => Number(x.n) === n);
+                  if (e) void openEvidence(e);
+                }}
+              />
+            )}
+            {shownSources(shownTurn).length > 0 && (
+              <details className="answer-sheet-sources">
+                <summary>Kaynaklar · {shownSources(shownTurn).length}</summary>
+                <ul>
+                  {shownSources(shownTurn).map((e) => (
+                    <li key={e.id}>
+                      <button type="button" className="board-chip press" title={e.title} onClick={() => { setAnswerOpen(false); void openEvidence(e); }}>
+                        [{e.n}] {e.title} · {locationLabel(e.location)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        </CenterSheet>
+      )}
+      {boardVisible && (
+        <BoardSheet title={boardTurn.question || "Önceki soru"} onClose={() => setTextView(true)}>
+          <Suspense fallback={<p role="status" className="text-sm text-ink-2">Tahta yükleniyor…</p>}>
+            <StepBoard
+              steps={boardTurn.steps}
+              evidence={boardTurn.evidence || []}
+              onSource={openBoardSource}
+              showSourceList={false}
+            />
+          </Suspense>
+        </BoardSheet>
+      )}
     </section>
+  );
+}
+
+// Cevap ve tahta ortadaki geniş çalışma alanında açılan sekmelerdir; kapatınca materyale dönülür.
+function CenterSheet({ eyebrow, title, closeLabel, onClose, children }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const back = document.activeElement;
+    box.current?.querySelector("[data-autofocus]")?.focus({ preventScroll: true });
+    if (box.current) box.current.scrollTop = 0;
+    return () => back?.focus?.();
+  }, []);
+  const slot = typeof document !== "undefined" ? document.getElementById("center-panel-slot") : null;
+  return createPortal(
+    <div className={`lv-backdrop board-sheet-backdrop${slot ? " lv-in-center" : ""}`}>
+      <section
+        ref={box}
+        className="lv-dialog board-sheet"
+        aria-label={eyebrow}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}
+      >
+        <header>
+          <div>
+            <span className="product-eyebrow">{eyebrow}</span>
+            <p className="board-sheet-q">{title}</p>
+          </div>
+          <button type="button" className="board-control" data-autofocus onClick={onClose}>{closeLabel}</button>
+        </header>
+        {children}
+      </section>
+    </div>,
+    slot || document.body,
+  );
+}
+
+// Tahta, dar sohbet sütununa sıkışmasın diye kendi geniş sekmesinde açılır; kapatınca yazılı cevaba dönülür.
+function BoardSheet({ title, onClose, children }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const back = document.activeElement;
+    box.current?.querySelector("[data-autofocus]")?.focus({ preventScroll: true });
+    if (box.current) box.current.scrollTop = 0;
+    return () => back?.focus?.();
+  }, []);
+  const slot = typeof document !== "undefined" ? document.getElementById("center-panel-slot") : null;
+  return createPortal(
+    <div className={`lv-backdrop board-sheet-backdrop${slot ? " lv-in-center" : ""}`} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section
+        ref={box}
+        className="lv-dialog board-sheet"
+        aria-label="Tahtada anlatım"
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}
+      >
+        <header>
+          <div>
+            <span className="product-eyebrow">Tahtada anlatım</span>
+            <p className="board-sheet-q">{title}</p>
+          </div>
+          <button type="button" className="board-control" data-autofocus onClick={onClose}>Yazılı metne dön</button>
+        </header>
+        {children}
+      </section>
+    </div>,
+    slot || document.body,
   );
 }

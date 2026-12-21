@@ -1,21 +1,22 @@
+import { useState } from "react";
 import { Btn } from "../../components/ui";
 import AnswerText from "../../components/AnswerText";
 import WhyFound from "../../components/WhyFound";
 import ClaimSupport from "../../components/ClaimSupport";
 import { modeLabel, statusLabel, stampFor, isExcerpt } from "../../lib/answer-labels";
 import { OCR_NOTE, fromImage, locationLabel } from "../../lib/source-label";
-import LessonVideoControls from "../../components/LessonVideo";
-import { pagesFromEvidence } from "../../lib/lesson-video";
 import { hasSteps } from "../../lib/board/content";
 import AnswerMoreMenu from "./AnswerMoreMenu";
-import { QuoteBlock, suggestionQuestions, watchLabel } from "./helpers";
+import { QuoteBlock, shownSources, suggestionQuestions, watchLabel } from "./helpers";
 
 // Konuşma: öneriler ve cevap kartları (damga, atıflar, kaynaklar, devam düğmeleri).
 export default function Thread({
-  boardVisible, onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
+  boardVisible, sheetTurn, onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
   setQuestion, openEvidence, references, setReferences, scopeMode, setScopeMode, setSelectedMaterials,
   busy, ask, navigate, courseId, materials, openChapterPage, showTurnOnBoard, draft,
 }) {
+  // Kaynaklar varsayılan olarak kapalı; kişi isterse "Kaynaklar" düğmesiyle açar.
+  const [openSources, setOpenSources] = useState({});
   function sourceButton(e) {
     return (
       <button key={e.id} onClick={() => openEvidence(e)} className="answer-source" data-kind={e.kind} title={e.title}>
@@ -104,14 +105,8 @@ export default function Thread({
               {turns.map((t, i) => {
                 const evidence = t.evidence || [],
                   used = t.retrieval?.used_source_ids || [],
-                  // Metinde [n] ile anılan kaynaklar da "kullanılan" sayılır (model atıfı doğrulanamasa bile).
-                  citedNumbers = new Set(
-                    [...String(t.answer || "").matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])),
-                  ),
-                  primary = evidence.filter(
-                    (e) => used.includes(e.id) || citedNumbers.has(Number(e.n)),
-                  ),
-                  shown = primary.length ? primary : evidence,
+                  shown = shownSources(t),
+                  primary = shown === evidence ? [] : shown,
                   rest = evidence.filter(
                     (e) => !shown.some((s) => s.id === e.id),
                   );
@@ -138,7 +133,9 @@ export default function Thread({
                           {modeLabel(t.response_mode)}
                         </span>
                       )}
-                      {isExcerpt(t) ? (
+                      {t === sheetTurn ? (
+                        <p className="answer-in-tab">Cevap ortadaki “Cevap” sekmesinde açık.</p>
+                      ) : isExcerpt(t) ? (
                         <QuoteBlock
                           text={t.answer}
                           label={"KAYNAKTAN ALINTI" + ((primary[0] || evidence[0]) ? " · " + locationLabel((primary[0] || evidence[0]).location) : "")}
@@ -164,7 +161,7 @@ export default function Thread({
                           {t.visual_analysis.region ? " · Seçili bölge" : ""}
                         </p>
                       )}
-                      <p className={stampFor(t) && !isExcerpt(t) ? "answer-status answer-status-quiet" : "answer-status"}>{statusLabel(t)}</p>
+                      {(isExcerpt(t) || !stampFor(t) || openSources[i]) && <p className={stampFor(t) && !isExcerpt(t) ? "answer-status answer-status-quiet" : "answer-status"}>{statusLabel(t)}</p>}
                       {t.generation_detail && (
                         <p className="answer-status-detail">
                           Ayrıntı: <code>{t.generation_detail}</code>
@@ -194,7 +191,8 @@ export default function Thread({
                           {c.message}
                         </p>
                       ))}
-                      {evidence.length > 0 && (
+                      {evidence.length > 0 && openSources[i] && (
+                        <div className="answer-sources-panel">
                         <div
                           className="answer-sources"
                           aria-label="Ortak yanıt kaynakları"
@@ -241,29 +239,20 @@ export default function Thread({
                           <WhyFound evidence={evidence} />
                           </details>
                         </div>
+                        </div>
                       )}
                       {(hasSteps(t) || t.steps_status === "PENDING" || evidence.length > 0) && (
                         <div className="answer-secondary">
-                          {(hasSteps(t) || t.steps_status === "PENDING") && (
+                          {evidence.length > 0 && (
                             <button
                               type="button"
                               className="board-show"
                               data-variant="text"
-                              disabled={t.steps_status === "PENDING"}
-                              title={t.steps_status === "PENDING" ? "Tahta adımları hazırlanıyor" : "Cevabı tahtada anlat"}
-                              onClick={() => showTurnOnBoard(t)}
+                              aria-expanded={!!openSources[i]}
+                              onClick={() => setOpenSources((o) => ({ ...o, [i]: !o[i] }))}
                             >
-                              {t.steps_status === "PENDING" ? "Tahta hazırlanıyor…" : "Tahtada anlat"}
+                              {openSources[i] ? "Kaynakları gizle" : `Kaynaklar · ${shown.length}`}
                             </button>
-                          )}
-                          {evidence.length > 0 && (
-                            <LessonVideoControls
-                              courseId={courseId}
-                              pages={pagesFromEvidence(t.evidence, materials)}
-                              question={t.question || ""}
-                              answerText={t.answer || ""}
-                              onOpenPage={openChapterPage}
-                            />
                           )}
                           {evidence.length > 0 && (
                             <AnswerMoreMenu

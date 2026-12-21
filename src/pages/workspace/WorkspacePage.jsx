@@ -225,6 +225,7 @@ export default function WorkspacePage({ courseId }) {
               toolbarEl, openBoardSource, chats, chatId, busy, chatLoading, openChat, newChat, navigate,
               selected, question, shownPage }}
             openChapterPage={openChapterRead}
+            showTurnOnBoard={showTurnOnBoard}
             openEvidence={openEvidenceRead}
             threadProps={{ onChatScroll, chatScroll, chatLoading, turns, hasReadyMaterial, selected, viewport,
               setQuestion, openEvidence: openEvidenceRead, references, setReferences, scopeMode, setScopeMode,

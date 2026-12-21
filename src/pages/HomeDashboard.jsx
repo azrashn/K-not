@@ -204,10 +204,18 @@ export default function HomeDashboard() {
               Tümünü gör →
             </button>
           </div>
-          <div className="compact-course-list quiet-courses">
-            {courses.data?.slice(0, 5).map((c) => (
+          <div className="compact-course-list quiet-courses knot-thread">
+            {[...(courses.data ?? [])]
+              .sort(
+                (a, b) =>
+                  Number(b.id === latest?.courseId) -
+                  Number(a.id === latest?.courseId),
+              )
+              .slice(0, 5)
+              .map((c) => (
               <button
                 key={c.id}
+                data-current={latest?.courseId === c.id ? '' : undefined}
                 onClick={() => navigate(`/dersler/${c.id}/calis`)}
               >
                 <span>

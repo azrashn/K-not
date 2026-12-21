@@ -1,13 +1,13 @@
 /* K-NOT product surfaces: calm hierarchy, one cobalt accent, real learning data. */
 :root {
-  --color-white: #fefdf9;
-  --color-paper: #f6f3ec;
-  --color-rail: #fefdf9;
-  --color-surface: #fefdf9;
-  --color-desk: #eee9e3;
-  --color-sheet: #fefdf9;
-  --color-line: #e2ded6;
-  --color-hair: #ebe7df;
+  --color-white: #ffffff;
+  --color-paper: #f7f6f3;
+  --color-rail: #f7f6f3;
+  --color-surface: #ffffff;
+  --color-desk: #efece6;
+  --color-sheet: #ffffff;
+  --color-line: #e3e0d8;
+  --color-hair: #ece9e2;
   --color-line-strong: #bcb7ae;
 
   --color-ink: #1f2638;
@@ -3759,3 +3759,172 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) .nav-tab:not(.nav-tab-row) > span
 .exam-school input { padding: 8px 10px; border: 1px solid var(--color-line-strong); border-radius: 6px; background: var(--color-surface); }
 .exam-sheet .exam-meta { flex-wrap: wrap; font-family: var(--font-sans, sans-serif); }
 .exam-sheet .exam-meta > * { white-space: nowrap; }
+
+/* ── Tasarım yönü: "Koyu menü". Lacivert sol menü, sakin açık içerik, nötr kartlar, tek vurgu rengi. ── */
+:root { --nav-bg: #1f2a44; --nav-ink: #c9d1e4; --nav-hover: rgba(255, 255, 255, 0.09); --nav-active: rgba(255, 255, 255, 0.16); }
+:root[data-theme='dark'] { --nav-bg: #141a2b; }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) { background: var(--nav-bg); }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) .nav-tab:not([aria-current]) { color: var(--nav-ink) !important; }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) .nav-tab.nav-tab:not([aria-current]):hover { background: var(--nav-hover) !important; color: #fff !important; }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) .nav-tab[aria-current] { background: var(--nav-active) !important; color: #fff !important; }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) > button svg rect { fill: #fff; }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) > button svg path { stroke: var(--nav-bg); }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) > button svg circle { fill: #fff; stroke: var(--nav-bg); }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) :is(button.press:not(.nav-tab)) { color: var(--nav-ink); }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) :is(button.press:not(.nav-tab)):hover { background: var(--nav-hover); color: #fff; }
+nav[aria-label='Ana gezinme']:not(.nav-drawer) div[title] { background: rgba(255, 255, 255, 0.14); color: #fff; }
+/* Ders renkleri: hepsi aynı nötr ton. Ayrım adla yapılır, renkle değil. */
+[data-hue], .courses-grid > li, .exam-course-list li { --hue-bg: var(--color-tab) !important; --hue-line: var(--color-accent-line) !important; }
+:root[data-theme='dark'] [data-hue], :root[data-theme='dark'] .courses-grid > li, :root[data-theme='dark'] .exam-course-list li { --hue-line: var(--color-line) !important; }
+.dashboard-grid .result-course { border-left: 1px solid var(--color-line); background: var(--color-sheet); }
+.dashboard-grid .result-course:hover { border-color: var(--color-accent); background: var(--color-wash); }
+/* Kartlar: 1px sınır, kalın şerit yok, hafif gölge. */
+.course-folder > .course-folder-body { border-left-width: 1px; border-color: var(--color-line); background: var(--color-sheet); box-shadow: var(--shadow-card); }
+.attempt-day li[data-state='ok'] { --st: var(--color-accent); }
+.attempt-day li[data-state='review'] { --st: var(--color-ink-3); }
+.section-heading h2::before, .section-heading:nth-of-type(2n) h2::before, .section-heading:nth-of-type(3n) h2::before, .dashboard-grid > aside .section-heading h2::before { background: var(--color-accent); }
+/* ── Bugün: defter sayfası + düğümlü ip ── */
+article.continue-panel, article.continue-panel:hover {
+  position: relative; max-width: none; margin-bottom: 28px; padding: 22px 28px 22px 56px;
+  background-color: var(--color-sheet); border: 1px solid var(--color-line); border-radius: 10px; box-shadow: var(--shadow-card);
+  background-image: repeating-linear-gradient(transparent 0, transparent 31px, var(--color-hair) 31px, var(--color-hair) 32px);
+  background-position: 0 14px;
+}
+article.continue-panel::before { content: ''; position: absolute; left: 38px; top: 0; bottom: 0; width: 1px; background: var(--color-accent-line); }
+article.continue-panel::after { content: ''; position: absolute; right: 24px; top: -1px; width: 16px; height: 36px; background: var(--color-accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+article.continue-panel > :is(.product-eyebrow, p, p:hover) { color: var(--color-ink-3); line-height: 32px; margin: 0; }
+article.continue-panel > .product-eyebrow { color: var(--color-accent); }
+article.continue-panel > :is(h3, h3:hover) { color: var(--color-ink); margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: 26px; line-height: 32px; letter-spacing: -0.03em; }
+article.continue-panel > button { margin-top: 12px; background: var(--color-accent) !important; color: #fff !important; }
+.knot-thread { position: relative; display: grid; gap: 0; padding-left: 4px; }
+.knot-thread::before { content: ''; position: absolute; left: 11px; top: 18px; bottom: 18px; width: 2px; background: var(--color-accent); opacity: 0.3; }
+.knot-thread > button, .knot-thread > button:hover { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 8px 12px 36px; background: transparent; border: 0; border-radius: 8px; }
+.knot-thread > button:hover { background: var(--color-wash); }
+.knot-thread > button::before { content: ''; position: absolute; left: 6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--color-paper); border: 2px solid var(--color-accent); z-index: 1; }
+.knot-thread > button[data-current]::before { left: 3px; width: 16px; height: 16px; margin-top: -8px; background: var(--color-accent); box-shadow: 0 0 0 4px var(--color-paper); }
+.knot-thread > button > span:first-child { flex: 1; min-width: 0; }
+.knot-thread strong { font-family: var(--font-serif); font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
+.knot-thread > button[data-current] strong { font-size: 22px; }
+.knot-thread small { color: var(--color-ink-3); }
+@media (max-width: 640px) { article.continue-panel, article.continue-panel:hover { padding-left: 44px; } article.continue-panel::before { left: 28px; } }
+/* ── İkinci ton: kehribar. Yalnızca küçük işaretlerde: ayraç, düğüm halkası, vurgu çizgisi, "eşleşti". ── */
+:root { --color-amber: #c28a2c; --color-amber-tint: #f6e8c8; }
+:root[data-theme='dark'] { --color-amber: #d9a447; --color-amber-tint: color-mix(in srgb, #d9a447 22%, var(--color-sheet)); }
+article.continue-panel::after { background: var(--color-amber); }
+.knot-thread > button[data-current]::before { border-color: var(--color-amber); }
+.attempt-day li[data-state='ok'] { --st: var(--color-amber); }
+.attempt-day li[data-state='ok'] .attempt-state { background: var(--color-amber-tint); border-radius: 6px; padding: 2px 8px; justify-self: start; }
+.section-heading h2::before, .section-heading:nth-of-type(2n) h2::before, .section-heading:nth-of-type(3n) h2::before, .dashboard-grid > aside .section-heading h2::before { background: var(--color-accent); }
+.dashboard-grid > section .section-heading:first-child h2::before { background: var(--color-amber); }
+.week-strip li[data-today='true'] .week-day { text-decoration-color: var(--color-amber); text-decoration-thickness: 2px; }
+/* ── Ders seçme (Quiz / Sınav / Kendin Anlat): defter kapağı. Solda spiral delikleri, marj çizgisi, üstte ders etiketi. ── */
+.tool-course { position: relative; }
+.tool-course::before { content: ''; position: absolute; z-index: 2; left: 12px; top: 14px; bottom: 14px; width: 10px; background: radial-gradient(circle at 5px 5px, color-mix(in srgb, var(--color-ink) 78%, transparent) 4.5px, transparent 5px) 0 0 / 10px 26px repeat-y; pointer-events: none; }
+.tool-course::after { content: ''; position: absolute; z-index: 2; left: 34px; top: 0; bottom: 0; width: 1px; background: var(--color-accent-line); pointer-events: none; }
+.tool-course .tool-course-tab, :root[data-theme='dark'] .tool-course .tool-course-tab { position: absolute; z-index: 3; left: 48px; top: 16px; max-width: calc(100% - 68px); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: 11px; font-weight: 400; color: var(--color-ink-3); }
+.tool-course .tool-course-body { padding: 38px 20px 16px 48px; border-radius: 4px 12px 12px 4px; }
+.tool-course:hover .tool-course-tab { border-color: transparent; }
+.tool-course:hover .tool-course-body { border-color: var(--color-accent); }
+/* ── Sohbet: varsayılan olarak yalnızca cevap. Kaynaklar "Kaynaklar" düğmesiyle açılır. ── */
+.chat-turn .answer-sources-panel { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-paper); }
+.chat-turn .answer-sources-panel > :first-child { margin-top: 0; }
+.chat-turn .answer-sources-panel .answer-sources { margin-top: 8px; }
+.chat-turn .answer-secondary { border-top: 0; padding-top: 4px; }
+
+/* Tahta: dar sohbet sütununda değil, kendi geniş sekmesinde açılır. */
+.board-sheet { width: min(64rem, 100%); height: min(46rem, calc(100dvh - 32px)); }
+.board-sheet > header { align-items: flex-start; }
+.board-sheet .board-sheet-q { margin: 4px 0 0; font-size: 14px; font-weight: 550; letter-spacing: -0.01em; color: var(--color-ink); }
+.board-sheet .board-scroll { max-height: none; }
+
+/* Ders seçimi: Quiz, Sınav ve Kendin Anlat için üç ayrı düzen (kart yok). */
+.tool-pick ul { list-style: none; margin: 0; padding: 0; }
+.tool-pick-row { display: grid; width: 100%; text-align: left; color: inherit; cursor: pointer; background: none; border: 0; font: inherit; }
+.tool-pick-no { font-size: 12px; color: var(--color-amber); }
+.tool-pick-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tool-pick-meta { font-size: 12px; color: var(--color-ink-3); }
+.tool-pick-nums { display: flex; gap: 14px; font-size: 13px; color: var(--color-ink-3); }
+.tool-pick-nums b { font-family: var(--font-serif); font-size: 20px; font-weight: 500; color: var(--color-ink); }
+.tool-pick-go { font-size: 13px; font-weight: 600; color: var(--color-accent); white-space: nowrap; }
+.tool-pick-row:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+/* Quiz: tek sütun, geniş satırlar; sol numara, sağda sayılar. Alt çizgi ile ayrılır. */
+.tool-pick[data-tool='alistirma'] ul { border-top: 2px solid var(--color-ink); }
+.tool-pick[data-tool='alistirma'] .tool-pick-row { grid-template-columns: 36px minmax(0, 1fr) auto auto; align-items: center; gap: 18px; padding: 18px 4px; border-bottom: 1px solid var(--color-line); }
+.tool-pick[data-tool='alistirma'] .tool-pick-row:hover { background: var(--color-wash); }
+.tool-pick[data-tool='alistirma'] .tool-pick-row:hover .tool-pick-go { text-decoration: underline; }
+/* Sınav: iki sütunlu sınav kâğıdı; kesik çizgili hücreler, numara üstte, ders adı büyük, altta işlem. */
+.tool-pick[data-tool='sinav'] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--color-ink); border-radius: 2px; background: var(--color-sheet); }
+.tool-pick[data-tool='sinav'] li { border-bottom: 1px dashed var(--color-line-strong); }
+.tool-pick[data-tool='sinav'] li:nth-child(odd) { border-right: 1px dashed var(--color-line-strong); }
+.tool-pick[data-tool='sinav'] li:nth-last-child(-n+2):nth-child(odd), .tool-pick[data-tool='sinav'] li:last-child { border-bottom: 0; }
+.tool-pick[data-tool='sinav'] .tool-pick-row { grid-template-columns: 1fr; gap: 10px; padding: 18px 20px; }
+.tool-pick[data-tool='sinav'] .tool-pick-no::before { content: 'Soru '; }
+.tool-pick[data-tool='sinav'] .tool-pick-row:hover { background: var(--color-wash); }
+/* Kendin Anlat: tek bir çizgili defter sayfası; her ders bir satır, solda boşluk çizgisi. */
+.tool-pick[data-tool='kontrol'] ul { padding: 8px 24px 8px 64px; border: 1px solid var(--color-line); border-left: 0; border-radius: 4px 12px 12px 4px; background: repeating-linear-gradient(var(--color-sheet) 0 55px, var(--color-hair) 55px 56px); position: relative; }
+.tool-pick[data-tool='kontrol'] ul::before { content: ''; position: absolute; left: 44px; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--color-amber) 60%, var(--color-sheet)); }
+.tool-pick[data-tool='kontrol'] .tool-pick-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: 56px; gap: 14px; }
+.tool-pick[data-tool='kontrol'] .tool-pick-no, .tool-pick[data-tool='kontrol'] .tool-pick-nums { display: none; }
+.tool-pick[data-tool='kontrol'] .tool-pick-main { flex-direction: row; align-items: baseline; gap: 12px; }
+.tool-pick[data-tool='kontrol'] .tool-course-name { font-size: 22px; }
+.tool-pick[data-tool='kontrol'] .tool-pick-row:hover .tool-course-name { color: var(--color-accent); }
+@media (max-width: 720px) {
+  .tool-pick[data-tool='alistirma'] .tool-pick-row { grid-template-columns: 28px minmax(0, 1fr); }
+  .tool-pick[data-tool='alistirma'] .tool-pick-nums, .tool-pick[data-tool='alistirma'] .tool-pick-go { grid-column: 2; }
+  .tool-pick[data-tool='sinav'] ul { grid-template-columns: 1fr; }
+  .tool-pick[data-tool='sinav'] li:nth-child(odd) { border-right: 0; }
+  .tool-pick[data-tool='kontrol'] ul { padding-left: 40px; }
+  .tool-pick[data-tool='kontrol'] ul::before { left: 24px; }
+  .tool-pick[data-tool='kontrol'] .tool-pick-go { display: none; }
+}
+
+/* Eski ders kartı ızgarası (.exam-course-list ul) üç düzene karışmasın. */
+.exam-course-list.tool-pick > ul { display: block; gap: 0; margin-top: 14px; }
+.exam-course-list.tool-pick[data-tool='sinav'] > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+@media (max-width: 720px) { .exam-course-list.tool-pick[data-tool='sinav'] > ul { grid-template-columns: 1fr; } }
+
+/* Tahta ve video, dar sohbet sütununda değil ortadaki geniş çalışma alanında açılır. */
+.material-viewer { position: relative; }
+.center-panel-slot { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.center-panel-slot > .lv-in-center { position: absolute; inset: 0; z-index: auto; padding: 0; display: block; background: var(--color-sheet); animation: none; pointer-events: auto; }
+.center-panel-slot > .lv-in-center > .lv-dialog { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; animation: none; padding: 16px 20px; }
+.center-panel-slot > .lv-in-center > .board-sheet { height: 100%; }
+
+/* Üstteki araç çubuğu: Dinle, kopyala, Tahtada anlat, Video; sığmazsa alt satıra iner. */
+.learning-assistant .assistant-tools:not(.board-tools) { flex-wrap: wrap; justify-content: flex-start; }
+.learning-assistant .assistant-tools > .voice-bar { flex: 1 1 auto; }
+
+.answer-sheet { overflow-y: auto; min-height: 0; padding: 4px 4px 16px; max-width: 46rem; }
+.answer-sheet-text { font-size: 17px; line-height: 1.75; color: var(--color-ink); }
+.answer-sheet-sources { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--color-line); }
+.answer-sheet-sources summary { cursor: pointer; font: 500 13px var(--font-mono); color: var(--color-accent); }
+.answer-sheet-sources ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.answer-sheet-sources .board-chip { max-width: 100%; }
+
+.answer-in-tab { margin: 0; padding: 10px 12px; border: 1px dashed var(--color-line-strong); border-radius: 8px; font-size: 13px; color: var(--color-ink-3); }
+.board-sheet > header { position: sticky; top: -16px; z-index: 3; margin: -16px -20px 0; padding: 14px 20px 10px; background: var(--color-sheet); border-bottom: 1px solid var(--color-hair); }
+
+/* Tahta sekmesi: düzenli, iki sütun (adımlar | kaynaklar), defter çizgisi yok. */
+.board-sheet .board-surface { background: var(--color-sheet); background-image: none; border: 1px solid var(--color-line); border-radius: 10px; }
+.board-sheet .board-scroll { padding: 6px 4px; }
+.board-sheet .board-layout { align-items: start; gap: 16px; }
+@container (min-width: 560px) { .board-sheet .board-layout { grid-template-columns: minmax(0, 1fr) 15rem; } }
+.board-sheet .board-sources { position: sticky; top: 76px; background: var(--color-paper); }
+.board-sheet .board-sources h3 { padding: 12px 14px 4px; font: 500 11px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-ink-3); }
+.board-sheet .board-source-row { border-radius: 6px; }
+.board-sheet .board-caption { margin-top: 12px; border-radius: 10px; }
+.board-sheet .board-step { border-bottom: 1px solid var(--color-hair); padding-bottom: 14px; }
+.board-sheet ol > li:last-child.board-step, .board-sheet .board-step:last-child { border-bottom: 0; }
+
+/* Tahta tam genişlikte: kaynaklar her adımın altındaki etiketlerde, yan liste yok. */
+.board-sheet .board-step { font-size: 17px; }
+.board-sheet .board-scroll { padding: 10px 14px; }
+.board-sheet .board-scroll { min-height: 24rem; max-height: none; }
+.board-sheet .board-step h3, .board-sheet .board-step [class*='text-'] { font-size: 1.35em; }
+
+/* Cevap araç çubuğu en fazla iki satır: ses seçici sohbette gizli (video ekranında durur). */
+.learning-assistant .assistant-tools .lv-voice { display: none; }
+.learning-assistant .assistant-tools:not(.board-tools) { gap: 6px; }
+.learning-assistant .assistant-tools:not(.board-tools) button { font-size: 13px; padding-inline: 10px; }
+/* Tahta, adım kaydırılırken başlığın altında kalsın. */
+.board-sheet .board-wrapper { scroll-margin-top: 96px; }

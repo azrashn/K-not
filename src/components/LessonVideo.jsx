@@ -144,8 +144,9 @@ function Dialog({ title, onClose, children }) {
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
   }
+  const slot = typeof document !== 'undefined' ? document.getElementById('center-panel-slot') : null
   return createPortal(
-    <div className="lv-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div className={`lv-backdrop${slot ? ' lv-in-center' : ''}`} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="lv-dialog" role="dialog" aria-modal="true" aria-labelledby={id} ref={box} onKeyDown={onKeyDown}>
         <header>
           <h2 id={id}>{title}</h2>
@@ -154,7 +155,7 @@ function Dialog({ title, onClose, children }) {
         {children}
       </div>
     </div>,
-    document.body,
+    slot || document.body,
   )
 }
 

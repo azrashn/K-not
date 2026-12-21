@@ -24,6 +24,7 @@ export default function Reader({
           data-kind={selected?.kind}
           aria-label="Ortak materyal görüntüleyici"
         >
+          <div id="center-panel-slot" className="center-panel-slot" />
           <div className="viewer-top">
           <header>
             <span className="product-eyebrow">
