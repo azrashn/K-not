@@ -144,8 +144,11 @@ export default function Reader({
                           })()}
               />
             )}
-          {tab === "sayfa" && videoId && selected?.status === "READY" && (
+          {tab === "sayfa" && videoId && !isFailed(selected) && (
             <div className="video-view">
+              {selected.status !== "READY" && (
+                <p role="status" className="product-note">Videoyu şimdi izleyebilirsin. Soru sormak için işlenmesi sürüyor.</p>
+              )}
               {url?.id === videoId ? (
                 <video
                   key={videoId}
@@ -179,7 +182,7 @@ export default function Reader({
               ) : (
                 <p role="status">Video açılıyor…</p>
               )}
-              {hasReadyDocument && url?.id === videoId && (
+              {selected.status === "READY" && hasReadyDocument && url?.id === videoId && (
                 <MaterialLinks
                   mode="page"
                   courseId={courseId}
@@ -188,7 +191,7 @@ export default function Reader({
                   onOpen={openLink}
                 />
               )}
-              <VideoProgressPanel
+              {selected.status === "READY" && <VideoProgressPanel
                 progress={
                   watch.progress?.video_id === videoId ? watch.progress : null
                 }
@@ -202,7 +205,7 @@ export default function Reader({
                     setCurrentMs(ms);
                   }
                 }}
-              />
+              />}
             </div>
           )}
           {tab === "metin" && source && (
