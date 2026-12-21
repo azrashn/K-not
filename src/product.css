@@ -429,7 +429,7 @@
 }
 .quiz-layout {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
   gap: 24px;
 }
 .quiz-layout .product-panel {
@@ -3218,14 +3218,9 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
 .course-shell-tabs { scrollbar-width: none; }
 .course-shell-tabs::-webkit-scrollbar { display: none; }
 
-/* Ders kabuğunda sayfa başlığı küçülür (ders adı ve sekme zaten üstte); alıştırma formunun ana düğmesi
-   1280×720 ekranda kaydırmadan görünür kalsın diye düğme satırı panelin altında yapışık durur. */
+/* Ders kabuğunda sayfa başlığı küçülür (ders adı ve sekme zaten üstte). */
 [data-course-shell] .product-title { padding: 16px 0 12px; }
 [data-course-shell] .product-title :is(h1, h2) { font-size: 28px; margin: 4px 0 6px; }
-[data-course-shell] .quiz-layout .quiz-actions {
-  position: sticky; bottom: 0; z-index: 1;
-  padding: 12px 0; border-top: 1px solid var(--color-hair); background: var(--color-sheet);
-}
 
 /* ── U5 · Çalışma alanı: Kaynaklar (sol) | Okuma (orta, en geniş) | Asistan (sağ) ──
    Yeni renk, süs ya da animasyon yok; yalnız yerleşim. Soru kutusu asistanın altında. */
@@ -3965,3 +3960,23 @@ button.coverage-topic:hover { border-color: var(--color-accent); }
 .flashcard-text { font-size: 18px; line-height: 1.6; animation: flashcard-in 200ms ease-out; }
 @keyframes flashcard-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .flashcard-text { animation: none; } }
+
+/* Görünür seçenekler: radyo düğmesi kartın tamamı; seçili olan vurgu kenarlığı ve kalın yazı. */
+.choices { display: grid; gap: 6px; min-width: 0; }
+.choices-label { font-size: 14px; color: var(--color-ink-2); }
+.choices-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.choices-list[data-variant='cards'] { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.choice { position: relative; display: grid; align-content: start; gap: 2px; min-width: 40px; max-width: 100%; margin: 0; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-sheet); cursor: pointer; transition: transform 150ms ease; }
+.choice:hover { transform: translateY(-1px); border-color: var(--color-accent); }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice strong { font-size: 14px; font-weight: 500; color: var(--color-ink); overflow-wrap: anywhere; text-align: center; }
+.choices-list[data-variant='cards'] .choice strong { text-align: left; }
+.choice span { font-size: 12px; line-height: 1.45; color: var(--color-ink-2); }
+.choice:has(input:checked) { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); background: var(--color-paper); }
+.choice:has(input:checked) strong { font-weight: 650; color: var(--color-accent); }
+.choice:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.choice:has(input:disabled) { opacity: 0.55; cursor: default; transform: none; }
+.quiz-modes { margin-bottom: 20px; }
+.quiz-modes .choice { padding: 16px 18px; }
+.quiz-modes .choice strong { font-size: 17px; }
+@media (prefers-reduced-motion: reduce) { .choice { transition: none; } .choice:hover { transform: none; } }

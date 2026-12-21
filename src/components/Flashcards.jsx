@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { api } from "../api/endpoints";
 import { videoErrorText } from "../lib/video";
+import Choices from "./Choices";
 
 // Bir materyalden bilgi kartları. Arka yüzdeki alıntı kaynaktan birebirdir; kartlar saklanmaz.
 export default function Flashcards({ courseId, materials, initial, onOpenSource }) {
@@ -37,11 +38,7 @@ export default function Flashcards({ courseId, materials, initial, onOpenSource 
     <section className="flashcards product-panel" aria-labelledby="flashcards-h">
       <h2 id="flashcards-h" className="flashcards-title">Bilgi kartları</h2>
       <div className="flashcards-bar">
-        <select aria-label="Kart materyali" value={material.id} onChange={(e) => setPicked(e.target.value)}>
-          {usable.map((m) => (
-            <option key={m.id} value={m.id}>{m.title}</option>
-          ))}
-        </select>
+        <Choices label="Kart materyali" value={material.id} onChange={setPicked} options={usable.map((m) => [m.id, m.title])} />
         <button type="button" className="action-btn" disabled={deck.status === "loading"} onClick={make}>
           Kart oluştur
         </button>

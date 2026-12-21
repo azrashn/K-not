@@ -1,3 +1,4 @@
+import Choices from "../components/Choices";
 import Flashcards from "../components/Flashcards";
 import { useEffect, useMemo, useRef, useState } from "react";
 import RichText, { RichInline } from "../components/RichText";
@@ -23,6 +24,19 @@ const labels = {
   OPEN: "Açık uçlu yansıtma",
   MATCHING: "Eşleştirme",
 };
+const KIND_HINTS = {
+  MULTIPLE_CHOICE: "Şıklardan birini seç",
+  TRUE_FALSE: "Cümle doğru mu, karar ver",
+  CLOZE: "Eksik kelimeyi yaz",
+  SHORT_ANSWER: "Bir iki cümleyle yanıtla",
+  OPEN: "Kendi cümlelerinle anlat",
+  MATCHING: "Terimleri eşleştir",
+  MIXED: "Her türden sırayla",
+};
+const MODES = [
+  ["quiz", "Soru çöz", "Kaynaktan soru hazırla, yanıtla, açıklamasını gör"],
+  ["cards", "Bilgi kartları", "Soru-cevap kartlarını çevirerek tekrar et"],
+];
 // Sohbetteki sorunun tamamı konu alanına yazılmasın: ilk cümle, en fazla 80 karakter, kelime sınırında.
 function shortTopic(text) {
   const first = String(text).trim().split(/(?<=[.?!])\s/)[0].replace(/[?!.]+$/, "");
@@ -61,6 +75,7 @@ const QUIZ_COUNTS = Array.from({ length: 15 }, (_, i) => i + 1);
 const SET_POLL_MS = 2000;
 export default function CourseQuiz({ courseId }) {
   const [cardsFor, setCardsFor] = useState("");
+  const [mode, setMode] = useState("quiz");
   const { navigate, takeIntent } = useApp(),
     // In the course shell the course is already chosen: no course list is asked for and no selector shown.
     inShell = useInShell(),
@@ -166,7 +181,10 @@ export default function CourseQuiz({ courseId }) {
     consumed.current = true;
     const intent = takeIntent?.();
     if (intent?.topic) setTopic(shortTopic(intent.topic));
-    if (intent?.flashcards) setCardsFor(intent.flashcards);
+    if (intent?.flashcards !== undefined) {
+      setMode("cards");
+      setCardsFor(intent.flashcards || "");
+    }
     if (intent?.materialId) {
       // Started from the study screen: keep the quiz on the material the student was looking at.
       setScopeMode("active");
@@ -290,7 +308,12 @@ export default function CourseQuiz({ courseId }) {
         veya video bölümüne dönebilirsin.
       </PageTitle>
       {courses.error && <div className="product-error" role="alert">Dersler yüklenemedi. <button className="product-link" onClick={courses.reload}>Dersleri yeniden yükle</button></div>}
+      <div className="quiz-modes">
+        <Choices label="Nasıl çalışmak istersin?" variant="cards" value={mode} onChange={setMode} options={MODES} />
+      </div>
+      {mode === "cards" && !(course && materials.length > 0) && <p className="product-note">Kart çıkarmak için bu derste hazır bir materyal olmalı.</p>}
       {course && materials.length > 0 && (
+        <div hidden={mode !== "cards"}>
         <Flashcards
           key={`${course}-${cardsFor}`}
           courseId={course}
@@ -298,7 +321,9 @@ export default function CourseQuiz({ courseId }) {
           initial={cardsFor}
           onOpenSource={(m, location) => navigate(`/dersler/${course}/calis`, { openPage: { materialId: m.id, page: location?.page ?? location?.slide ?? 1 } })}
         />
+        </div>
       )}
+      {mode === "quiz" && (
       <div className="quiz-layout">
         <aside>
           <form
@@ -347,38 +372,21 @@ export default function CourseQuiz({ courseId }) {
                 placeholder="Boş bırakırsan karışık sorulur"
               />
             </label>
-            <div className="quiz-count-row">
-              <label>
-                Soru türü
-                <select
-                  aria-label="Soru türü"
-                  disabled={busy}
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value)}
-                >
-                  {Object.entries(kindChoices).map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Soru sayısı
-                <select
-                  aria-label="Soru sayısı"
-                  disabled={busy}
-                  value={count}
-                  onChange={(e) => setCount(Number(e.target.value))}
-                >
-                  {QUIZ_COUNTS.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <Choices
+              label="Soru türü"
+              variant="cards"
+              disabled={busy}
+              value={kind}
+              onChange={setKind}
+              options={Object.entries(kindChoices).map(([id, label]) => [id, label, KIND_HINTS[id]])}
+            />
+            <Choices
+              label="Soru sayısı"
+              disabled={busy}
+              value={String(count)}
+              onChange={(v) => setCount(Number(v))}
+              options={QUIZ_COUNTS.map((n) => [String(n), String(n)])}
+            />
             {!topic.trim() && (
               <p className="product-note">
                 {watchedOnly
@@ -395,21 +403,13 @@ export default function CourseQuiz({ courseId }) {
                 ))}
               </div>
             )}
-            <label>
-              Zorluk
-              <select
-                aria-label="Zorluk"
-                disabled={busy}
-                value={difficulty}
-                onChange={(e) => setDifficulty(e.target.value)}
-              >
-                {Object.entries(DIFFICULTY_CHOICES).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Choices
+              label="Zorluk"
+              disabled={busy}
+              value={difficulty}
+              onChange={setDifficulty}
+              options={Object.entries(DIFFICULTY_CHOICES)}
+            />
             {difficulty !== "medium" && <p className="product-note">{DIFFICULTY_NOTE}{difficulty === "hard" && ` ${HARD_NOTE}`}</p>}
             {count > 1 && (
               <p className="product-note">
@@ -904,6 +904,7 @@ export default function CourseQuiz({ courseId }) {
           )}
         </section>
       </div>
+      )}
     </PageFrame>
   );
 }
