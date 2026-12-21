@@ -41,10 +41,11 @@ export default function MaterialLinks({ mode, courseId, materialId, page, getTim
   const regionId = useId();
   const requestKey = useRef(0);
 
-  const load = useCallback(() => {
+  // `quiet`: a re-check while the screen text is still being read keeps what is already shown.
+  const load = useCallback((quiet) => {
     const abort = new AbortController();
     const key = ++requestKey.current;
-    setState({ status: "loading" });
+    if (quiet !== true) setState({ status: "loading" });
     const position = mode === "video" ? { page } : { timeMs: getTimeMs?.() ?? 0 };
     api
       .materialLinks(courseId, materialId, position, abort.signal)
@@ -62,6 +63,30 @@ export default function MaterialLinks({ mode, courseId, materialId, page, getTim
     if (!open) return undefined;
     return load();
   }, [open, load]);
+
+  // The first search of a video has to read its on-screen text: start that as soon as the video is open.
+  useEffect(() => {
+    if (mode !== "page") return;
+    Promise.resolve(api.materialLinks(courseId, materialId, { timeMs: 0 })).catch(() => {});
+  }, [mode, courseId, materialId]);
+
+  // While it is being read, look again by itself.
+  const preparing = state.status === "ready" && state.preparing;
+  useEffect(() => {
+    if (!open || !preparing) return undefined;
+    const timer = setTimeout(() => load(true), 5000);
+    return () => clearTimeout(timer);
+  }, [open, preparing, state, load]);
+
+  // Seconds spent searching, so the wait is visibly alive.
+  const busy = open && (state.status === "loading" || preparing);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!busy) return undefined;
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
 
   // A different material never inherits the previous panel.
   useEffect(() => {
@@ -135,6 +160,13 @@ export default function MaterialLinks({ mode, courseId, materialId, page, getTim
         <div id={regionId} ref={panel} role="region" aria-label={copy.region} className="material-links-panel" style={place_ || undefined}
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(true); } }}>
           <p className="material-links-head">Benzer anlatım · tahmini eşleşme</p>
+          {busy && (
+            <p role="status" className="material-links-busy">
+              <span className="material-links-spinner" aria-hidden="true" />
+              {preparing ? "Videodaki yazılar okunuyor" : mode === "page" ? "Slayt aranıyor" : "Videoda aranıyor"}…
+              <span aria-hidden="true">{seconds} sn</span>
+            </p>
+          )}
           {state.status === "loading" && (
             <ul className="material-links-list" aria-busy="true" aria-label="Yükleniyor">
               {[0, 1, 2].map((i) => (
@@ -155,9 +187,9 @@ export default function MaterialLinks({ mode, courseId, materialId, page, getTim
               {copy.empty}
             </p>
           )}
-          {state.status === "ready" && state.preparing && (
-            <p role="status" className="material-links-note">
-              Videodaki ekran yazısı ilk kez okunuyor; bu birkaç dakika sürebilir.{" "}
+          {preparing && (
+            <p className="material-links-note">
+              Videodaki ekran yazısı ilk kez okunuyor; bu birkaç dakika sürebilir, sonuç kendiliğinden gelir.{" "}
               <button type="button" className="product-link" onClick={load}>
                 Yeniden dene
               </button>
