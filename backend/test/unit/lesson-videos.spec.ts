@@ -79,7 +79,8 @@ describe('LessonVideosService', () => {
   it('sends storage details and a label built from the title; unknown, unfinished or non-PDF/PPTX material is 404', async () => {
     const { svc, calls } = make({}, { 'POST /api/v1/lesson-videos': { kind: 'response', status: 202, body: { job_id: JOB } } });
     expect(await svc.create(USER, 'c1', { pages: [{ material_id: 'pdf_a', page: 4 }], question: ' TCP nedir? ' })).toEqual({ jobId: JOB });
-    expect(calls[0].body).toMatchObject({ user_id: 'u1', course_id: 'c1', lang: 'tr', question: 'TCP nedir?', pages: [{ material_id: 'pdf_a', page: 4, label: 'Chapter_3 · s.4', storage_key: 'documents/a/original.pdf' }] });
+    expect(calls[0].body).toMatchObject({ user_id: 'u1', course_id: 'c1', question: 'TCP nedir?', pages: [{ material_id: 'pdf_a', page: 4, label: 'Chapter_3 · s.4', storage_key: 'documents/a/original.pdf' }] });
+    expect((calls[0].body as { lang?: string }).lang).toBeUndefined(); // the AI service takes it from the question
     for (const id of ['pdf_b', 'file_t', 'pdf_zz']) await expect(svc.create(USER, 'c1', { pages: [{ material_id: id, page: 1 }] })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
   it('maps the ai-service quota answers to 429 with a student-readable message', async () => {
