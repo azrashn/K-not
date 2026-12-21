@@ -157,9 +157,16 @@ def pointed(say: str, lines: tuple[PageLine, ...]) -> list[PageLine]:
             for i in range(len(lines) - size + 1):
                 if wanted in fold(" ".join(line.text for line in lines[i:i + size])):
                     return list(lines[i:i + size])
+    # No original term: the neighbouring lines that together share the most words, the fewest lines that do.
     stems = stem_set(say)
-    best = max(lines, key=lambda line: len(stems & stem_set(line.text)), default=None)
-    return [best] if best is not None and len(stems & stem_set(best.text)) >= POINT_STEMS else []
+    best, shared = [], POINT_STEMS - 1
+    for size in range(1, MAX_LINES + 1):
+        for i in range(len(lines) - size + 1):
+            part = lines[i:i + size]
+            found = len(stems & stem_set(" ".join(line.text for line in part)))
+            if found > shared:
+                best, shared = list(part), found
+    return best
 
 
 def padded(lines: tuple[PageLine, ...], page: PageLines) -> Box:
@@ -221,8 +228,7 @@ def find_region(say: str, page: PageLines, line_index: int | None, pdf: Path, nu
             reason = REREAD_FAILED
     if rows:
         return Choice(DROP, (), TABLE_REGION_NOT_FOUND)
-    marked = tied or ([page.lines[line_index]] if line_index is not None else [])
-    if marked:
-        return Choice(FULL_PAGE, tuple(padded((line,), page) for line in marked), reason)
-    run = pointed(say, page.lines)
+    if tied:
+        return Choice(FULL_PAGE, tuple(padded((line,), page) for line in tied), reason)
+    run = pointed(say, page.lines) or ([page.lines[line_index]] if line_index is not None else [])
     return Choice(FULL_PAGE, (padded(tuple(run), page),) if run else (), reason)
