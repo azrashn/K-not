@@ -231,6 +231,9 @@ def quoted_beats(pages: list[PageLines], question: str) -> list[Beat]:
     found: list[tuple[int, int, int, str]] = []   # (shared words, page, position, sentence)
     for p, page in enumerate(pages):
         text = " ".join(line.text for line in page.lines)
+        # Spoken as written: join words the page broke at a line end; TeX primes come out of pdftotext as "0".
+        text = re.sub(r"(?<=[a-z])- (?=[a-z])", "", text)
+        text = re.sub(r"\b([fgh]) 0 ?(?=\()", r"\1'", text)
         for n, sentence in enumerate(re.split(r"(?<=[.!?])\s+", text)):
             shared = len(asked & stem_set(sentence))
             if shared >= 2 and len(sentence.split()) >= 6 and SAY_MIN <= len(sentence) <= SAY_MAX:
