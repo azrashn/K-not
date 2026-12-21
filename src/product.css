@@ -3853,7 +3853,7 @@ article.continue-panel::after { background: var(--color-amber); }
 .tool-pick[data-tool='sinav'] li:nth-child(odd) { border-right: 1px dashed var(--color-line-strong); }
 .tool-pick[data-tool='sinav'] li:nth-last-child(-n+2):nth-child(odd), .tool-pick[data-tool='sinav'] li:last-child { border-bottom: 0; }
 .tool-pick[data-tool='sinav'] .tool-pick-row { grid-template-columns: 1fr; gap: 10px; padding: 18px 20px; }
-.tool-pick[data-tool='sinav'] .tool-pick-no::before { content: 'Soru '; }
+.tool-pick[data-tool='sinav'] .tool-pick-no { display: none; }
 .tool-pick[data-tool='sinav'] .tool-pick-row:hover { background: var(--color-wash); }
 /* Kendin Anlat: tek bir çizgili defter sayfası; her ders bir satır, solda boşluk çizgisi. */
 .tool-pick[data-tool='kontrol'] ul { padding: 8px 24px 8px 64px; border: 1px solid var(--color-line); border-left: 0; border-radius: 4px 12px 12px 4px; background: repeating-linear-gradient(var(--color-sheet) 0 55px, var(--color-hair) 55px 56px); position: relative; }
