@@ -3,7 +3,7 @@ import { AccessService } from "../courses/access.service";
 import type { AuthUser } from "../common/request-context";
 import { KnowledgeService } from "../knowledge/knowledge.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { buildCoverage, pageOf, type Events } from "./coverage";
+import { buildCoverage, pageOf, pageTitles, type Events } from "./coverage";
 
 const TTL_MS = 30_000;
 
@@ -55,6 +55,16 @@ export class CoverageService {
       })),
       events,
     );
+    for (const m of value.materials as any[]) {
+      // Adlar yalnız ağacın etiketi: alınamazsa sayfa numarası gösterilir.
+      try {
+        const { segments } = (await this.knowledge.preview(user, courseId, m.material_id)) as any;
+        const titles = pageTitles(m.kind, segments);
+        for (const p of m.pages) if (titles.get(p.page)) p.title = titles.get(p.page);
+      } catch {
+        /* etiketsiz */
+      }
+    }
     this.cache.set(key, { at: Date.now(), value });
     if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value!);
     return value;

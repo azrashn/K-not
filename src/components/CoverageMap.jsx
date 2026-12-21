@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { api } from '../api/endpoints'
 import { useResource } from '../hooks/useApi'
-import { daysUntil, pageLabel, pageMark, pageRanges, readExamDate } from '../lib/coverage'
+import { daysUntil, pageLabel, pageMark, pageRanges, readExamDate, topicBranches } from '../lib/coverage'
 
 // Tek kare. memo: tek bir sayfa değişince 300 karenin hepsi yeniden çizilmez.
 const Cell = memo(function Cell({ page, tab }) {
@@ -37,9 +37,7 @@ function PageGrid({ material, onOpen }) {
   const onKeyDown = (e) => {
     const page = pageOf(e.target)
     if (!page) return
-    const cells = box.current.querySelectorAll('.coverage-cell')
-    const columns = [...cells].filter((c) => c.offsetTop === cells[0].offsetTop).length || 1
-    const keys = { ArrowRight: page + 1, ArrowLeft: page - 1, ArrowDown: page + columns, ArrowUp: page - columns, Home: 1, End: material.page_count }
+    const keys = { ArrowRight: page + 1, ArrowLeft: page - 1, ArrowDown: page + 1, ArrowUp: page - 1, Home: 1, End: material.page_count }
     if (!(e.key in keys)) return
     e.preventDefault()
     move(keys[e.key])
@@ -51,7 +49,7 @@ function PageGrid({ material, onOpen }) {
   return (
     <div
       ref={box}
-      className="coverage-grid"
+      className="coverage-tree"
       role="group"
       aria-label={`${material.title} sayfa haritası`}
       onKeyDown={onKeyDown}
@@ -61,9 +59,22 @@ function PageGrid({ material, onOpen }) {
         if (p) setFocus(p)
       }}
     >
-      {material.pages.map((p) => (
-        <Cell key={p.page} page={p} tab={p.page === focus} />
-      ))}
+      <ul>
+        {topicBranches(material.pages).map((b) => (
+          <li key={b.pages[0].page}>
+            {linked ? (
+              <button type="button" className="coverage-topic" onClick={() => onOpen(material, b.pages[0].page)}>{b.title}</button>
+            ) : (
+              <span className="coverage-topic">{b.title}</span>
+            )}
+            <span className="coverage-leaves">
+              {b.pages.map((p) => (
+                <Cell key={p.page} page={p} tab={p.page === focus} />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -77,7 +88,7 @@ function PageLink({ m, page, onOpen }) {
   )
 }
 
-export default function CoverageMap({ courseId, onOpenPage }) {
+export default function CoverageMap({ courseId, onOpenPage, onCards }) {
   const resource = useResource((signal) => api.coverage(courseId, signal), [courseId])
   const exam = useMemo(readExamDate, [])
   const left = exam ? daysUntil(exam.date) : null
@@ -115,11 +126,18 @@ export default function CoverageMap({ courseId, onOpenPage }) {
               {total - touched > 0 ? `: hiç bakmadığın ${total - touched} sayfa var.` : '.'}
             </p>
           )}
+          <ul className="coverage-root" aria-label="Ders haritası">
           {materials.map((m) => {
             const ranges = pageRanges(m.untouched_pages)
             return (
-              <article className="coverage-material" key={m.material_id} data-material-coverage={m.material_id}>
-                <h3 className="coverage-name">{m.title}</h3>
+              <li key={m.material_id}>
+              <article className="coverage-material" data-material-coverage={m.material_id}>
+                <div className="coverage-head">
+                  <h3 className="coverage-name">{m.title}</h3>
+                  {onCards && (
+                    <button type="button" className="product-link" onClick={() => onCards(m)}>Bilgi kartı oluştur</button>
+                  )}
+                </div>
                 <p className="coverage-count">
                   <span className="coverage-num">{m.touched_count}</span> / <span className="coverage-num">{m.page_count}</span> sayfa
                 </p>
@@ -141,8 +159,10 @@ export default function CoverageMap({ courseId, onOpenPage }) {
                   </p>
                 )}
               </article>
+              </li>
             )
           })}
+          </ul>
           <p className="coverage-legend">
             <span className="coverage-key" data-k="S">S</span> Soruldu (sohbette bu sayfa kaynak gösterildi) · <span className="coverage-key" data-k="A">A</span> Alıştırmada çıktı (bu sayfadan soru geldi) · boş kare: dokunulmadı.
             Sayfa açma kaydı tutulmuyor; yalnızca sohbette kaynak gösterilen ve alıştırma sorusunun geldiği sayfalar işaretlenir.

@@ -3940,3 +3940,28 @@ article.continue-panel::after { background: var(--color-amber); }
 /* The first paragraph answers the question: it leads, the rest explains. */
 .assistant-message .answer-text p:first-child { font-size: 1.06rem; font-weight: 550; color: var(--color-ink); }
 .assistant-message .answer-text p + p { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--color-accent-tint); }
+
+/* Kapsam ağacı: ders → materyal → konu → sayfa. Çizgiler yalnız bağı gösterir. */
+.coverage-root, .coverage-root ul, .coverage-tree ul { list-style: none; margin: 0; padding: 0; }
+.coverage-root > li, .coverage-tree li { position: relative; padding-left: 22px; }
+.coverage-root > li::before, .coverage-tree li::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; border-left: 1.5px solid var(--color-accent); opacity: 0.45; }
+.coverage-root > li::after, .coverage-tree li::after { content: ''; position: absolute; left: 6px; top: 22px; width: 12px; border-top: 1.5px solid var(--color-accent); opacity: 0.45; }
+.coverage-root > li:last-child::before, .coverage-tree li:last-child::before { bottom: auto; height: 22px; }
+.coverage-root > li { padding-top: 6px; }
+.coverage-tree li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+.coverage-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.coverage-topic { border: 1px solid var(--color-line); border-radius: 8px; background: transparent; color: var(--color-ink); font: inherit; font-size: 14px; padding: 5px 10px; text-align: left; }
+button.coverage-topic { cursor: pointer; }
+button.coverage-topic:hover { border-color: var(--color-accent); }
+.coverage-leaves { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.flashcards { display: grid; gap: 12px; margin-bottom: 20px; }
+.flashcards-title { margin: 0; font-size: 18px; letter-spacing: -0.03em; color: var(--color-ink); }
+.flashcards-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+.flashcards-bar select { min-width: 0; max-width: 100%; }
+.flashcard { display: grid; gap: 10px; min-height: 180px; padding: 20px; text-align: left; align-content: space-between; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-paper); color: var(--color-ink); cursor: pointer; }
+.flashcard[data-turned='true'] { border-color: var(--color-accent); }
+.flashcard-side, .flashcard-hint { font-size: 12px; color: var(--color-ink-2); }
+.flashcard-text { font-size: 18px; line-height: 1.6; animation: flashcard-in 200ms ease-out; }
+@keyframes flashcard-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .flashcard-text { animation: none; } }

@@ -38,3 +38,15 @@ export function pageLabel(p) {
   return `Sayfa ${p.page}: dokunulmadı`
 }
 export const pageMark = (p) => (p.asked && p.practiced ? 'SA' : p.asked ? 'S' : p.practiced ? 'A' : '')
+
+/** Ardışık ve aynı adlı sayfalar tek dal olur. */
+export function topicBranches(pages) {
+  const out = []
+  for (const p of pages) {
+    const title = p.title || `Sayfa ${p.page}`
+    const last = out[out.length - 1]
+    if (last && last.title === title) last.pages.push(p)
+    else out.push({ title, pages: [p] })
+  }
+  return out
+}

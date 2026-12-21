@@ -65,3 +65,25 @@ export function buildCoverage(materials: CoverageMaterial[], events: Events) {
     recorded: { asked: true, studied: false, practiced: true },
   };
 }
+
+/** Sayfanın ağaçtaki adı: metnindeki ilk okunur satır, kısaltılmış. Yeniden yazılmaz; bulunamazsa boş. */
+export function pageTitle(text: string): string {
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.replace(/^\s*(?:o(?=\s)|[§•▪●◦·‣–—-]|\d{1,2}[.)])\s*/, "").replace(/\s+/g, " ").trim();
+    const letters = (line.match(/\p{L}/gu) || []).length;
+    if (letters < 4 || letters < line.replace(/\s/g, "").length * 0.55) continue;
+    const words = line.replace(/[.:;,]+$/, "").split(" ");
+    return words.length > 7 ? `${words.slice(0, 7).join(" ")}…` : words.join(" ");
+  }
+  return "";
+}
+
+/** Her sayfanın adı, parçaların ilk geçtiği sıraya göre. */
+export function pageTitles(kind: string, segments: { location?: any; text?: string }[]): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const s of segments) {
+    const page = pageOf(kind, s.location);
+    if (page && !out.get(page)) out.set(page, pageTitle(s.text ?? ""));
+  }
+  return out;
+}

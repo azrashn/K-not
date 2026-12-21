@@ -1,3 +1,4 @@
+import Flashcards from "../components/Flashcards";
 import { useEffect, useMemo, useRef, useState } from "react";
 import RichText, { RichInline } from "../components/RichText";
 import KeyPoints from "../components/KeyPoints";
@@ -59,6 +60,7 @@ const kindChoices = { ...labels, MIXED: "Karışık (türler sırayla)" };
 const QUIZ_COUNTS = Array.from({ length: 15 }, (_, i) => i + 1);
 const SET_POLL_MS = 2000;
 export default function CourseQuiz({ courseId }) {
+  const [cardsFor, setCardsFor] = useState("");
   const { navigate, takeIntent } = useApp(),
     // In the course shell the course is already chosen: no course list is asked for and no selector shown.
     inShell = useInShell(),
@@ -164,6 +166,7 @@ export default function CourseQuiz({ courseId }) {
     consumed.current = true;
     const intent = takeIntent?.();
     if (intent?.topic) setTopic(shortTopic(intent.topic));
+    if (intent?.flashcards) setCardsFor(intent.flashcards);
     if (intent?.materialId) {
       // Started from the study screen: keep the quiz on the material the student was looking at.
       setScopeMode("active");
@@ -287,6 +290,15 @@ export default function CourseQuiz({ courseId }) {
         veya video bölümüne dönebilirsin.
       </PageTitle>
       {courses.error && <div className="product-error" role="alert">Dersler yüklenemedi. <button className="product-link" onClick={courses.reload}>Dersleri yeniden yükle</button></div>}
+      {course && materials.length > 0 && (
+        <Flashcards
+          key={`${course}-${cardsFor}`}
+          courseId={course}
+          materials={materials}
+          initial={cardsFor}
+          onOpenSource={(m, location) => navigate(`/dersler/${course}/calis`, { openPage: { materialId: m.id, page: location?.page ?? location?.slide ?? 1 } })}
+        />
+      )}
       <div className="quiz-layout">
         <aside>
           <form
