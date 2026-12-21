@@ -225,15 +225,17 @@ def pick_voice_language(texts: list[str], requested: str) -> str:
 QUOTED_BEATS = 3
 
 
+def readable(sentence: str) -> str:
+    """Words the page broke at a line end are joined; TeX primes, which pdftotext gives as "0", become "'"."""
+    return re.sub(r"\b([fgh]) 0 ?(?=\()", r"\1'", re.sub(r"(?<=[a-z])- (?=[a-z])", "", sentence))
+
+
 def quoted_beats(pages: list[PageLines], question: str) -> list[Beat]:
     """The sentences of the pages that share the most words with the question, word for word, in page order."""
     asked = stem_set(question)
     found: list[tuple[int, int, int, str]] = []   # (shared words, page, position, sentence)
     for p, page in enumerate(pages):
         text = " ".join(line.text for line in page.lines)
-        # Spoken as written: join words the page broke at a line end; TeX primes come out of pdftotext as "0".
-        text = re.sub(r"(?<=[a-z])- (?=[a-z])", "", text)
-        text = re.sub(r"\b([fgh]) 0 ?(?=\()", r"\1'", text)
         for n, sentence in enumerate(re.split(r"(?<=[.!?])\s+", text)):
             shared = len(asked & stem_set(sentence))
             if shared >= 2 and len(sentence.split()) >= 6 and SAY_MIN <= len(sentence) <= SAY_MAX:
@@ -299,6 +301,8 @@ def generate_script(
     if not kept and not translated:
         # Same language and the model's own wording did not pass: read the page's own sentences instead.
         kept = verify(quoted_beats([p for _, p in pages], question), [p for _, p in pages])[0]
+        # Checked as the page has it, spoken as written.
+        kept = [replace(b, say=readable(b.say), compared=b.say) for b in kept]
     if not kept:
         raise ScriptError("NO_GROUNDED_NARRATION", NO_NARRATION_MESSAGE)
     seen: set[str] = set()
