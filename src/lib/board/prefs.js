@@ -13,12 +13,13 @@ function storage() {
 
 // reducedMotion: sistem az hareket istiyor, "Hızlı göster" açık başlar.
 export function loadPrefs(reducedMotion = false, store = storage()) {
+  // Öğretmen her açılışta kapalı başlar; öğrenci isterse açar.
   const defaults = { fast: reducedMotion, audio: true, teacher: false }
   try {
     const parsed = JSON.parse(store?.getItem(BOARD_PREFS_KEY) || 'null')
     if (!parsed) return defaults
     const pick = (k) => (typeof parsed[k] === 'boolean' ? parsed[k] : defaults[k])
-    return { fast: pick('fast'), audio: pick('audio'), teacher: pick('teacher') }
+    return { fast: pick('fast'), audio: pick('audio'), teacher: false }
   } catch {
     return defaults
   }
