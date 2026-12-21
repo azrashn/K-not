@@ -127,8 +127,8 @@ class JobStore:
             if not cached:
                 if sum(1 for j in mine if j["status"] in ACTIVE) >= self.s.per_user_active:
                     raise QuotaError("ACTIVE_JOB_EXISTS")
-                # A failed try costs no quota: only videos that were made or are being made count.
-                if sum(1 for j in mine if now - j["created_at"] < 3600 and not j.get("cached") and j["status"] != "FAILED") >= self.s.per_user_hourly:
+                # A page that could not be read never reached the model, so it costs no quota.
+                if sum(1 for j in mine if now - j["created_at"] < 3600 and not j.get("cached") and j.get("code") not in ("SOURCE_UNREADABLE", "NO_PAGE_TEXT")) >= self.s.per_user_hourly:
                     raise QuotaError("HOURLY_LIMIT")
             job = {
                 "id": uuid.uuid4().hex, "user_id": user_id, "course_id": course_id, "key": key,

@@ -466,3 +466,10 @@ def test_design_tokens_file_matches_the_css_tokens():
         pytest.skip("node or token script not available")
     done = subprocess.run([node, str(root / "scripts" / "export-design-tokens.mjs"), "--check"], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_an_unreadable_page_costs_no_hourly_quota(tmp_path):
+    js = make_store(tmp_path, per_user_hourly=1)
+    failed = js.create("u1", "c1", REQ, KEY1)
+    js.update(failed["id"], status="FAILED", code="SOURCE_UNREADABLE")
+    assert js.create("u1", "c1", REQ, KEY1)["status"] == "QUEUED"
