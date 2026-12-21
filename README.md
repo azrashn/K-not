@@ -46,6 +46,19 @@ npm run stop:all
 
 Uygulama: http://localhost:5173. İlk açılışta AI servisi gömme modelini indirir (birkaç dakika); `status:all` AI'ı "ÇALIŞIYOR" gösterene kadar bekle. Bayraklar: `--no-embeddings` (torch'suz, yalnızca testler için), `--no-docker`, `--database-url=…`. Windows'ta eski `npm run dev:all` (PowerShell) da çalışır.
 
+## main çektikten sonra
+
+```bash
+git pull
+cd backend && npm run db:migrate   # yeni migrasyonlar
+npm run build                      # backend/dist güncellenir
+cd .. && npm run start:all
+```
+
+Neden: `start:all` backend'i `backend/dist` içinden çalıştırır; dist eski kalırsa yeni uçlar 404 verir (ör. "Beni kontrol et"). `start:all` artık kaynak dist'ten yeniyse derlemeyi kendisi başlatır (`KNOT_SKIP_BUILD=1` ile yalnızca uyarır), ama migrasyonu yapmaz: `db:migrate` adımını atlama.
+
+Migrasyon "Duplicate column" / "already exists" hatası verirse veritabanında o değişiklik zaten vardır (ör. elle ya da başka bir daldan uygulanmış). Veriyi silmeden: `cd backend && npx prisma migrate status` ile hangi migrasyonun takıldığına bak, şema gerçekten uyuyorsa `npx prisma migrate resolve --applied <migrasyon_adı>` ile uygulanmış işaretle ve `npm run db:migrate`'i yeniden çalıştır. Emin değilsen `migrate reset` kullanma (tüm veriyi siler); ekibe sor.
+
 ## Sorun giderme
 
 Önce şunu çalıştırın: `npm run doctor`. Docker, MySQL konteyneri, veritabanı bağlantısı, 3000/5173/8100 portları ve yerel model tek ekranda ✓ / ! / ✗ ile gösterilir; her ✗ için ne yapılacağı yazılır. `npm run doctor -- --fix`, `DATABASE_URL` içindeki `localhost` adresini `127.0.0.1` yapar (Windows'ta IPv6'ya çözülüp bağlantı zaman aşımı yaratabilir). `npm run start:all` MySQL konteynerini kendisi açar ve sağlıklı olmasını bekler; port başka bir programda kullanılıyorsa başlamaz ve PID'yi söyler.
