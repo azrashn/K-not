@@ -37,7 +37,7 @@ export default function Flashcards({ courseId, materials, initial, onOpenSource 
   return (
     <section className="flashcards product-panel" aria-labelledby="flashcards-h">
       <h2 id="flashcards-h" className="flashcards-title">Bilgi kartları</h2>
-      <div className="flashcards-bar">
+      <div className="flashcards-pick">
         <Choices label="Kart materyali" value={material.id} onChange={setPicked} options={usable.map((m) => [m.id, m.title])} />
         <button type="button" className="action-btn" disabled={deck.status === "loading"} onClick={make}>
           Kart oluştur

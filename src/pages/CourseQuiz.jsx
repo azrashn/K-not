@@ -324,7 +324,7 @@ export default function CourseQuiz({ courseId }) {
         </div>
       )}
       {mode === "quiz" && (
-      <div className="quiz-layout">
+      <div className="quiz-layout" data-idle={!quiz && !quizSet && !error && !busy}>
         <aside>
           <form
             className="product-panel product-form"
@@ -332,6 +332,7 @@ export default function CourseQuiz({ courseId }) {
             onChange={() => setError("")}
           >
             <h2>Yeni alıştırma</h2>
+            <div className="quiz-col">
             {!inShell && (
               <label>
                 Ders
@@ -380,8 +381,11 @@ export default function CourseQuiz({ courseId }) {
               onChange={setKind}
               options={Object.entries(kindChoices).map(([id, label]) => [id, label, KIND_HINTS[id]])}
             />
+            </div>
+            <div className="quiz-col">
             <Choices
               label="Soru sayısı"
+              variant="numbers"
               disabled={busy}
               value={String(count)}
               onChange={(v) => setCount(Number(v))}
@@ -541,6 +545,7 @@ export default function CourseQuiz({ courseId }) {
               açıklamayı ve ilgili kaynağı görebilirsin. Açık uçlu yanıtlar
               otomatik puanlanmaz.
             </p>
+            </div>
           </form>
           <div className="section-heading mt-6">
             <h2>Önceki alıştırmalar</h2>
