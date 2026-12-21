@@ -113,13 +113,16 @@ export default function CourseQuiz({ courseId }) {
   const consumed = useRef(false), requestEpoch = useRef(0);
   // Topic ideas: what was practised before and what the course materials are called.
   const suggestions = useMemo(() => {
-    const names = materials
-      .filter((m) => m.status === "READY")
-      .map((m) => String(m.title || "").replace(/\.[A-Za-z0-9]+$/, ""));
-    return [...new Set([...history.slice(0, 3).map((h) => h.topic), ...names.slice(0, 3)].map((t) => String(t || "").trim()).filter(Boolean))]
-      .filter((t) => t !== topic.trim())
-      .slice(0, 5);
-  }, [history, materials, topic]);
+    return [...new Set(history.slice(0, 3).map((h) => String(h.topic || "").trim()).filter(Boolean))]
+      .filter((t) => t !== topic.trim());
+  }, [history, topic]);
+  // Görünür kaynak seçimi ile "Kaynak kapsamı" aynı durumu yazar; hiçbiri seçili değilse tüm ders.
+  const readyMaterials = materials.filter((m) => m.status === "READY");
+  const chosenSources = scopeMode === "selected" ? selectedMaterials : scopeMode === "active" && material ? [material] : [];
+  const chooseSources = (ids) => {
+    setSelectedMaterials(ids);
+    setScopeMode(ids.length ? "selected" : "course");
+  };
   const advancedSummary = [
     scopeMode === "course" ? "Tüm ders kaynakları" : scopeMode === "active" ? "Bir materyal" : `${selectedMaterials.length} materyal`,
     watchedOnly ? "izlenen bölümler" : null,
@@ -373,6 +376,16 @@ export default function CourseQuiz({ courseId }) {
                 placeholder="Boş bırakırsan karışık sorulur"
               />
             </label>
+            {readyMaterials.length > 1 && (
+              <Choices
+                label="Kaynaklar (seçmezsen hepsinden)"
+                multiple
+                disabled={busy}
+                value={chosenSources}
+                onChange={chooseSources}
+                options={readyMaterials.map((m) => [m.id, m.title])}
+              />
+            )}
             <Choices
               label="Soru türü"
               variant="cards"

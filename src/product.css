@@ -3570,7 +3570,7 @@ html { scrollbar-color: var(--color-line-strong) transparent; }
 .course-folder-tab { background: var(--color-tab); color: var(--color-ink-2); }
 .course-folder-body { box-shadow: var(--shadow-card); }
 .source-badge { background: var(--color-wash); border-color: var(--color-hair); color: var(--color-ink-2); }
-.product-panel, .quiz-question { border-color: var(--color-line); box-shadow: var(--shadow-card); }
+.product-panel, .quiz-question { border-color: var(--color-line-strong); box-shadow: var(--shadow-card); }
 .resume-row:hover, .exam-course:hover { background: var(--color-wash); }
 input:not([type='checkbox']):not([type='radio']), textarea, select { border-color: var(--color-line); }
 input:not([type='checkbox']):not([type='radio']):focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; border-color: var(--color-accent); }
@@ -3966,7 +3966,7 @@ button.coverage-topic:hover { border-color: var(--color-accent); }
 .choices-label { font-size: 14px; color: var(--color-ink-2); }
 .choices-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .choices-list[data-variant='cards'] { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
-.choice { position: relative; display: grid; align-content: start; gap: 2px; min-width: 40px; max-width: 100%; margin: 0; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-sheet); cursor: pointer; transition: transform 150ms ease; }
+.choice { position: relative; display: grid; align-content: start; gap: 2px; min-width: 40px; max-width: 100%; margin: 0; padding: 8px 12px; border: 1px solid var(--color-line-strong); border-radius: 10px; background: var(--color-sheet); cursor: pointer; transition: transform 150ms ease; }
 .choice:hover { transform: translateY(-1px); border-color: var(--color-accent); }
 .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choice strong { font-size: 14px; font-weight: 500; color: var(--color-ink); overflow-wrap: anywhere; text-align: center; }

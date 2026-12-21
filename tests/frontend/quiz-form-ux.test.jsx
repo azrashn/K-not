@@ -34,16 +34,15 @@ test('the basics and the main action are in view, the rest is folded into advanc
   expect(details).not.toContainElement(screen.getByLabelText('Soru türü'))
 })
 
-test('topic suggestions come from earlier practice and ready materials, and fill the topic', async () => {
+test('topic suggestions come from earlier practice and fill the topic', async () => {
   const user = userEvent.setup()
   render(<CourseQuiz courseId="c" />)
   const group = await screen.findByRole('group', { name: 'Konu önerileri' })
   const names = Array.from(group.querySelectorAll('button')).map((b) => b.textContent)
-  expect(names).toEqual(['BFS kuyruğu', 'graf-notlari', 'Veri Yapıları Hafta 4'])
-  expect(names).not.toContain('islenmemis')
-  await user.click(screen.getByRole('button', { name: 'graf-notlari' }))
-  expect(screen.getByLabelText('Konu')).toHaveValue('graf-notlari')
-  expect(screen.queryByRole('button', { name: 'graf-notlari' })).toBeNull()
+  expect(names).toEqual(['BFS kuyruğu'])
+  await user.click(screen.getByRole('button', { name: 'BFS kuyruğu' }))
+  expect(screen.getByLabelText('Konu')).toHaveValue('BFS kuyruğu')
+  expect(screen.queryByRole('button', { name: 'BFS kuyruğu' })).toBeNull()
 })
 
 test('while a question is prepared the student sees how long and can stop waiting', async () => {
@@ -129,4 +128,16 @@ test('difficulty is sent only when it is not the default, and says what it is', 
   expect(screen.getByText(/zorluğu ölçülmez/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Alıştırma hazırla' }))
   expect(api.createQuiz.mock.calls[0][1]).toMatchObject({ difficulty: 'hard' })
+})
+
+test('several sources can be picked at once; none picked means the whole course', async () => {
+  const user = userEvent.setup()
+  api.createQuiz.mockReturnValue(new Promise(() => undefined))
+  render(<CourseQuiz courseId="c" />)
+  const group = await screen.findByRole('group', { name: /^Kaynaklar/ })
+  const boxes = group.querySelectorAll('input')
+  await user.click(boxes[0])
+  await user.click(boxes[1])
+  await user.click(screen.getByRole('button', { name: 'Alıştırma hazırla' }))
+  expect(api.createQuiz.mock.calls[0][1].scope).toEqual({ mode: 'selected', material_ids: [boxes[0].value, boxes[1].value] })
 })
