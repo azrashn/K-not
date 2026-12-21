@@ -499,3 +499,18 @@ def test_without_a_language_the_video_follows_the_question():
     assert LessonVideoRequest.model_fields["lang"].default is None
     assert question_language("open interval nedir?") == "tr"
     assert question_language("what is an open interval?") == "en"
+
+
+def test_when_no_own_wording_passes_the_pages_own_sentence_is_read():
+    from knot_rag.lesson_video.lines import PageLine, PageLines
+    from knot_rag.lesson_video.script import generate_script
+
+    said = "It is differentiable on an open interval if it is differentiable at every number in the interval."
+    line = PageLine(said, 0, 0, 10, 10)
+    pages = [("s.6", PageLines(100, 100, (line,), (line,)))]
+
+    def complete(request):
+        return json.dumps({"beats": [{"line": 1, "say": "Basically smooth everywhere inside, which teachers love a lot."}], "closing": ""})
+
+    result = generate_script(complete, pages, "what does differentiable on an open interval mean?", "en")
+    assert [b.say for b in result.beats] == [said] and result.beats[0].support == "SUPPORTED"

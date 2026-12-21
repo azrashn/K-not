@@ -222,6 +222,23 @@ def pick_voice_language(texts: list[str], requested: str) -> str:
     return max(("tr", "en"), key=lambda lang: (langs.count(lang), lang == requested))
 
 
+QUOTED_BEATS = 3
+
+
+def quoted_beats(pages: list[PageLines], question: str) -> list[Beat]:
+    """The sentences of the pages that share the most words with the question, word for word, in page order."""
+    asked = stem_set(question)
+    found: list[tuple[int, int, int, str]] = []   # (shared words, page, position, sentence)
+    for p, page in enumerate(pages):
+        text = " ".join(line.text for line in page.lines)
+        for n, sentence in enumerate(re.split(r"(?<=[.!?])\s+", text)):
+            shared = len(asked & stem_set(sentence))
+            if shared >= 2 and len(sentence.split()) >= 6 and SAY_MIN <= len(sentence) <= SAY_MAX:
+                found.append((shared, p, n, sentence))
+    best = sorted(found, key=lambda f: -f[0])[:QUOTED_BEATS]
+    return [Beat(sentence, p) for _, p, _, sentence in sorted(best, key=lambda f: (f[1], f[2]))]
+
+
 def generate_script(
     complete: Callable[[LLMRequest], str],
     pages: list[tuple[str, PageLines]],
@@ -271,10 +288,14 @@ def generate_script(
         return kept, dropped, closing, length_skipped
 
     kept, dropped, closing, length_skipped = attempt(request)
-    if not kept and any(language_of(p.text) != lang for _, p in pages):
+    translated = any(language_of(p.text) != lang for _, p in pages)
+    if not kept and translated:
         # A small model often skips the "original term in parentheses" rule, and without it a sentence in
-        # another language than the page cannot be compared. Ask once more, naming the rule; the check is the same.
+        # another language than the page cannot be compared. Ask once more; the check is the same.
         kept, dropped, closing, length_skipped = attempt(replace(request, system=request.system + TERM_REMINDER))
+    if not kept and not translated:
+        # Same language and the model's own wording did not pass: read the page's own sentences instead.
+        kept = verify(quoted_beats([p for _, p in pages], question), [p for _, p in pages])[0]
     if not kept:
         raise ScriptError("NO_GROUNDED_NARRATION", NO_NARRATION_MESSAGE)
     seen: set[str] = set()
