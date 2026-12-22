@@ -1698,7 +1698,8 @@ export class KnowledgeService {
       STEP_ANSWERS.has(generatedAny.status),
       stepEvidence(evidence),
       generatedAny,
-      String(generatedAny.answer || ""),
+      // Excerpts quoted as they are stay the evidence's own steps.
+      generatedAny.status === "SOURCE_EXCERPTS" ? "" : String(generatedAny.answer || ""),
     );
     // Deferred: the saved message keeps the evidence steps; the screen waits for the model's.
     const stepsPending = generatedAny.steps_status === "PENDING" && board.steps.length > 0;
