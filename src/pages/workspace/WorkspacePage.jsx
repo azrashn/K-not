@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api/endpoints";
 import { useApp } from "../../app/store";
 import { PageFrame, Btn } from "../../components/ui";
@@ -60,6 +60,13 @@ export default function WorkspacePage({ courseId }) {
     initialSeek, viewerTop, tab, setTab, linkNotice, setLinkNotice, videoId, watch, viewportChanged, select, openEvidence, readTime,
     openLink, openChapterPage, hasReadyVideo, hasReadyDocument, shownPage, chooseSegment,
   } = useReader({ courseId, materials, refresh, setError, selected, setSelected, scopeMode, setReferences, takeIntent, player, pending, previewRequest });
+  // "Ekrandan seçip sor": sohbetteki düğme okuyucuda bölge seçimini başlatır.
+  const [picking, setPicking] = useState(false);
+  const pickDone = useCallback(() => setPicking(false), []);
+  const startPick = () => {
+    setTab("sayfa");
+    setPicking(true);
+  };
   const {
     question, setQuestion, turns, setTurns, freshAnswer, busy, chats, chatId, chatLoading, retryRequest,
     boardTurn, setBoardTurn, textView, setTextView, boardSpeaks, toolbarEl, setToolbarEl, chatScroll, autoSpoken,
@@ -198,7 +205,8 @@ export default function WorkspacePage({ courseId }) {
           {...{ courseId, selected, videoId, tab, setTab, segments, source, materials, viewerTop, linkNotice,
             setLinkNotice, uploading, retrySelected, setUploadMode, input, select, openLink, openEvidence,
             chooseSegment, viewportChanged, shownPage, hasReadyVideo, hasReadyDocument, openChapterPage, turns,
-            url, player, watch, readTime, currentMs, setCurrentMs, initialSeek, pending, viewport, setViewport,
+            url, player, watch, readTime, currentMs, setCurrentMs, initialSeek, pending, viewport, setViewport, picking,
+            onPickDone: pickDone,
             setRenaming, setError, confirmDelete, setConfirmDelete, remove }}
         />
         {showAssistant && (
@@ -231,7 +239,7 @@ export default function WorkspacePage({ courseId }) {
               setQuestion, openEvidence: openEvidenceRead, references, setReferences, scopeMode, setScopeMode,
               setSelectedMaterials, busy, ask, navigate, courseId, materials, openChapterPage: openChapterRead,
               showTurnOnBoard, draft }}
-            composerProps={{ ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs }}
+            composerProps={{ ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs, onPick: startPick }}
           />
         )}
       </div>

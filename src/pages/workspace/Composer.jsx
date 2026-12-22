@@ -3,7 +3,7 @@ import { videoTime } from "../../lib/video";
 
 // Soru kutusu: yazı alanı, gönder, yeniden dene, bağlam satırı.
 export default function Composer({
-  ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs,
+  ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs, onPick,
 }) {
   return (
             <form onSubmit={ask} className="chat-composer">
@@ -57,6 +57,11 @@ export default function Composer({
                 </button>
                 </div>
               </div>
+              {onPick && selected?.status === "READY" && ["PDF", "PPTX", "VIDEO"].includes(selected.kind) && (
+                <button type="button" className="composer-pick" onClick={onPick}>
+                  ⬚ Ekrandan seçip sor
+                </button>
+              )}
               <div className="composer-meta">
                 <small id="composer-hint" className="composer-hint">
                   Enter gönderir · Shift+Enter yeni satır

@@ -11,6 +11,8 @@ export default function DocumentCanvas({
   onViewportChange,
   marks,
   tools,
+  picking,
+  onPickDone,
 }) {
   const [page, setPage] = useState(
       () => source?.location.page || source?.location.slide || 1,
@@ -29,6 +31,12 @@ export default function DocumentCanvas({
         ...segments.map((s) => s.location.page || s.location.slide || 1),
       ),
     label = material.kind === "PPTX" ? "Slayt" : "Sayfa";
+  // Sohbetteki "Ekrandan seçip sor" düğmesi seçimi buradan başlatır.
+  useEffect(() => {
+    if (!picking) return
+    setSelecting(true)
+    onPickDone?.()
+  }, [picking, onPickDone])
   useEffect(() => {
     onViewportChange?.({
       ...(material.kind === "PPTX"
