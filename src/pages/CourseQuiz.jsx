@@ -110,6 +110,7 @@ export default function CourseQuiz({ courseId }) {
   const abortRef = useRef(null);
   // Which list entry (or bulk clearing) is waiting for "Evet, sil".
   const [confirming, setConfirming] = useState(null);
+  const questionPane = useRef(null);
   const summary = summarizeHistory(history);
   // A set is one row: its questions are not listed one by one.
   const [sets, setSets] = useState([]);
@@ -211,6 +212,8 @@ export default function CourseQuiz({ courseId }) {
       const found = again ? await api.restartQuizSet(course, id) : await api.quizSet(course, id);
       if (epoch !== requestEpoch.current) return;
       showSet(found);
+      // The list is long and the question sits at the top of the page.
+      requestAnimationFrame(() => questionPane.current?.scrollIntoView?.({ block: "start" }));
       if (again) setSets(await api.quizSets(course));
     } catch (e) {
       if (epoch === requestEpoch.current) setError(videoErrorText(e));
@@ -739,7 +742,7 @@ export default function CourseQuiz({ courseId }) {
             </div>
           ))}
         </aside>
-        <section>
+        <section ref={questionPane}>
           {error && (
             <ErrorState
               title="Soru üretilemedi"
