@@ -318,10 +318,13 @@ def generate_script(
 
     kept, dropped, closing, length_skipped = attempt(request)
     translated = any(language_of(p.text) != lang for _, p in pages)
-    if not kept and translated:
+    if translated and len(dropped) > len(kept):
         # A small model often skips the "original term in parentheses" rule, and without it a sentence in
-        # another language than the page cannot be compared. Ask once more; the check is the same.
-        kept, dropped, closing, length_skipped = attempt(replace(request, system=request.system + TERM_REMINDER))
+        # another language than the page cannot be compared. Ask once more when most sentences fell; the check
+        # is the same and the attempt that leaves more sentences standing is used.
+        again = attempt(replace(request, system=request.system + TERM_REMINDER))
+        if len(again[0]) > len(kept):
+            kept, dropped, closing, length_skipped = again
     if not kept and not translated:
         # Same language and the model's own wording did not pass: read the page's own sentences instead.
         kept = verify(quoted_beats([p for _, p in pages], question), [p for _, p in pages])[0]
