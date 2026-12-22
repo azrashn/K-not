@@ -1698,6 +1698,7 @@ export class KnowledgeService {
       STEP_ANSWERS.has(generatedAny.status),
       stepEvidence(evidence),
       generatedAny,
+      String(generatedAny.answer || ""),
     );
     // Deferred: the saved message keeps the evidence steps; the screen waits for the model's.
     const stepsPending = generatedAny.steps_status === "PENDING" && board.steps.length > 0;
@@ -1846,7 +1847,7 @@ export class KnowledgeService {
     } catch {
       generated = undefined; // the answer stands; the board falls back to the evidence
     }
-    const board = boardSteps(true, stepEvidence(evidence), generated);
+    const board = boardSteps(true, stepEvidence(evidence), generated, pending.answer);
     const fromModel = board.steps_status === "MODEL" || board.steps_status === "REPAIRED";
     const result = { ...board, steps_summary: fromModel ? generated.steps_summary : undefined };
     if (fromModel && pending.messageId)
