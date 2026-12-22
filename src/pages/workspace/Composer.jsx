@@ -3,7 +3,7 @@ import { videoTime } from "../../lib/video";
 
 // Soru kutusu: yazı alanı, gönder, yeniden dene, bağlam satırı.
 export default function Composer({
-  ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs, onPick,
+  ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs, onPick, clip, onClipClear,
 }) {
   return (
             <form onSubmit={ask} className="chat-composer">
@@ -20,6 +20,19 @@ export default function Composer({
               <label htmlFor="unified-question" className="sr-only">
                 Ders kaynaklarına sorun
               </label>
+              {clip && (
+                <figure className="composer-clip" aria-label="Seçtiğin alan">
+                  <img src={clip.image} alt="Seçtiğin alan" />
+                  <figcaption role="status">
+                    {clip.status === "reading"
+                      ? "Alandaki yazı okunuyor…"
+                      : clip.text
+                        ? `Okunan yazı: ${clip.text}`
+                        : "Bu alanda okunabilir yazı bulunamadı; soru o anın kaynağından cevaplanır."}
+                  </figcaption>
+                  <button type="button" onClick={onClipClear} aria-label="Seçimi sorudan çıkar">✕</button>
+                </figure>
+              )}
               <div className="composer-row">
                 <div className="composer-field">
               <textarea

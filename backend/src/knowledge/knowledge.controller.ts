@@ -324,6 +324,15 @@ export class KnowledgeController {
   ) {
     return this.knowledge.answerDraft(u, c, draftId);
   }
+  @Post("region-text")
+  @HttpCode(200)
+  regionText(
+    @CurrentUser() u: AuthUser,
+    @Param() p: IdParam.Course,
+    @Body("image_base64") image: unknown,
+  ) {
+    return this.knowledge.regionText(u, p.courseId, image);
+  }
   @Post("answers/quick")
   @HttpCode(200)
   quickExplain(

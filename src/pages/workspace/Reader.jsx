@@ -17,19 +17,21 @@ export default function Reader({
   courseId, selected, videoId, tab, setTab, segments, source, materials, viewerTop, linkNotice, setLinkNotice,
   uploading, retrySelected, setUploadMode, input, select, openLink, openEvidence, chooseSegment, viewportChanged,
   shownPage, hasReadyVideo, hasReadyDocument, openChapterPage, turns, url, player, watch, readTime,
-  currentMs, setCurrentMs, initialSeek, pending, viewport, setViewport, picking, onPickDone, setRenaming, setError,
+  currentMs, setCurrentMs, initialSeek, pending, viewport, setViewport, picking, onPickDone, onClip, onClipClear, setRenaming, setError,
   confirmDelete, setConfirmDelete, remove,
 }) {
   const setRegion = useCallback(
-    (region) =>
+    (region) => {
+      if (!region) onClipClear?.();
       setViewport((v) => {
         if (region)
           return { ...(v?.kind === "video" ? v : {}), kind: "video", timestamp_ms: Math.round((player.current?.currentTime || 0) * 1000), region };
         if (!v?.region) return v;
         const { region: _old, ...rest } = v;
         return rest;
-      }),
-    [setViewport, player],
+      });
+    },
+    [setViewport, player, onClipClear],
   );
   return (
         <section
@@ -126,6 +128,7 @@ export default function Reader({
                 onViewportChange={viewportChanged}
                 picking={picking}
                 onPickDone={onPickDone}
+                onClip={onClip}
                 tools={
                   <>
                     {hasReadyVideo && shownPage ? (
@@ -171,6 +174,7 @@ export default function Reader({
                   onPickDone={onPickDone}
                   region={viewport?.region}
                   onRegion={setRegion}
+                  onClip={onClip}
                 >
                 <video
                   key={videoId}

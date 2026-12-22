@@ -1025,6 +1025,21 @@ def install(app, components, auth):
     router.add_api_route("/index", index.upsert, methods=["POST"])
     router.add_api_route("/search", index.search, methods=["POST"])
 
+    # "Ekrandan seçip sor": seçilen parçadaki yazı okunur. Görüntü saklanmaz ve bilgisayardan çıkmaz.
+    @router.post("/region-text")
+    def region_text(body: dict = Body(...)):
+        from knot_rag import frame_text
+        from knot_rag.visual_context import prepare_image
+
+        encoded = body.get("image_base64")
+        if not isinstance(encoded, str) or not encoded:
+            raise HTTPException(422, "image_base64 is required")
+        data, _meta = prepare_image(encoded)
+        try:
+            return {"text": frame_text.read_text(data)[:800]}
+        except RuntimeError as exc:
+            raise HTTPException(503, "OCR unavailable") from exc
+
     @router.post("/links")
     def links(body: dict = Body(...)):
         from pydantic import ValidationError

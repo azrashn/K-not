@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { framePoint, rectangle } from '../lib/region'
+import { cropToJpeg, framePoint, rectangle } from '../lib/region'
 
 // "Ekrandan seçip sor" (video): video duraklar, öğrenci karenin bir bölümünü çizer, soru o ana ve bölgeye bağlanır.
-export default function VideoRegionPicker({ player, picking, onPickDone, region, onRegion, children }) {
+export default function VideoRegionPicker({ player, picking, onPickDone, region, onRegion, onClip, children }) {
   const [selecting, setSelecting] = useState(false)
   const [drag, setDrag] = useState(null)
   useEffect(() => {
@@ -70,7 +70,9 @@ export default function VideoRegionPicker({ player, picking, onPickDone, region,
             const b = rectangle(drag.start, point(e))
             setDrag(null)
             setSelecting(false)
-            onRegion(b.width >= 0.01 && b.height >= 0.01 ? b : null)
+            const picked = b.width >= 0.01 && b.height >= 0.01 ? b : null
+            onRegion(picked)
+            if (picked) onClip?.(cropToJpeg(player.current, picked))
           }}
         >
           {box && <span className="image-region-box" style={box} />}

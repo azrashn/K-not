@@ -127,11 +127,17 @@ export function useConversation({ courseId, selected, source, viewport, referenc
     explainTurn,
     responseMode = "default",
     retryPayload = null,
+    attached = "",
   ) {
     event?.preventDefault();
+    const typed = question.trim();
     const text =
       retryPayload?.question ||
-      (explainTurn ? explainTurn.question : question.trim());
+      (explainTurn
+        ? explainTurn.question
+        : typed && attached
+          ? `${typed}\n\n${attached}`.slice(0, 2000)
+          : typed);
     if (!text || busy) return;
     const abort = new AbortController();
     activeRequest.current = abort;

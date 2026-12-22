@@ -60,6 +60,7 @@ export const api = {
   selfCheck: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check`, { body, signal }),
   selfCheckTerms: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check/terms`, { body, signal }),
   selfCheckReadiness: (courseId, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/self-check/readiness`, { signal }),
+  regionText: (courseId, image_base64, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/region-text`, { body: { image_base64 }, signal }),
   selfCheckPrepare: (courseId) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check/prepare`, { body: {} }),
   knowledgeGrade: (courseId, id, answer) => request('POST', `/courses/${enc(courseId)}/knowledge/practice/${enc(id)}/answers`, { body: { answer } }),
   knowledgeRemove: (courseId, id) => request('DELETE', `/courses/${enc(courseId)}/knowledge/materials/${enc(id)}`),

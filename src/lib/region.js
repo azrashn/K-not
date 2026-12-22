@@ -17,3 +17,26 @@ export function framePoint(clientX, clientY, box, videoWidth, videoHeight) {
 export function rectangle(a, b) {
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) }
 }
+
+/** Seçilen parçayı küçük bir JPEG'e çevirir (data URL); tarayıcı çizemiyorsa null. */
+export function cropToJpeg(source, region, maxWidth = 900) {
+  const w = source?.videoWidth || source?.naturalWidth
+  const h = source?.videoHeight || source?.naturalHeight
+  if (!w || !h || !region) return null
+  try {
+    const sw = Math.max(1, Math.round(region.width * w))
+    const sh = Math.max(1, Math.round(region.height * h))
+    const scale = Math.min(1, maxWidth / sw)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(sw * scale))
+    canvas.height = Math.max(1, Math.round(sh * scale))
+    canvas.getContext('2d').drawImage(source, Math.round(region.x * w), Math.round(region.y * h), sw, sh, 0, 0, canvas.width, canvas.height)
+    for (const quality of [0.85, 0.6, 0.4]) {
+      const url = canvas.toDataURL('image/jpeg', quality)
+      if (url.length < 230000) return url
+    }
+    return null
+  } catch {
+    return null
+  }
+}

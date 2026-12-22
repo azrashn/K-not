@@ -63,6 +63,29 @@ export default function WorkspacePage({ courseId }) {
   // "Ekrandan seçip sor": sohbetteki düğme okuyucuda bölge seçimini başlatır.
   const [picking, setPicking] = useState(false);
   const pickDone = useCallback(() => setPicking(false), []);
+  // Çizilen alan sohbet kutusuna eklenir: küçük resmi ve içinden okunan yazı.
+  const [clip, setClip] = useState(null);
+  const clipRun = useRef(0);
+  const dropClip = useCallback(() => {
+    clipRun.current += 1;
+    setClip(null);
+  }, []);
+  const takeClip = useCallback(
+    async (image) => {
+      const run = ++clipRun.current;
+      if (!image) return setClip(null);
+      setClip({ image, text: "", status: "reading" });
+      try {
+        const found = await api.regionText(courseId, image.slice(image.indexOf(",") + 1));
+        if (run === clipRun.current) setClip({ image, text: found?.text || "", status: "ready" });
+      } catch {
+        if (run === clipRun.current) setClip({ image, text: "", status: "failed" });
+      }
+    },
+    [courseId],
+  );
+  // Başka materyale geçilince eski seçim soruya eklenmez.
+  useEffect(() => dropClip(), [selected?.id, courseId, dropClip]);
   const startPick = () => {
     setTab("sayfa");
     setPicking(true);
@@ -115,6 +138,12 @@ export default function WorkspacePage({ courseId }) {
     }
   }
   const hasReadyMaterial = materials.some((m) => m.status === "READY");
+  // Seçilen alandan okunan yazı soruya eklenir; öğrenci neyin gittiğini sohbette görür.
+  function askWithClip(event, explainTurn, mode = "default", retry = null) {
+    const extra = !explainTurn && !retry && clip?.text ? `Seçtiğim alandaki yazı: “${clip.text}”` : "";
+    void ask(event, explainTurn, mode, retry, extra);
+    if (!explainTurn && !retry && clip) dropClip();
+  }
   const canSend =
     !busy &&
     !chatLoading &&
@@ -206,7 +235,7 @@ export default function WorkspacePage({ courseId }) {
             setLinkNotice, uploading, retrySelected, setUploadMode, input, select, openLink, openEvidence,
             chooseSegment, viewportChanged, shownPage, hasReadyVideo, hasReadyDocument, openChapterPage, turns,
             url, player, watch, readTime, currentMs, setCurrentMs, initialSeek, pending, viewport, setViewport, picking,
-            onPickDone: pickDone,
+            onPickDone: pickDone, onClip: takeClip, onClipClear: dropClip,
             setRenaming, setError, confirmDelete, setConfirmDelete, remove }}
         />
         {showAssistant && (
@@ -239,7 +268,7 @@ export default function WorkspacePage({ courseId }) {
               setQuestion, openEvidence: openEvidenceRead, references, setReferences, scopeMode, setScopeMode,
               setSelectedMaterials, busy, ask, navigate, courseId, materials, openChapterPage: openChapterRead,
               showTurnOnBoard, draft }}
-            composerProps={{ ask, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs, onPick: startPick }}
+            composerProps={{ ask: askWithClip, clip, onClipClear: dropClip, retryRequest, busy, question, setQuestion, canSend, selected, viewport, videoId, currentMs, onPick: startPick }}
           />
         )}
       </div>
