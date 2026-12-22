@@ -20,7 +20,10 @@ export type ExamProfile = {
   topic_terms: string[];
 };
 
-const QUESTION_START = /^\s*(\d{1,2})[.)]\s+(.+)$/;
+// The number may stand alone on its line ("1)"), with the text below it.
+const QUESTION_START = /^\s*(\d{1,2})[.)](?:\s+(.*?))?\s*$/;
+// A lettered or roman part that carries its own points is a question of its own, not a choice.
+const SCORED_PART = /^\s*(?:[a-h]|[ivx]{1,4})[.)]\s*(\(\s*\d+\s*(?:pts?|points?|puan|p)\.?\s*\).*)$/i;
 const OPTION_LINE = /^\s*[A-Ea-e][.)]\s+\S/;
 const INLINE_OPTION = /(?:^|\s)[A-E]\)\s+\S/g;
 /** Words of the question and of the exam paper, never a subject. Includes the list from
@@ -119,13 +122,17 @@ function groupByRoot(counts: Map<string, number>): [string, number][] {
   });
 }
 
-function parseQuestions(text: string): { stem: string; options: number; body: string }[] {
-  const questions: { stem: string; options: number; body: string }[] = [];
-  let current: { stem: string; options: number; body: string } | null = null;
+type Parsed = { stem: string; options: number; body: string; bare?: boolean; part?: boolean };
+
+function parseQuestions(text: string): Parsed[] {
+  const questions: Parsed[] = [];
+  let current: Parsed | null = null;
   for (const raw of text.split(/\r?\n/)) {
-    const start = raw.match(QUESTION_START);
-    if (start) {
-      current = { stem: start[2].trim(), options: 0, body: start[2] };
+    const numbered = raw.match(QUESTION_START);
+    const part = numbered ? null : raw.match(SCORED_PART);
+    if (numbered || part) {
+      const text = (numbered ? numbered[2] : part![1])?.trim() ?? "";
+      current = { stem: text, options: 0, body: text, bare: Boolean(numbered && !text), part: Boolean(part) };
       questions.push(current);
       continue;
     }
@@ -134,9 +141,15 @@ function parseQuestions(text: string): { stem: string; options: number; body: st
     const inline = raw.match(INLINE_OPTION)?.length ?? 0;
     if (inline >= 2) current.options += inline;
     else if (OPTION_LINE.test(raw)) current.options += 1;
-    else if (raw.trim()) current.body += " " + raw.trim();
+    else if (raw.trim()) {
+      current.stem ||= raw.trim();
+      current.body = `${current.body} ${raw.trim()}`.trim();
+    }
   }
-  return questions.slice(0, EXAM_QUESTIONS_MAX);
+  // A bare number that only groups scored parts (with their shared introduction) is not a question.
+  return questions
+    .filter((q, i) => (q.body || q.options) && !(q.bare && questions[i + 1]?.part))
+    .slice(0, EXAM_QUESTIONS_MAX);
 }
 
 function formatOf(q: { options: number; body: string }): ExamFormat {
