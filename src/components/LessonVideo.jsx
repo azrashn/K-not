@@ -130,6 +130,11 @@ function Recorded({ videos, page, onPick }) {
 
 const when = (ms) => new Date(ms).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
+function pagesName(pages = []) {
+  const labels = [...new Set(pages.map((p) => p.label))]
+  return !labels.length ? 'Anlatımlı video' : labels.length === 1 ? labels[0] : `${labels[0]} (+${labels.length - 1} sayfa)`
+}
+
 /** "Videolarım": every finished video the student has made in this course, newest first. */
 export function MyVideos({ courseId, onOpenPage }) {
   const lv = useLessonVideo(courseId)
@@ -157,13 +162,13 @@ export function MyVideos({ courseId, onOpenPage }) {
       {open && (
         <Dialog title={open === 'list' ? 'Videolarım' : 'Anlatımlı ders videosu'} onClose={close}>
           {open === 'list' && (
-            <div className="lv-recorded">
+            <div className="lv-recorded lv-mine">
               {error ? <p role="alert">{error}</p> : !videos ? <p role="status">Yükleniyor…</p> : !videos.length ? <p>Bu derste henüz video üretmedin.</p> : (
                 <ul>
                   {videos.map((v) => (
                     <li key={v.jobId}>
                       <button type="button" className="lv-chapter" onClick={() => { setOpen('job'); lv.resume(v.jobId) }}>
-                        <span className="lv-chapter-label">{(v.result?.pages || []).map((p) => p.label).join(' · ') || 'Anlatımlı video'}</span>
+                        <span className="lv-chapter-label">{pagesName(v.result?.pages)}</span>
                         <span className="lv-chapter-time">{when(v.createdAt)} · {clock(v.result?.durationMs)}</span>
                       </button>
                     </li>
