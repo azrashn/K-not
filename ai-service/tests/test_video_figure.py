@@ -4,6 +4,7 @@ import io
 from PIL import Image, ImageDraw
 
 from knot_rag.lesson_video import figure
+from knot_rag.generation.providers.base import ProviderTruncatedError
 from knot_rag.lesson_video.script import plain
 
 
@@ -41,6 +42,20 @@ def test_nameless_strokes_are_not_narrated_one_by_one():
         see=lambda image: '[{"label": "black line", "bbox_2d": [10, 20, 300, 200]}]',
         write=lambda text: asked.append(text) or '[{"part": 1, "say": "Bu grafik mutlak değer fonksiyonudur."}]')
     assert "black line" not in asked[0] and got.beats[0][1] is None
+
+
+def test_coloured_lines_are_still_explained_when_the_vision_model_fails():
+    image = Image.new("RGB", (900, 400), "white")
+    ImageDraw.Draw(image).line((0, 0, 899, 399), fill=(220, 40, 30), width=6)
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+
+    def broken(_):
+        raise ProviderTruncatedError("provider output truncated")
+
+    got = figure.explain(base64.b64encode(buffer.getvalue()).decode(), "q", "", "tr", see=broken,
+                         write=lambda text: '[{"part": 1, "say": "Kırmızı çizgi teğet doğrusudur."}]')
+    assert got.beats[0][2] == "red"
 
 
 def test_tex_is_written_plainly():
