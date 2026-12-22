@@ -253,7 +253,7 @@ export default function Videos({ courseId }) {
                     {watch.progress.intervals.map(range => <span key={range.start_ms} className="absolute bottom-0 top-0 bg-accent"
                       style={{ left: `${range.start_ms / watch.progress.duration_ms * 100}%`, width: `${(range.end_ms - range.start_ms) / watch.progress.duration_ms * 100}%` }} />)}
                   </div>
-                  {watch.progress.position_ms > 1000 && <button onClick={() => seek(watch.progress.position_ms / 1000)} className="mt-3 text-xs text-accent">Kaldığın yere dön · {videoTime(watch.progress.position_ms / 1000)}</button>}
+                  {(watch.resumeMs ?? watch.progress.position_ms) > 1000 && <button onClick={() => seek((watch.resumeMs ?? watch.progress.position_ms) / 1000)} className="mt-3 text-xs text-accent">{watch.resumeMs != null ? 'İlerletmeden önceki yere dön' : 'Kaldığın yere dön'} · {videoTime((watch.resumeMs ?? watch.progress.position_ms) / 1000)}</button>}
                   <p className="mt-2 text-xs text-ink-3">Atladığın bölümler izlenmiş sayılmaz. Bu kayıt konu hâkimiyetini ölçmez.</p>
                 </> : <p className="text-xs text-ink-3">İzleme kaydı hazırlanıyor…</p>}
                 {watch.error && <p role="alert" className="mt-2 text-xs text-kopuk">İzleme kaydı: {watch.error} <button onClick={watch.retry} className="ml-2 underline">Tekrar dene</button></p>}

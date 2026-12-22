@@ -4,8 +4,8 @@ export type LearningState = 'WATCHED' | 'PARTIALLY_WATCHED' | 'UNWATCHED' | 'UNK
 /** Student-facing guidance per watch state (no mastery claim). */
 export const LEARNING_GUIDANCE: Record<LearningState, string> = {
   WATCHED: 'İlgili bölüm kayıtlı izleme aralıklarında bulunuyor.',
-  PARTIALLY_WATCHED: 'İlgili bölümün yalnızca bir kısmı izleme kaydında var. Bölüme geçebilir veya konuyu şimdi açıklamamı isteyebilirsin.',
-  UNWATCHED: 'Bu konu videonun izleme kaydına henüz girmeyen bir bölümünde anlatılıyor. İstersen ilgili bölüme geçebilir veya konuyu şimdi açıklamamı isteyebilirsin.',
+  PARTIALLY_WATCHED: 'Bunu henüz cevaplayamam: ilgili bölümün yalnızca bir kısmını izledin. İzlemeye devam edebilir, o bölüme geçebilir ya da yine de şimdi açıklamamı isteyebilirsin.',
+  UNWATCHED: 'Bunu henüz cevaplayamam: bu konu videoda henüz izlemediğin bir bölümde anlatılıyor. İzlemeye devam edebilir, o bölüme geçebilir ya da yine de şimdi açıklamamı isteyebilirsin.',
   UNKNOWN: 'Bu bölümün izlenme durumunu güvenilir biçimde belirleyemedim. Kaynağa geçebilir veya şimdi açıklama isteyebilirsin.',
 };
 

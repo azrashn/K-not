@@ -2,6 +2,7 @@ import { videoTime } from "../lib/video";
 export default function VideoProgressPanel({
   progress,
   currentMs = 0,
+  resumeMs = null,
   saving,
   error,
   onRetry,
@@ -69,8 +70,8 @@ export default function VideoProgressPanel({
         <span>00:00</span>
         <span>{videoTime(p.duration_ms / 1000)}</span>
       </div>
-      <button className="resume-video" onClick={() => onResume(p.position_ms)}>
-        ▷ Kaldığın yerden devam et · {videoTime(p.position_ms / 1000)}
+      <button className="resume-video" onClick={() => onResume(resumeMs ?? p.position_ms)}>
+        {resumeMs != null ? "↩ İlerletmeden önceki yere dön" : "▷ Kaldığın yerden devam et"} · {videoTime((resumeMs ?? p.position_ms) / 1000)}
       </button>
       <p className="viewer-note">
         Mavi aralıklar benzersiz oynatmayı gösterir. İleri sarma izleme

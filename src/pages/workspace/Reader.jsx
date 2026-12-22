@@ -196,6 +196,7 @@ export default function Reader({
                   watch.progress?.video_id === videoId ? watch.progress : null
                 }
                 currentMs={currentMs}
+                resumeMs={watch.resumeMs}
                 saving={watch.saving || watch.pending}
                 error={watch.error}
                 onRetry={watch.retry}
