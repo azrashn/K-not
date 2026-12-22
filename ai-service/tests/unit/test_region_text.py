@@ -44,3 +44,11 @@ def test_attached_screen_text_does_not_change_the_answer_language():
     assert question_language("bu kismi aciklar misin" + attached) == "tr"
     assert question_language("what does this part explain" + attached) == "en"
     assert "in Turkish" in build_request("bu kısmı açıklar mısın" + attached, [{"text": "x"}]).system
+
+
+def test_scrap_frames_are_widened_to_a_readable_part_of_the_row():
+    from knot_rag.lesson_video.render import widened
+
+    assert widened((500, 40, 520, 60), 1000) == (285, 40, 735, 60)
+    assert widened((0, 40, 20, 60), 1000) == (0, 40, 450, 60)
+    assert widened((100, 40, 800, 60), 1000) == (100, 40, 800, 60)

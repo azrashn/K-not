@@ -86,6 +86,10 @@ def system_prompt(lang: str, max_beats: int) -> str:
         f"Write in {language}: one or two short, spoken sentences per beat, no lists, no markdown, no citations. "
         "When the page language differs from the narration language, keep the exact original term from the lines in "
         "parentheses once in every sentence, e.g. taşıma katmanı (transport layer). "
+        "Explain what each symbol or point stands for, as its own line says it. Every sentence names its subject "
+        "(write the symbol, e.g. P(a, f(a)); never only 'this point'), and what one line says about one thing is "
+        "never said about another. When the focus quotes a selected screen area, narrate only the lines of that area "
+        "(its text was read by OCR and may be misspelled; trust the numbered lines). "
         "Go through the lines in page order. closing: one short sentence that only repeats what was covered."
     )
 

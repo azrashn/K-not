@@ -100,7 +100,8 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
             except (RenderError, OSError) as exc:
                 raise ComposeError("RENDER_FAILED", str(exc)) from exc
         labels = [ref["label"] for ref, _, _ in pages]
-        title = question or labels[0]
+        # Text read from a selected screen area only focuses the narration; the card shows what the student typed.
+        title = question.split("\n\nSeçtiğim alandaki ")[0].strip() or labels[0]
         scenes = [Scene("intro", renderer.intro_card(title, labels[1:] if title == labels[0] else labels), None, silent_seconds=settings.intro_seconds)]
         for n, beat in enumerate(script.beats):
             ref, _, lines = pages[beat.page_index]

@@ -193,6 +193,20 @@ def highlight_box(line: PageLine, view: PageView, pad: int = 5) -> tuple[int, in
             int((line.x1 - view.x0) * view.scale) + pad, int((line.y1 - view.y0) * view.scale) + pad)
 
 
+MIN_FRAME_SHARE = 0.45
+
+
+def widened(frame: tuple[int, ...], page_width: int) -> tuple[int, ...]:
+    """A handwritten page's text layer breaks into scraps ("= f"); a scrap enlarged says nothing, so a narrow
+    frame is widened around its middle to a readable part of the row."""
+    x0, y0, x1, y1 = frame
+    wide = int(page_width * MIN_FRAME_SHARE)
+    if x1 - x0 >= wide:
+        return frame
+    left = max(0, min((x0 + x1 - wide) // 2, page_width - wide))
+    return (left, y0, left + wide, y1)
+
+
 class Renderer:
     def __init__(self, theme: str = "light") -> None:
         self.c = tokens(theme)
@@ -242,7 +256,7 @@ class Renderer:
             frames = [highlight_box(page.lines[line_index], view)]
         else:
             frames = []
-        frames = frames if view.aligned else []
+        frames = [widened(f, page_img.width) for f in frames] if view.aligned else []
         # A narrow (portrait) page moves left, so the marked place can be shown enlarged beside it.
         zoom = bool(say) and W - 3 * MARGIN - shown.width >= ZOOM_MIN_W
         ox, oy = MARGIN if zoom else (W - shown.width) // 2, MARGIN + 36 + (area_h - shown.height) // 2

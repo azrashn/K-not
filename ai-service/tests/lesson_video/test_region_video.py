@@ -115,7 +115,7 @@ def test_a_picture_that_does_not_match_the_page_is_not_marked(video):
 
 
 def test_videos_of_the_old_pipeline_are_not_served_from_the_cache():
-    assert PIPELINE_VERSION == "lv10"
+    assert PIPELINE_VERSION == "lv11"
 
 
 KEYS = [("Kaçış dizisi", "Açıklama"), ("\\n", "Yeni satır: imleci sonraki satırın başına taşır"),
