@@ -3,6 +3,7 @@ import { api } from "../api/endpoints";
 import { videoErrorText } from "../lib/video";
 import { createWatchTracker, mergeObserved } from "../lib/watch-tracker";
 import * as auth from "../api/session";
+import { nextResume } from "../lib/resume-point";
 import { isTransient, outbox } from "../lib/progress-outbox";
 import { drainProgressOutbox } from "../lib/outbox-sync";
 
@@ -13,6 +14,8 @@ export function useVideoProgress(courseId, videoId, ready, player) {
     saving: false,
     pending: false,
   });
+  // İlerletmeden önce izlenen yer (ms). Bu cihazda saklanır; oraya dönülünce ya da izlenerek geçilince silinir.
+  const [resumeMs, setResumeMs] = useState(null);
   const session = useRef(null);
   useEffect(() => {
     if (!ready || !videoId) {
@@ -33,6 +36,28 @@ export function useVideoProgress(courseId, videoId, ready, player) {
     };
     session.current = current;
     setState({ progress: null, error: "", saving: false });
+    let key = `knot-resume-${videoId}`;
+    let point = { played: null, resume: null };
+    try {
+      key = auth.userScopedKey(key);
+      point.resume = Number(localStorage.getItem(key)) || null;
+    } catch {
+      /* depolama kapalı */
+    }
+    setResumeMs(point.resume);
+    current.track = (ms, event) => {
+      const next = nextResume(point, ms, event);
+      if (next.resume !== point.resume) {
+        try {
+          if (next.resume === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, String(next.resume));
+        } catch {
+          /* depolama kapalı */
+        }
+        if (current.active) setResumeMs(next.resume);
+      }
+      point = next;
+    };
     const load = new AbortController();
     function update(patch) {
       if (current.active) setState((old) => ({ ...old, ...patch }));
@@ -45,6 +70,7 @@ export function useVideoProgress(courseId, videoId, ready, player) {
         Math.max(0, Math.round(video.currentTime * 1000)),
       );
       current.touched ||= forcePosition || (!video.paused && !video.seeking);
+      if (!video.paused && !video.seeking) current.track(next, "play");
       if (current.touched && next !== current.position) {
         current.position = next;
         current.dirty = true;
@@ -178,6 +204,7 @@ export function useVideoProgress(courseId, videoId, ready, player) {
           if (!current.active) return;
           current.progress = progress;
           current.position = progress.position_ms;
+          current.track(progress.position_ms, "load");
           update({ progress, error: "" });
         })
         .catch((error) => {
@@ -226,10 +253,12 @@ export function useVideoProgress(courseId, videoId, ready, player) {
     return session.current?.flush();
   }, []);
   const seeked = useCallback(() => {
+    const video = player.current;
+    if (video) session.current?.track?.(Math.round(video.currentTime * 1000), "seek");
     session.current?.tracker.reset();
     session.current?.sample(true);
     void session.current?.flush();
-  }, []);
+  }, [player]);
   const retry = useCallback(() => session.current?.retry(), []);
   const flushForQuestion = useCallback(async () => {
     const current = session.current;
@@ -243,5 +272,5 @@ export function useVideoProgress(courseId, videoId, ready, player) {
     await current.flush();
     return !current.failed;
   }, []);
-  return { ...state, observe, reset, flush, seeked, retry, flushForQuestion };
+  return { ...state, resumeMs, observe, reset, flush, seeked, retry, flushForQuestion };
 }

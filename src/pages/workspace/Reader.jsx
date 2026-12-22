@@ -1,4 +1,6 @@
+import { useCallback } from "react";
 import DocumentCanvas from "../../components/DocumentCanvas";
+import VideoRegionPicker from "../../components/VideoRegionPicker";
 import VideoProgressPanel from "../../components/VideoProgressPanel";
 import MaterialSummary from "../../components/MaterialSummary";
 import MaterialFind from "../../components/MaterialFind";
@@ -15,9 +17,22 @@ export default function Reader({
   courseId, selected, videoId, tab, setTab, segments, source, materials, viewerTop, linkNotice, setLinkNotice,
   uploading, retrySelected, setUploadMode, input, select, openLink, openEvidence, chooseSegment, viewportChanged,
   shownPage, hasReadyVideo, hasReadyDocument, openChapterPage, turns, url, player, watch, readTime,
-  currentMs, setCurrentMs, initialSeek, pending, viewport, setViewport, setRenaming, setError,
+  currentMs, setCurrentMs, initialSeek, pending, viewport, setViewport, picking, onPickDone, onClip, onClipClear, setRenaming, setError,
   confirmDelete, setConfirmDelete, remove,
 }) {
+  const setRegion = useCallback(
+    (region) => {
+      if (!region) onClipClear?.();
+      setViewport((v) => {
+        if (region)
+          return { ...(v?.kind === "video" ? v : {}), kind: "video", timestamp_ms: Math.round((player.current?.currentTime || 0) * 1000), region };
+        if (!v?.region) return v;
+        const { region: _old, ...rest } = v;
+        return rest;
+      });
+    },
+    [setViewport, player, onClipClear],
+  );
   return (
         <section
           className="material-viewer"
@@ -111,6 +126,9 @@ export default function Reader({
                 segments={segments}
                 onSource={chooseSegment}
                 onViewportChange={viewportChanged}
+                picking={picking}
+                onPickDone={onPickDone}
+                onClip={onClip}
                 tools={
                   <>
                     {hasReadyVideo && shownPage ? (
@@ -150,6 +168,14 @@ export default function Reader({
                 <p role="status" className="product-note">Videoyu şimdi izleyebilirsin. Soru sormak için işlenmesi sürüyor.</p>
               )}
               {url?.id === videoId ? (
+                <VideoRegionPicker
+                  player={player}
+                  picking={picking}
+                  onPickDone={onPickDone}
+                  region={viewport?.region}
+                  onRegion={setRegion}
+                  onClip={onClip}
+                >
                 <video
                   key={videoId}
                   ref={player}
@@ -179,6 +205,7 @@ export default function Reader({
                   onRateChange={watch.reset}
                   onWaiting={watch.reset}
                 />
+                </VideoRegionPicker>
               ) : (
                 <p role="status">Video açılıyor…</p>
               )}
@@ -196,6 +223,7 @@ export default function Reader({
                   watch.progress?.video_id === videoId ? watch.progress : null
                 }
                 currentMs={currentMs}
+                resumeMs={watch.resumeMs}
                 saving={watch.saving || watch.pending}
                 error={watch.error}
                 onRetry={watch.retry}

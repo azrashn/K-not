@@ -145,6 +145,7 @@ describe('POST /quizzes and GET /quiz-sets/:id through LearningService', () => {
     const w = world();
     const learning = service(w);
     (learning as any).quiz = jest.fn(async (_u: any, _c: any, id: string) => ({ id, kind: 'OPEN' }));
+    (w.prisma.learningQuiz as any).findMany = jest.fn(async () => []);
     w.prisma.generatedExam.findFirst.mockResolvedValueOnce({ id: 's', title: 'nesne', status: 'READY', requested: 2, note: null, failures: [],
       items: [{ quiz_id: 'q1', kind: 'OPEN', topic: 'nesne' }, { quiz_id: 'q2', kind: 'OPEN', topic: 'nesne' }] });
     const set = await learning.quizSet(u, 'c', 's');

@@ -19,7 +19,7 @@ import {
 
 // The exam as printed paper. The same component is shown on screen and, while printing, as a copy
 // outside the app shell (the shell clips content to the window, which would cut the paper).
-function ExamSheet({ exam, answerKey, courseId, navigate, points, setPoint, template, school, printOnly = false }) {
+function ExamSheet({ exam, answerKey, courseId, navigate, points, setPoint, template, school, paperTitle, printOnly = false }) {
   const sections = examSections(exam.questions);
   // Which questions are open for solving in place (screen only).
   const [solving, setSolving] = useState({});
@@ -30,7 +30,8 @@ function ExamSheet({ exam, answerKey, courseId, navigate, points, setPoint, temp
   return (
     <div className={`${printOnly ? "exam-print-sheet" : "exam-sheet"} exam-${template}`}>
       {school && <p className="exam-school-line">{school}</p>}
-      <H className="exam-sheet-title">{exam.title}</H>
+      {/* The stored name says how the exam was made; the paper carries what the teacher writes. */}
+      <H className="exam-sheet-title">{paperTitle?.trim() || "Sınav"}</H>
       <dl className="exam-sheet-meta">
         <div><dt>Ad Soyad</dt><dd /></div>
         <div><dt>Öğrenci No</dt><dd /></div>
@@ -161,10 +162,11 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
   }, [exam]);
   // The paper's look and heading are the teacher's choice, remembered in this browser.
   const [template, setTemplate] = useState(() => readPoints("knot.exam.paper").template || "classic"),
-    [school, setSchool] = useState(() => readPoints("knot.exam.paper").school || "");
+    [school, setSchool] = useState(() => readPoints("knot.exam.paper").school || ""),
+    [paperTitle, setPaperTitle] = useState(() => readPoints("knot.exam.paper").title || "");
   useEffect(() => {
-    try { localStorage.setItem("knot.exam.paper", JSON.stringify({ template, school })); } catch { /* private mode */ }
-  }, [template, school]);
+    try { localStorage.setItem("knot.exam.paper", JSON.stringify({ template, school, title: paperTitle })); } catch { /* private mode */ }
+  }, [template, school, paperTitle]);
   const selected = styles.filter((s) => styleIds.includes(s.id));
   // Points set by the teacher are kept in this browser only, per exam.
   const [solveId, setSolveId] = useState(null),
@@ -590,6 +592,10 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                     Kâğıdın üst yazısı (okul, bölüm, ders)
                     <input value={school} maxLength={120} onChange={(e) => setSchool(e.target.value)} placeholder="Örn. Bilgisayar Mühendisliği · Vize" />
                   </label>
+                  <label className="exam-school">
+                    Sınav başlığı
+                    <input value={paperTitle} maxLength={120} onChange={(e) => setPaperTitle(e.target.value)} placeholder="Sınav" />
+                  </label>
                 </div>
               )}
               {solveId === exam.id ? (
@@ -604,6 +610,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
                   setPoint={setPoint}
                   template={template}
                   school={school}
+                  paperTitle={paperTitle}
                 />
               )}
             </article>
@@ -612,7 +619,7 @@ export default function CourseExams({ courseId, pollMs = 2500 }) {
       </div>
       {printing && exam && createPortal(
         <div className="exam-print-root">
-          <ExamSheet exam={exam} answerKey={showKey ? key : null} courseId={courseId} navigate={navigate} points={points} template={template} school={school} printOnly />
+          <ExamSheet exam={exam} answerKey={showKey ? key : null} courseId={courseId} navigate={navigate} points={points} template={template} school={school} paperTitle={paperTitle} printOnly />
         </div>,
         document.body,
       )}

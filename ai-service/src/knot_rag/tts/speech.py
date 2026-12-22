@@ -34,12 +34,32 @@ _LETTERS = {
 }
 
 
+_SUBSCRIPT = str.maketrans("ₐₑₕₖₙₜₓ", "aehkntx")
+_VAR = r"[a-zA-Zₐₑₕₖₙₜₓ]"
+_ARROW = r"\s*(?:→|->)\s*"
+_POINT = r"(-?(?:\d+(?:\.\d+)?|[a-zA-Z]\b|∞))"
+
+
+def _limits(t: str, lang: str) -> str:
+    """"limₕ→0" → "limit, h 0 değerine giderken,"; an arrow between a variable and a point is read the
+    same way (not as "ise", which is for implications)."""
+    def going(m: re.Match, lead: str) -> str:
+        var, point = m[1].translate(_SUBSCRIPT), m[2]
+        if lang == "en":
+            return f"{'the limit as ' if lead else ''}{var} approaches {point}{',' if lead else ''}"
+        return f"{lead}{var} {point} değerine giderken{',' if lead else ''}"
+
+    t = re.sub(rf"\blim[\s_]*\{{?({_VAR}){_ARROW}{_POINT}\}}?", lambda m: " " + going(m, "limit, ") + " ", t)
+    return re.sub(rf"(?<![^\W\d_])([a-zA-Z]){_ARROW}{_POINT}", lambda m: going(m, ""), t)
+
+
 def _math(t: str, signs: dict[str, str]) -> str:
     """f'(x) → "f üssü x", (a,b) → "a, b", √ and ∞ by name."""
     t = re.sub(r"(?<![^\W\d_])([a-zA-Z])\s*(?:''|″|’’)(?=\s*\()", rf"\1 {signs['prime2']} ", t)
     t = re.sub(r"(?<![^\W\d_])([a-zA-Z])\s*(?:['’′](?=\s*\()|′)", rf"\1 {signs['prime']} ", t)
     t = re.sub(r"(?<![^\W\d_])([a-zA-Z])(\s(?:%s|%s))?\s*\(([^()]{1,30})\)" % (signs["prime"], signs["prime2"]),
-               lambda m: f"{m[1]}{m[2] or ''} {m[3]} ", t)
+               # "f(a)" said in one breath sounds like one word ("faa"): a pause before a vowel.
+               lambda m: f"{m[1]}{m[2] or ''}{',' if not m[2] and signs['prime'] == 'üssü' and m[3][:1] in 'ae' else ''} {m[3]} ", t)
     end = r"-?(?:\d+(?:\.\d+)?|[a-zA-Z]|∞)"
     t = re.sub(rf"[(\[\]]\s*({end})\s*[,;]\s*\+?({end})\s*[)\]\[]", r" \1, \2 ", t)
     for sign in ("√", "∞", "∈", "≈"):
@@ -49,7 +69,12 @@ def _math(t: str, signs: dict[str, str]) -> str:
 
 def speakable(text: str, lang: str | None) -> str:
     words = _WORDS["en" if lang == "en" else "tr"]
-    t = _math(_REF.sub("", text), _SIGNS["en" if lang == "en" else "tr"])
+    t = _limits(_REF.sub("", text).replace("\u2011", "-"), "en" if lang == "en" else "tr")
+    # "4x" is "4 times x" said as "4 iks"; "x-4" is a subtraction.
+    t = re.sub(r"(?<=\d)([xyz])(?![a-zA-Z])", r" \1", t)
+    t = re.sub(r"(?<![^\W\d_])([xyz])\s*[-−]\s*(?=\d|[a-h](?![\w’']))", rf"\1 {words['-']} ", t)
+    t = re.sub(r"(?<=[\])])\s*/\s*(?=[\w(\[])", f" {words['/']} ", t)
+    t = _math(t, _SIGNS["en" if lang == "en" else "tr"])
     t = t.replace("−", "-").replace("×", "*").replace("·", "*").replace("=>", "⇒").replace("→", "⇒")
     t = t.replace("<=", "≤").replace(">=", "≥").replace("!=", "≠")
     t = t.replace("²", "^2").replace("³", "^3")

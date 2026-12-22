@@ -196,7 +196,8 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
         pages = [p.model_dump() for p in body.pages[: cfg.max_pages]]
         model = (llm_settings() or ("", ""))[1]
         # The chosen voice is part of the key: another voice is another video, never the old one.
-        key = cache_key(body.course_id, pages, body.question, body.lang, model, voice_identity(v_cfg, t_cfg, body.lang), cfg)
+        # The answer is what gets read aloud, so another answer is another video.
+        key = cache_key(body.course_id, pages, f"{body.question}\n{body.answer_text}", body.lang, model, voice_identity(v_cfg, t_cfg, body.lang), cfg)
         request = {"pages": pages, "question": body.question, "lang": body.lang, "answer_text": body.answer_text,
                    "course_id": body.course_id, "model": model, "voice": body.voice}
         try:

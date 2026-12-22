@@ -127,11 +127,17 @@ export function useConversation({ courseId, selected, source, viewport, referenc
     explainTurn,
     responseMode = "default",
     retryPayload = null,
+    attached = "",
   ) {
     event?.preventDefault();
+    const typed = question.trim();
     const text =
       retryPayload?.question ||
-      (explainTurn ? explainTurn.question : question.trim());
+      (explainTurn
+        ? explainTurn.question
+        : typed && attached
+          ? `${typed}\n\n${attached}`.slice(0, 2000)
+          : typed);
     if (!text || busy) return;
     const abort = new AbortController();
     activeRequest.current = abort;
@@ -165,7 +171,7 @@ export function useConversation({ courseId, selected, source, viewport, referenc
         reference_mode:
           responseMode !== "default"
             ? "conversation"
-            : !videoId && (viewport?.region || viewport?.selected_text)
+            : viewport?.region || (!videoId && viewport?.selected_text)
               ? "viewport"
               : "auto",
         ...(references.length
@@ -176,6 +182,7 @@ export function useConversation({ courseId, selected, source, viewport, referenc
               viewport: {
                 kind: "video",
                 timestamp_ms: Math.round(player.current.currentTime * 1000),
+                ...(viewport?.region ? { region: viewport.region } : {}),
                 ...(liveSource && viewport?.selected_text
                   ? { selected_text: viewport.selected_text }
                   : {}),

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { videoErrorText } from "../lib/video";
+import { cropToJpeg } from "../lib/region";
 import { cachedPage, loadPage, preloadPages } from "../lib/page-images";
 export default function DocumentCanvas({
   onShowText,
@@ -11,6 +12,9 @@ export default function DocumentCanvas({
   onViewportChange,
   marks,
   tools,
+  picking,
+  onPickDone,
+  onClip,
 }) {
   const [page, setPage] = useState(
       () => source?.location.page || source?.location.slide || 1,
@@ -29,6 +33,12 @@ export default function DocumentCanvas({
         ...segments.map((s) => s.location.page || s.location.slide || 1),
       ),
     label = material.kind === "PPTX" ? "Slayt" : "Sayfa";
+  // Sohbetteki "Ekrandan seçip sor" düğmesi seçimi buradan başlatır.
+  useEffect(() => {
+    if (!picking) return
+    setSelecting(true)
+    onPickDone?.()
+  }, [picking, onPickDone])
   useEffect(() => {
     onViewportChange?.({
       ...(material.kind === "PPTX"
@@ -200,7 +210,9 @@ export default function DocumentCanvas({
             onPointerUp={(e) => {
               if (!drag) return;
               const b = rectangle(drag.start, point(e));
-              setRegion(b.width >= 0.01 && b.height >= 0.01 ? b : null);
+              const picked = b.width >= 0.01 && b.height >= 0.01 ? b : null;
+              setRegion(picked);
+              if (picked) onClip?.(cropToJpeg(e.currentTarget.querySelector("img"), picked));
               setDrag(null);
               setSelecting(false);
             }}

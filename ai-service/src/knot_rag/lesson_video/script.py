@@ -86,6 +86,10 @@ def system_prompt(lang: str, max_beats: int) -> str:
         f"Write in {language}: one or two short, spoken sentences per beat, no lists, no markdown, no citations. "
         "When the page language differs from the narration language, keep the exact original term from the lines in "
         "parentheses once in every sentence, e.g. taşıma katmanı (transport layer). "
+        "Explain what each symbol or point stands for, as its own line says it. Every sentence names its subject "
+        "(write the symbol, e.g. P(a, f(a)); never only 'this point'), and what one line says about one thing is "
+        "never said about another. When the focus quotes a selected screen area, narrate only the lines of that area "
+        "(its text was read by OCR and may be misspelled; trust the numbered lines). "
         "Go through the lines in page order. closing: one short sentence that only repeats what was covered."
     )
 
@@ -264,6 +268,44 @@ def quoted_beats(pages: list[PageLines], question: str) -> list[Beat]:
     return [Beat(sentence, p) for _, p, _, sentence in sorted(best, key=lambda f: (f[1], f[2]))]
 
 
+UNVERIFIED = "UNVERIFIED"   # an answer sentence no page carries: spoken, and marked so on screen
+ANSWER_MAX_BEATS = 10
+
+
+def answer_sentences(answer: str) -> list[str]:
+    """The written answer as spoken sentences: citation labels and markdown marks out, long ones cut at ; or ,."""
+    text = re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", answer or "").replace("**", "")
+    out: list[str] = []
+    for part in re.split(r"\n+|(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9\"“])", text):
+        part = " ".join(part.split()).lstrip("-•* ")
+        while len(part) > SAY_MAX:
+            cut = max(part.rfind("; ", 0, SAY_MAX), part.rfind(", ", 0, SAY_MAX))
+            cut = cut if cut > SAY_MIN else part.rfind(" ", 0, SAY_MAX)
+            if cut <= 0:
+                break
+            out.append(part[:cut + 1].strip())
+            part = part[cut + 1:].strip()
+        if SAY_MIN <= len(part) <= SAY_MAX:
+            out.append(part)
+    return out
+
+
+def answer_script(answer: str, pages: list[tuple[str, PageLines]], lang: str,
+                  to_source_language: Callable[[list[str], str], list[str | None]] | None = None) -> ScriptResult:
+    """The video reads the answer the student already has, sentence for sentence; nothing new is written by
+    a model. Each sentence is still compared with the pages, and one that no page carries is not presented
+    as source text: it stays, marked UNVERIFIED."""
+    sentences = answer_sentences(answer)
+    if not sentences:
+        raise ScriptError("NO_GROUNDED_NARRATION", NO_NARRATION_MESSAGE)
+    said = sentences[:ANSWER_MAX_BEATS]
+    kept, _ = verify([Beat(s, 0, None) for s in said], [p for _, p in pages], to_source_language)
+    checked = {b.say: b for b in kept}
+    beats = [checked.get(s) or Beat(s, 0, None, UNVERIFIED) for s in said]
+    voice_lang = pick_voice_language(said, lang)
+    return ScriptResult(beats, FALLBACK_CLOSING[voice_lang], False, [], [TOO_LONG] * (len(sentences) - len(said)), lang, voice_lang)
+
+
 def generate_script(
     complete: Callable[[LLMRequest], str],
     pages: list[tuple[str, PageLines]],
@@ -314,10 +356,13 @@ def generate_script(
 
     kept, dropped, closing, length_skipped = attempt(request)
     translated = any(language_of(p.text) != lang for _, p in pages)
-    if not kept and translated:
+    if translated and len(dropped) > len(kept):
         # A small model often skips the "original term in parentheses" rule, and without it a sentence in
-        # another language than the page cannot be compared. Ask once more; the check is the same.
-        kept, dropped, closing, length_skipped = attempt(replace(request, system=request.system + TERM_REMINDER))
+        # another language than the page cannot be compared. Ask once more when most sentences fell; the check
+        # is the same and the attempt that leaves more sentences standing is used.
+        again = attempt(replace(request, system=request.system + TERM_REMINDER))
+        if len(again[0]) > len(kept):
+            kept, dropped, closing, length_skipped = again
     if not kept and not translated:
         # Same language and the model's own wording did not pass: read the page's own sentences instead.
         kept = verify(quoted_beats([p for _, p in pages], question), [p for _, p in pages])[0]

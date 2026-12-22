@@ -15,6 +15,7 @@ import pypdf
 from pypdf.errors import FileNotDecryptedError
 
 from knot_ingest.errors import IngestFailure
+from knot_ingest.handwriting import pages_to_read
 from knot_ingest.normalize import normalize_page_text
 from knot_ingest.ocr import OcrOptions
 from knot_ingest.pages import DEFAULT as DEFAULT_THRESHOLDS, LAYER, OCR, PageClass, PageDecision, choose, classify_page, vocabulary
@@ -241,7 +242,8 @@ def _ocr_page_level(data: bytes, texts: list[str], garbled: list[int], areas: li
     return out, [d.page for d in decisions if d.source == OCR], tuple(sources), tuple(decisions)
 
 
-def extract_pdf(data: bytes, *, max_pages: int, max_empty_page_ratio: float, ocr: OcrOptions | None = None) -> ExtractedDocument:
+def extract_pdf(data: bytes, *, max_pages: int, max_empty_page_ratio: float, ocr: OcrOptions | None = None,
+                transcribe=None) -> ExtractedDocument:
     if not data.startswith(PDF_MAGIC):
         raise IngestFailure(E.UNSUPPORTED_FORMAT, "The file is not a PDF.")
     reader = _open(data)
@@ -298,6 +300,16 @@ def extract_pdf(data: bytes, *, max_pages: int, max_empty_page_ratio: float, ocr
                 texts[number - 1] = clean
                 ocr_done.append(number)
         empty = sum(1 for t in texts if not t)
+    wanted = pages_to_read(texts) if transcribe is not None else []
+    if wanted:
+        read = {n: normalize_page_text(t) for n, t in transcribe(data, wanted).items()}
+        read = {n: t for n, t in read.items() if t}
+        if read:
+            sources = tuple(OCR if n in read else (sources[n - 1] if sources else LAYER)
+                            for n in range(1, page_count + 1))
+            texts = [read.get(n, t) for n, t in enumerate(texts, start=1)]
+            ocr_done = sorted(set(ocr_done) | set(read))
+            empty = sum(1 for t in texts if not t)
     if empty / page_count > max_empty_page_ratio:
         raise IngestFailure(E.NO_TEXT_LAYER, f"No extractable text on {empty} of {page_count} pages.")
     if empty == page_count:

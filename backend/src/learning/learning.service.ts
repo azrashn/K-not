@@ -17,6 +17,7 @@ import { publicQuiz } from "./quiz-public";
 import { QuizGenerator } from "./quiz-generator";
 import { QuizBuilder } from "./generation/quiz-builder";
 import { TRANSCRIPT_WARNING } from "./generation/source-pool";
+import { answeredSince, quizSetList, SetItem } from "./quiz-set-list";
 
 /** Model time for one question from POST /quizzes: first call plus one repair (see quiz_engine.py). */
 export const SINGLE_QUIZ_BUDGET_SECONDS = 130;
@@ -223,9 +224,14 @@ export class LearningService {
     const row = await this.prisma.generatedExam.findFirst({ where: { id, courseId: c, userId: u.id, purpose: "PRACTICE" } });
     if (!row) throw notFound("Quiz set");
     const questions = [];
-    for (const item of row.items as { quiz_id: string; kind: string; topic: string }[]) {
+    const attempts = await this.lastAttempts(u, c, (row.items as SetItem[]).map((i) => i.quiz_id));
+    for (const item of row.items as SetItem[]) {
       try {
-        questions.push({ ...(await this.quiz(u, c, item.quiz_id)), available: true });
+        questions.push({
+          ...(await this.quiz(u, c, item.quiz_id)),
+          available: true,
+          answered: answeredSince(item, attempts.get(item.quiz_id)),
+        });
       } catch {
         // Its source was removed or changed: say so rather than show a stale question.
         questions.push({ id: item.quiz_id, kind: item.kind, topic: item.topic, available: false });
@@ -376,7 +382,18 @@ export class LearningService {
         : exact
           ? "REVIEW_SOURCE"
           : "REVIEW_REQUIRED";
+    // A short answer in other words: the chat model says how it looks. A suggestion, never the score.
+    const suggestion =
+      q.kind === "SHORT_ANSWER" && !matched
+        ? await this.knowledge.gradeShort?.({
+            question: String(data.question ?? ""),
+            expected: String(data.expected ?? ""),
+            quote: String(data.quote ?? ""),
+            response: response.slice(0, 1000),
+          })
+        : null;
     const feedback = {
+      suggestion: suggestion ?? null,
       message: reflection
         ? "Yanıtın kaydedildi. Açık uçlu yanıt için otomatik doğruluk puanı verilmedi."
         : matched
@@ -490,6 +507,50 @@ export class LearningService {
     });
     if (!removed.count) throw notFound("Exam style");
     return { deleted: true };
+  }
+  private async lastAttempts(u: AuthUser, c: string, ids: string[]) {
+    const rows = await this.prisma.learningQuiz.findMany({
+      where: { id: { in: ids }, userId: u.id, courseId: c, redacted: false },
+      select: { id: true, attempts: { select: { outcome: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 } },
+    });
+    return new Map((rows ?? []).map((r) => [r.id, r.attempts?.[0]]));
+  }
+  /** GET /quiz-sets: the sets of this student in this course, newest first. */
+  async quizSets(u: AuthUser, c: string) {
+    await this.access.requireMember(u, c);
+    const rows = await this.prisma.generatedExam.findMany({
+      where: { courseId: c, userId: u.id, purpose: "PRACTICE" },
+      orderBy: { createdAt: "asc" },
+      take: 200,
+    });
+    const ids = rows.flatMap((r) => (r.items as SetItem[]).map((i) => i.quiz_id));
+    return quizSetList(rows, await this.lastAttempts(u, c, ids));
+  }
+  private async ownSet(u: AuthUser, c: string, id: string) {
+    await this.access.requireMember(u, c);
+    const row = await this.prisma.generatedExam.findFirst({ where: { id, courseId: c, userId: u.id, purpose: "PRACTICE" } });
+    if (!row) throw notFound("Quiz set");
+    if (row.status === "GENERATING") throw new ApiError("JOB_ALREADY_RUNNING", "Set hâlâ hazırlanıyor. Bitince yeniden deneyin.");
+    return row;
+  }
+  /** Start again: the old answers stay in the history, the set just no longer counts them. */
+  async restartQuizSet(u: AuthUser, c: string, id: string) {
+    const row = await this.ownSet(u, c, id);
+    const restarted_at = new Date().toISOString();
+    await this.prisma.generatedExam.update({
+      where: { id: row.id },
+      data: { items: (row.items as SetItem[]).map((i) => ({ ...i, restarted_at })) },
+    });
+    return this.quizSet(u, c, id);
+  }
+  /** Deletes a set with its questions and the answers given to them. */
+  async removeQuizSet(u: AuthUser, c: string, id: string) {
+    const row = await this.ownSet(u, c, id);
+    const removed = await this.prisma.learningQuiz.deleteMany({
+      where: { id: { in: (row.items as SetItem[]).map((i) => i.quiz_id) }, userId: u.id, courseId: c, purpose: "PRACTICE" },
+    });
+    await this.prisma.generatedExam.deleteMany({ where: { id: row.id, userId: u.id } });
+    return { deleted: removed.count };
   }
   async quizzes(u: AuthUser, c: string) {
     await this.access.requireMember(u, c);

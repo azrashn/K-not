@@ -197,7 +197,7 @@ export default function LessonVideoControls({ courseId, pages, question = '', an
   function begin() {
     setStartAt(0)
     setOpen('job')
-    lv.start({ pages, question, answer_text: answerText.slice(0, 3000), ...(lang ? { lang } : {}), ...(chosen ? { voice: chosen } : {}) })
+    lv.start({ pages, question: question.slice(0, 500), answer_text: answerText.slice(0, 3000), ...(lang ? { lang } : {}), ...(chosen ? { voice: chosen } : {}) })
   }
   function close() { setOpen(null); if (lv.phase === 'failed') lv.reset() }
   function pick(video, mark) {

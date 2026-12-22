@@ -66,6 +66,12 @@ GLOSSARY: list[tuple[str, str]] = [
     ("ilk", "first"), ("son", "last"), ("en küçük", "smallest"), ("en büyük", "largest"), ("en az", "at least"),
     ("en fazla", "at most"), ("aynı", "same"), ("farklı", "different"), ("garanti", "guarantee"),
     ("sıra", "order"), ("teslimat", "delivery"), ("teslim", "delivery"),
+    # Calculus
+    ("türevlenebil", "differentiable"), ("türevlenemez", "not differentiable"), ("türev", "derivative"),
+    ("süreklilik", "continuity"), ("sürekli", "continuous"), ("teğet", "tangent"), ("eğim", "slope"),
+    ("teorem", "theorem"), ("ispat", "proof"), ("kanıt", "proof"), ("tanım", "definition"),
+    ("çarpım kural", "product rule"), ("bölüm kural", "quotient rule"), ("zincir kural", "chain rule"),
+    ("kuvvet kural", "power rule"), ("kural", "rule"), ("üstel", "exponential"), ("köşe", "corner"),
 ]
 
 _ASCII = str.maketrans("çğıöşüâîûÇĞİÖŞÜ", "cgiosuaiuCGIOSU")

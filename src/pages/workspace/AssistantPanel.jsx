@@ -1,3 +1,4 @@
+import { splitAttached } from "../../lib/region";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Voice from "../../components/Voice";
@@ -138,7 +139,7 @@ export default function AssistantPanel({
         />
       </div>
       {answerOpen && !boardVisible && shownTurn && (
-        <CenterSheet eyebrow="Cevap" title={shownTurn.question || "Önceki soru"} closeLabel="Küçült" onClose={() => setAnswerOpen(false)}>
+        <CenterSheet eyebrow="Cevap" title={splitAttached(shownTurn.question).typed || "Önceki soru"} closeLabel="Küçült" onClose={() => setAnswerOpen(false)}>
           <div className="answer-sheet">
             {isExcerpt(shownTurn) ? (
               <p className="answer-text answer-sheet-text">{shownTurn.answer}</p>
@@ -172,7 +173,7 @@ export default function AssistantPanel({
         </CenterSheet>
       )}
       {boardVisible && (
-        <BoardSheet title={boardTurn.question || "Önceki soru"} onClose={() => setTextView(true)}>
+        <BoardSheet title={splitAttached(boardTurn.question).typed || "Önceki soru"} onClose={() => setTextView(true)}>
           <Suspense fallback={<p role="status" className="text-sm text-ink-2">Tahta yükleniyor…</p>}>
             <StepBoard
               steps={boardTurn.steps}

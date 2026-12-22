@@ -1144,6 +1144,35 @@ export class KnowledgeService {
     const r = await this.ai.call("GET", `/api/v1/knowledge/explain/drafts/${key}`, { timeoutMs: 4000 });
     return { text: r.kind === "response" && r.status === 200 ? String(r.body?.text ?? "") : "" };
   }
+  /** "Ekrandan seçip sor": the text written inside the part of the screen the student drew. */
+  async regionText(user: AuthUser, course: string, image: unknown): Promise<{ text: string }> {
+    const found = await this.readRegion(user, course, image, "/region-text");
+    return { text: typeof found?.text === "string" ? found.text.slice(0, 800) : "" };
+  }
+  /** The graphs and drawings of the same part, told by the local picture model (slower, may be empty). */
+  async regionDescribe(user: AuthUser, course: string, image: unknown): Promise<{ description: string }> {
+    const found = await this.readRegion(user, course, image, "/region-describe");
+    return { description: typeof found?.description === "string" ? found.description.slice(0, 600) : "" };
+  }
+  private async readRegion(user: AuthUser, course: string, image: unknown, path: string): Promise<any> {
+    await this.access.requireMember(user, course);
+    if (typeof image !== "string" || !image || image.length > 240_000 || !/^[A-Za-z0-9+/=]+$/.test(image))
+      throw new ApiError("VALIDATION_ERROR", "Seçilen alan okunamadı.");
+    if (!this.limiter.take(user.id))
+      throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
+    return this.call("POST", path, { image_base64: image });
+  }
+  /** How a short answer in other words looks to the model; null when it cannot say. */
+  async gradeShort(body: { question: string; expected: string; quote: string; response: string }) {
+    try {
+      const found = await this.call("POST", "/grade-short", body);
+      return ["CORRECT", "INCORRECT"].includes(found?.verdict)
+        ? { verdict: found.verdict as "CORRECT" | "INCORRECT", reason: String(found.reason ?? "").slice(0, 300) }
+        : null;
+    } catch {
+      return null; // the answer is saved either way
+    }
+  }
   async ask(user: AuthUser, course: string, body: any) {
     if (!this.limiter.take(user.id))
       throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
@@ -1366,6 +1395,8 @@ export class KnowledgeService {
       relations: any[] = [],
       conflicts: any[] = [],
       indexed = 0;
+    // Turkish question, English transcript: the watch gate compares words, so it needs both.
+    let queryTranslation = "";
     let retrievalDebug: any = null,
       clarification: string | undefined;
     if (
@@ -1413,6 +1444,7 @@ export class KnowledgeService {
       relations = found.associations || [];
       conflicts = found.conflicts || [];
       retrievalDebug = found.debug || null;
+      queryTranslation = typeof found.query_translation === "string" ? found.query_translation : "";
       clarification = found.clarification;
       timer.mark("getir");
     }
@@ -1517,7 +1549,7 @@ export class KnowledgeService {
     const gate = applyWatchGate(evidence, learning, {
       explainNow: Boolean(body.explain_now),
       videoTarget,
-      question: body.question,
+      question: queryTranslation ? `${body.question} ${queryTranslation}` : body.question,
     });
     evidence = gate.evidence;
     const guidance = Boolean(gate.guidance);

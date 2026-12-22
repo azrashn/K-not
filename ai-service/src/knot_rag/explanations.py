@@ -97,7 +97,10 @@ def question_language(question, context=""):
     Turkish question words and endings decide (also when typed without Turkish letters: "AIMD ne ise yarar").
     A text with no clear sign takes the language of the conversation so far, else English (the source
     language of most course material)."""
-    text = fold(question or "")
+    # The text read from a selected screen area is appended to the question; it is course material,
+    # not the student's own words, so it does not decide the language.
+    question = (question or "").split("\n\nSeçtiğim alandaki ")[0]
+    text = fold(question)
     tokens = [t.translate(_ASCII_FOLD) for t in re.findall(r"\w+", text)]
     if "ingilizce" in tokens or "english" in tokens:
         return "en"
