@@ -88,8 +88,14 @@ def excerpts_of(evidence: list[dict]) -> list[dict]:
 
 
 def build_request(question: str, evidence: list[dict], context: str = "", timeout_seconds: float = 60) -> LLMRequest:
+    from knot_rag.explanations import question_language  # late: explanations imports this module
+
+    language = "Turkish" if question_language(question) == "tr" else "English"
     return LLMRequest(
-        system=STEP_RULES,
+        system=STEP_RULES
+        + f" Write every board note, speech and the summary in {language}, also when the sources are in another language"
+        " (translate them; keep formulas as they are; quote stays in the source language)."
+        " A board note says in words what a formula or symbol means, not symbols alone.",
         user=json.dumps(
             {
                 "question": question,

@@ -34,3 +34,13 @@ def test_region_describe_is_empty_without_a_local_vision_model(monkeypatch):
         "/api/v1/knowledge/region-describe", json={"image_base64": base64.b64encode(picture.getvalue()).decode()}
     )
     assert reply.json() == {"description": ""}
+
+
+def test_attached_screen_text_does_not_change_the_answer_language():
+    from knot_rag.explanations import question_language
+    from knot_rag.steps import build_request
+
+    attached = "\n\nSeçtiğim alandaki yazı: “let P be a point on the curve C”"
+    assert question_language("bu kismi aciklar misin" + attached) == "tr"
+    assert question_language("what does this part explain" + attached) == "en"
+    assert "in Turkish" in build_request("bu kısmı açıklar mısın" + attached, [{"text": "x"}]).system

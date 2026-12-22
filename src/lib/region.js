@@ -40,3 +40,11 @@ export function cropToJpeg(source, region, maxWidth = 900) {
     return null
   }
 }
+
+const ATTACHED = '\n\nSeçtiğim alandaki '
+
+/** Soruyu öğrencinin yazdığı kısım ve ekrandan eklenen kısım olarak ayırır. */
+export function splitAttached(question = '') {
+  const at = question.indexOf(ATTACHED)
+  return at < 0 ? { typed: question, attached: '' } : { typed: question.slice(0, at), attached: question.slice(at + 2) }
+}

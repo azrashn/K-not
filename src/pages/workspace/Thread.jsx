@@ -1,3 +1,4 @@
+import { splitAttached } from "../../lib/region";
 import { useState } from "react";
 import { Btn } from "../../components/ui";
 import AnswerText from "../../components/AnswerText";
@@ -119,7 +120,13 @@ export default function Thread({
                   >
                     <div className="user-message">
                       <span>Sorun</span>
-                      <p>{t.question || "Önceki soru"}</p>
+                      <p>{splitAttached(t.question).typed || "Önceki soru"}</p>
+                      {splitAttached(t.question).attached && (
+                        <details className="user-clip">
+                          <summary>Ekrandan seçtiğin alan</summary>
+                          <p>{splitAttached(t.question).attached}</p>
+                        </details>
+                      )}
                     </div>
                     <div className="assistant-message" data-tone={stampFor(t)?.tone || "none"}>
                       <div className="message-head">
