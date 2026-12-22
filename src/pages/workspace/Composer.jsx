@@ -29,6 +29,9 @@ export default function Composer({
                       : clip.text
                         ? `Okunan yazı: ${clip.text}`
                         : "Bu alanda okunabilir yazı bulunamadı; soru o anın kaynağından cevaplanır."}
+                    {clip.drawingStatus === "reading" && <span className="composer-clip-drawing">Çizim inceleniyor… (bitmeden gönderirsen yalnızca yazı gider)</span>}
+                    {clip.drawing && <span className="composer-clip-drawing">Çizim (modelin yorumu, doğrulanmadı): {clip.drawing}</span>}
+                    {clip.drawingStatus === "failed" && <span className="composer-clip-drawing">Çizim incelenemedi.</span>}
                   </figcaption>
                   <button type="button" onClick={onClipClear} aria-label="Seçimi sorudan çıkar">✕</button>
                 </figure>

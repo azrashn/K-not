@@ -74,13 +74,20 @@ export default function WorkspacePage({ courseId }) {
     async (image) => {
       const run = ++clipRun.current;
       if (!image) return setClip(null);
-      setClip({ image, text: "", status: "reading" });
-      try {
-        const found = await api.regionText(courseId, image.slice(image.indexOf(",") + 1));
-        if (run === clipRun.current) setClip({ image, text: found?.text || "", status: "ready" });
-      } catch {
-        if (run === clipRun.current) setClip({ image, text: "", status: "failed" });
-      }
+      setClip({ image, text: "", status: "reading", drawing: "", drawingStatus: "reading" });
+      const data = image.slice(image.indexOf(",") + 1);
+      const patch = (next) => {
+        if (run === clipRun.current) setClip((old) => old && { ...old, ...next });
+      };
+      // Yazı birkaç saniyede gelir; çizim tarifi daha yavaştır, ayrı eklenir.
+      await Promise.all([
+        api.regionText(courseId, data)
+          .then((r) => patch({ text: r?.text || "", status: "ready" }))
+          .catch(() => patch({ status: "failed" })),
+        api.regionDescribe?.(courseId, data)
+          ?.then((r) => patch({ drawing: r?.description || "", drawingStatus: "ready" }))
+          .catch(() => patch({ drawingStatus: "failed" })),
+      ]);
     },
     [courseId],
   );
@@ -140,7 +147,13 @@ export default function WorkspacePage({ courseId }) {
   const hasReadyMaterial = materials.some((m) => m.status === "READY");
   // Seçilen alandan okunan yazı soruya eklenir; öğrenci neyin gittiğini sohbette görür.
   function askWithClip(event, explainTurn, mode = "default", retry = null) {
-    const extra = !explainTurn && !retry && clip?.text ? `Seçtiğim alandaki yazı: “${clip.text}”` : "";
+    const extra =
+      !explainTurn && !retry
+        ? [
+            clip?.text && `Seçtiğim alandaki yazı: “${clip.text}”`,
+            clip?.drawing && `Seçtiğim alandaki çizim (görüntü modelinin tarifi): ${clip.drawing}`,
+          ].filter(Boolean).join("\n")
+        : "";
     void ask(event, explainTurn, mode, retry, extra);
     if (!explainTurn && !retry && clip) dropClip();
   }

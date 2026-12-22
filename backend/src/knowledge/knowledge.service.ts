@@ -1146,13 +1146,21 @@ export class KnowledgeService {
   }
   /** "Ekrandan seçip sor": the text written inside the part of the screen the student drew. */
   async regionText(user: AuthUser, course: string, image: unknown): Promise<{ text: string }> {
+    const found = await this.readRegion(user, course, image, "/region-text");
+    return { text: typeof found?.text === "string" ? found.text.slice(0, 800) : "" };
+  }
+  /** The graphs and drawings of the same part, told by the local picture model (slower, may be empty). */
+  async regionDescribe(user: AuthUser, course: string, image: unknown): Promise<{ description: string }> {
+    const found = await this.readRegion(user, course, image, "/region-describe");
+    return { description: typeof found?.description === "string" ? found.description.slice(0, 600) : "" };
+  }
+  private async readRegion(user: AuthUser, course: string, image: unknown, path: string): Promise<any> {
     await this.access.requireMember(user, course);
     if (typeof image !== "string" || !image || image.length > 240_000 || !/^[A-Za-z0-9+/=]+$/.test(image))
       throw new ApiError("VALIDATION_ERROR", "Seçilen alan okunamadı.");
     if (!this.limiter.take(user.id))
       throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
-    const found = await this.call("POST", "/region-text", { image_base64: image });
-    return { text: typeof found?.text === "string" ? found.text.slice(0, 800) : "" };
+    return this.call("POST", path, { image_base64: image });
   }
   async ask(user: AuthUser, course: string, body: any) {
     if (!this.limiter.take(user.id))
