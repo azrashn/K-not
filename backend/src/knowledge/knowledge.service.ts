@@ -1496,8 +1496,12 @@ export class KnowledgeService {
     );
     // A supplementary PDF must not silently bypass an explicitly targeted
     // video's watch policy merely because it ranked a little higher.
-    const directVideoQuestion = /\b(video|videoda|videodaki|hocanın)\b/i.test(
-      body.question,
+    // Only what the student typed counts, and "video ile açıkla" asks for a video, not about the lecture video.
+    const [typed, ...attached] = body.question.split("\n\nSeçtiğim alandaki ");
+    // An area selected on a document is what the student is looking at: nothing about it waits for the video.
+    const selectedOnPage = attached.length > 0 && active?.kind !== "VIDEO";
+    const directVideoQuestion = !selectedOnPage && /\b(video|videoda|videodaki|hocanın)\b/i.test(
+      typed.replace(/\bvideo (ile|olarak)\b/gi, ""),
     );
     const targetVideo = evidence.find(
       (e) =>
@@ -1540,9 +1544,10 @@ export class KnowledgeService {
         };
       });
     const videoTarget =
-      active?.kind === "VIDEO" ||
-      references.some((e) => e.kind === "VIDEO") ||
-      directVideoQuestion;
+      !selectedOnPage &&
+      (active?.kind === "VIDEO" ||
+        references.some((e) => e.kind === "VIDEO") ||
+        directVideoQuestion);
     // Unwatched/partially watched video spans never reach the model, board
     // steps or the claim check unless the student asked to explain now.
     const foundIds = evidence.map((e) => e.id);

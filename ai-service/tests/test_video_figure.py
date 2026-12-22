@@ -1,7 +1,7 @@
 import base64
 import io
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from knot_rag.lesson_video import figure
 from knot_rag.lesson_video.script import plain
@@ -20,7 +20,13 @@ def test_each_sentence_marks_its_part_and_the_whole_picture_has_no_mark():
         see=lambda image: seen.append(image.size) or '[{"label": "red line", "bbox_2d": [10, 20, 300, 200]}]',
         write=lambda text: '[{"part": 0, "say": "Grafik bir eğriyi gösteriyor."}, {"part": 1, "say": "Kırmızı çizgi teğettir."}]')
     assert seen[0][0] % 28 == 0 and seen[0][1] % 28 == 0
-    assert [box for _, box in got.beats] == [None, (10, 20, 300, 200)]
+    assert [(box, colour) for _, box, colour in got.beats] == [(None, ""), ((10, 20, 300, 200), "red")]
+
+
+def test_a_coloured_line_is_marked_by_its_own_ink():
+    image = Image.new("RGB", (200, 100), "white")
+    ImageDraw.Draw(image).line((0, 0, 199, 99), fill=(220, 40, 30), width=4)
+    assert figure.ink(image, "red") is not None and figure.ink(image, "green") is None
 
 
 def test_no_parts_or_a_broken_picture_falls_back_to_the_page_video():

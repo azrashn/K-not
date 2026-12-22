@@ -38,7 +38,7 @@ class Services:
     to_source_language: Callable[[list[str], str], list[str | None]] | None = None
     model_name: str = ""
     reread: region.Reread | None = None           # text inside rectangles of a page; None = Poppler
-    figure: Callable[[str, str, str, str], "figures.Figure | None"] | None = None   # None = figures.explain
+    figure: Callable[[str, str, str, str, str], "figures.Figure | None"] | None = None   # None = figures.explain
 
 
 log = logging.getLogger(__name__)
@@ -73,9 +73,11 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
         answer = (req.get("answer_text") or "").strip()
         labelled = [(ref["label"], pl) for ref, _, pl in pages]
         # A graph or drawing the student selected: the video is about that picture, part by part.
-        picture = (services.figure or figures.explain)(req["figure"], question, answer, lang) if req.get("figure") else None
+        picture = (services.figure or figures.explain)(
+            req["figure"], question, answer, lang, "\n".join(line.text for _, _, pl in pages[:1] for line in pl.lines)
+        ) if req.get("figure") else None
         if picture:
-            said = [say for say, _ in picture.beats]
+            said = [say for say, _, _ in picture.beats]
             voice = pick_voice_language(said, lang)
             script = ScriptResult([Beat(say, 0, None, UNVERIFIED) for say in said], FALLBACK_CLOSING[voice], False,
                                   [], [], lang, voice)
@@ -126,7 +128,8 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
             step = f"{n + 1} / {len(script.beats)}" + (
                 _text(lang, " · DOĞRULANMADI", " · UNVERIFIED") if beat.support == UNVERIFIED else "")
             if picture:
-                scenes.append(Scene("page", renderer.figure_scene(picture.image, picture.beats[n][1], ref["label"], beat.say, step),
+                scenes.append(Scene("page", renderer.figure_scene(picture.image, picture.beats[n][1], ref["label"], beat.say, step,
+                                                          colour=picture.beats[n][2]),
                                     beat.say, ref["label"], ref["material_id"], ref["page"], None))
                 continue
             image, view = images[beat.page_index]
