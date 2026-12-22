@@ -36,12 +36,11 @@ SAY_MAX = 220
 Box = tuple[int, int, int, int]
 # Said only about drawings of a derivative: without it the writer mixes up the two kinds of line.
 _ABOUT_TANGENTS = re.compile(r"tangent|secant|derivative|teğet|türev|kesen", re.I)
-CALCULUS = ("A line through two points of a curve is a secant, not a tangent. In a drawing where several lines go "
-            "through one point, the lines that also pass through a second marked point of the curve are the secants, "
-            "and the one they approach, touching only at the first point, is the tangent (often in another colour).\n")
-# Hue (0-255) ranges of the pen colours: a coloured line is marked by its own ink, not by a rectangle.
-HUES = {"red": ((0, 12), (240, 255)), "orange": ((13, 30),), "green": ((55, 120),), "blue": ((135, 180),),
-        "purple": ((181, 225),)}
+CALCULUS = ("A tangent is the limit of secants: the lines through a fixed point and a second point of the curve, as the "
+            "second point moves to the first. You cannot see the picture. Unless the label of a part itself says "
+            "'tangent' or 'secant', NEVER say that a coloured line is the tangent or a secant, nor how many points it "
+            "touches or crosses: say it is one of the lines drawn through the point, and explain the limit idea from the "
+            "source without giving a colour a role.\n")
 
 
 def colour_of(label: str) -> str:
