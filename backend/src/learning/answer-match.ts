@@ -28,7 +28,11 @@ function editDistanceAtMostOne(a: string, b: string): boolean {
   return long.slice(i + 1) === short.slice(i);
 }
 
-export type MatchMode = "EXACT" | "EQUIVALENT" | "TYPO" | null;
+export type MatchMode = "EXACT" | "EQUIVALENT" | "TYPO" | "CONTAINS" | null;
+
+const FILLER = new Set(["the", "a", "an", "this", "that", "bu", "su", "bir"]);
+const NEGATION = /(^| )(not|no|never|isn|aren|doesn|don|degil|yok)( |$)/;
+const content = (s: string) => s.split(" ").filter((w) => w && !FILLER.has(w)).join(" ");
 
 // Turkish writing: dot + exactly three digits groups thousands ("6.250.000"), the comma is the
 // decimal mark ("3,5"). A dot not followed by three-digit groups stays a decimal point ("1.5").
@@ -72,6 +76,9 @@ export function matchAnswer(expected: string, response: string): MatchMode {
   const tb = b.split(" ");
   if (ta.length > 1 && ta.length === tb.length && [...ta].sort().join(" ") === [...tb].sort().join(" "))
     return "EQUIVALENT";
+  // The whole key (three words or more) written inside a longer sentence, without a negation.
+  const key = content(a);
+  if (key.split(" ").length >= 3 && !NEGATION.test(b) && ` ${content(b)} `.includes(` ${key} `)) return "CONTAINS";
   if (ta.length === 1 && tb.length === 1 && a.length >= 6 && editDistanceAtMostOne(a, b)) return "TYPO";
   return null;
 }

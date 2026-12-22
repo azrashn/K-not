@@ -61,6 +61,8 @@ function verdictOf(result, quiz) {
     return { tone: "no", mark: "✗", text: "YANLIŞ" };
   }
   if (result.score === 1) return { tone: "ok", mark: "✓", text: "DOĞRU" };
+  if (result.suggestion?.verdict === "CORRECT") return { tone: "ok", mark: "✓", text: "DOĞRU GÖRÜNÜYOR" };
+  if (result.suggestion?.verdict === "INCORRECT") return { tone: "no", mark: "✗", text: "YANLIŞ GÖRÜNÜYOR" };
   // A typed answer is compared word by word: "not matched" is said plainly, "wrong" only for a chosen option.
   if (result.score === 0) return quiz?.options?.length ? { tone: "no", mark: "✗", text: "YANLIŞ" } : { tone: "no", mark: "✗", text: "EŞLEŞMEDİ" };
   return null;
@@ -848,7 +850,11 @@ export default function CourseQuiz({ courseId }) {
                         ? "Kaynağı tekrar incele"
                         : "Yanıtın kaydedildi"}
                   </span>
-                  <p>{result.message}</p>
+                  {result.suggestion ? (
+                    <p>{result.suggestion.reason} <small>(Yapay zekâ yorumu, doğrulanmadı.)</small></p>
+                  ) : (
+                    <p>{result.message}</p>
+                  )}
                   {result.objective && <p>Öğrenme hedefi: {result.objective}</p>}
                   {result.explanation && result.explanation !== result.quote && <RichText text={result.explanation} />}
                   {result.selected_option_feedback && (

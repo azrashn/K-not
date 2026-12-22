@@ -1162,6 +1162,17 @@ export class KnowledgeService {
       throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");
     return this.call("POST", path, { image_base64: image });
   }
+  /** How a short answer in other words looks to the model; null when it cannot say. */
+  async gradeShort(body: { question: string; expected: string; quote: string; response: string }) {
+    try {
+      const found = await this.call("POST", "/grade-short", body);
+      return ["CORRECT", "INCORRECT"].includes(found?.verdict)
+        ? { verdict: found.verdict as "CORRECT" | "INCORRECT", reason: String(found.reason ?? "").slice(0, 300) }
+        : null;
+    } catch {
+      return null; // the answer is saved either way
+    }
+  }
   async ask(user: AuthUser, course: string, body: any) {
     if (!this.limiter.take(user.id))
       throw new ApiError("RATE_LIMITED", "Biraz bekleyip yeniden deneyin.");

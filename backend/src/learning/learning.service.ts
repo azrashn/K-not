@@ -376,7 +376,18 @@ export class LearningService {
         : exact
           ? "REVIEW_SOURCE"
           : "REVIEW_REQUIRED";
+    // A short answer in other words: the chat model says how it looks. A suggestion, never the score.
+    const suggestion =
+      q.kind === "SHORT_ANSWER" && !matched
+        ? await this.knowledge.gradeShort?.({
+            question: String(data.question ?? ""),
+            expected: String(data.expected ?? ""),
+            quote: String(data.quote ?? ""),
+            response: response.slice(0, 1000),
+          })
+        : null;
     const feedback = {
+      suggestion: suggestion ?? null,
       message: reflection
         ? "Yanıtın kaydedildi. Açık uçlu yanıt için otomatik doğruluk puanı verilmedi."
         : matched

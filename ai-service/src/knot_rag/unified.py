@@ -1172,6 +1172,12 @@ def install(app, components, auth):
 
         return deferred_board_steps(body.question, body.evidence, body.answer)
 
+    @router.post("/grade-short")
+    def grade_short(body: dict = Body(...)):
+        from knot_rag.grade_short import grade
+
+        return grade(*(str(body.get(k) or "")[:1500] for k in ("question", "expected", "quote", "response")))
+
     @router.post("/exam-text")
     def exam_text(body: ExamFile):
         from knot_rag.exam_text import extract_exam_text
