@@ -101,6 +101,26 @@ export class LearningController {
     }
     return r;
   }
+  @Get("courses/:courseId/quiz-sets") quizSets(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+  ) {
+    return this.learning.quizSets(u, c);
+  }
+  @Post("courses/:courseId/quiz-sets/:id/restart") restartQuizSet(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+    @Param("id") id: string,
+  ) {
+    return this.learning.restartQuizSet(u, c, id);
+  }
+  @Delete("courses/:courseId/quiz-sets/:id") removeQuizSet(
+    @CurrentUser() u: AuthUser,
+    @Param("courseId") c: string,
+    @Param("id") id: string,
+  ) {
+    return this.learning.removeQuizSet(u, c, id);
+  }
   @Get("courses/:courseId/quiz-sets/:id") quizSet(
     @CurrentUser() u: AuthUser,
     @Param("courseId") c: string,

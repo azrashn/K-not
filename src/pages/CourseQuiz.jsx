@@ -111,7 +111,20 @@ export default function CourseQuiz({ courseId }) {
   // Which list entry (or bulk clearing) is waiting for "Evet, sil".
   const [confirming, setConfirming] = useState(null);
   const summary = summarizeHistory(history);
-  const visibleHistory = filterHistory(history, historyFilter);
+  // A set is one row: its questions are not listed one by one.
+  const [sets, setSets] = useState([]);
+  useEffect(() => {
+    if (!course) return;
+    let stopped = false;
+    Promise.resolve(api.quizSets?.(course))
+      .then((list) => !stopped && Array.isArray(list) && setSets(list))
+      .catch(() => {});
+    return () => { stopped = true; };
+  }, [course, history]);
+  const inSet = new Set(sets.flatMap((s) => s.quiz_ids));
+  const visibleHistory = filterHistory(history, historyFilter).filter((q) => !inSet.has(q.id));
+  const visibleSets = sets.filter((s) =>
+    historyFilter === "answered" ? s.answered === s.total : historyFilter === "unanswered" ? s.answered < s.total : true);
   const consumed = useRef(false), requestEpoch = useRef(0);
   // Topic ideas: what was practised before and what the course materials are called.
   const suggestions = useMemo(() => {
@@ -181,6 +194,28 @@ export default function CourseQuiz({ courseId }) {
     setResult(null);
     setAnswer("");
   }
+  // Where the student stopped: the first question without an answer (the first one when all are done).
+  function showSet(found) {
+    const at = Math.max(0, found.questions.findIndex((q) => q.available && !q.answered));
+    setOrder.current = { id: found.id, ids: found.questions.map((q) => q.id) };
+    setQuizSet(found);
+    setSetIndex(at);
+    setQuiz(found.questions[at] || null);
+    setResult(null);
+    setAnswer("");
+    setError("");
+  }
+  async function openSet(id, again = false) {
+    const epoch = ++requestEpoch.current;
+    try {
+      const found = again ? await api.restartQuizSet(course, id) : await api.quizSet(course, id);
+      if (epoch !== requestEpoch.current) return;
+      showSet(found);
+      if (again) setSets(await api.quizSets(course));
+    } catch (e) {
+      if (epoch === requestEpoch.current) setError(videoErrorText(e));
+    }
+  }
   useEffect(() => {
     if (consumed.current) return;
     consumed.current = true;
@@ -237,6 +272,7 @@ export default function CourseQuiz({ courseId }) {
       await request();
       const next = await api.quizzes(course);
       setHistory(next);
+      setSets((await api.quizSets?.(course)) || []);
       // The question on screen may be one of the deleted ones.
       if (quiz && !next.some((h) => h.id === quiz.id)) {
         requestEpoch.current += 1;
@@ -585,7 +621,7 @@ export default function CourseQuiz({ courseId }) {
               ))}
             </div>
           )}
-          {history.length > 0 && visibleHistory.length === 0 && (
+          {history.length > 0 && visibleHistory.length === 0 && visibleSets.length === 0 && (
             <p className="product-note">Bu filtrede alıştırma yok.</p>
           )}
           {history.length > 0 && (
@@ -622,6 +658,36 @@ export default function CourseQuiz({ courseId }) {
               )}
             </div>
           )}
+          {visibleSets.map((s) => (
+            <div key={s.id} className="resume-item" data-tone={s.total && s.answered === s.total ? "ok" : "wait"}>
+              <button className="resume-row" disabled={busy} onClick={() => openSet(s.id)}>
+                <strong>{s.name}</strong>
+                <small>
+                  {s.total} soru · {s.answered} yanıtlandı{s.status === "GENERATING" ? " · hazırlanıyor" : ""}
+                </small>
+              </button>
+              <div className="resume-item-side">
+                <button type="button" className="product-link" disabled={busy || s.status === "GENERATING"} aria-label={`${s.name}: yeniden başlat`} onClick={() => openSet(s.id, true)}>
+                  Yeniden başlat
+                </button>
+                {confirming?.type === "set" && confirming.id === s.id ? (
+                  <span role="alertdialog" aria-label="Seti silmeyi onayla" className="quiz-confirm">
+                    <button type="button" className="quiz-danger" disabled={busy} onClick={() => removeFromHistory(() => api.deleteQuizSet(course, s.id))}>
+                      Evet, sil
+                    </button>
+                    <button type="button" className="product-link" onClick={() => setConfirming(null)}>Vazgeç</button>
+                  </span>
+                ) : (
+                  <button type="button" className="product-link quiz-delete" disabled={busy || s.status === "GENERATING"} aria-label={`${s.name} setini sil`} onClick={() => setConfirming({ type: "set", id: s.id })}>
+                    Sil
+                  </button>
+                )}
+              </div>
+              {confirming?.type === "set" && confirming.id === s.id && (
+                <p className="product-note">Setin soruları ve verdiğin yanıtlar Sonuçlarım'dan de kalkar.</p>
+              )}
+            </div>
+          ))}
           {visibleHistory.map((q) => (
             <div key={q.id} className="resume-item" data-tone={statusTone(q)}>
               <button
@@ -697,7 +763,11 @@ export default function CourseQuiz({ courseId }) {
                 </p>
               ) : (
                 <p className="product-note">
-                  {quizSet.requested} sorudan {quizSet.produced} tanesi hazırlandı.
+                  {quizSet.requested} sorudan {quizSet.produced} tanesi hazırlandı.{" "}
+                  <button type="button" className="product-link" onClick={() => openSet(quizSet.id, true)}>Yeniden başlat</button>
+                  {setIndex > 0 && (
+                    <button type="button" className="product-link" onClick={() => openSetQuestion(setIndex - 1)}>← Önceki soru</button>
+                  )}
                 </p>
               )}
               {quizSet.note && <p className="product-note">{quizSet.note}</p>}
