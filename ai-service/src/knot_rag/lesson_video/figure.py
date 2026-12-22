@@ -70,7 +70,10 @@ def ink(image: Image.Image, colour: str) -> Image.Image | None:
 def pens(image: Image.Image) -> list[tuple[str, Box]]:
     """The parts a drawing shows by itself: what each coloured pen drew."""
     marked = ((colour, ink(image, colour)) for colour in HUES)
-    return [(f"{colour} drawing", mask.getbbox()) for colour, mask in marked if mask is not None]
+    found = {colour: mask.getbbox() for colour, mask in marked if mask is not None}
+    if "red" in found:
+        found.pop("orange", None)  # the soft edge of a red stroke, not another pen
+    return [(f"{colour} drawing", box) for colour, box in found.items()]
 
 
 @dataclass(frozen=True)
@@ -195,17 +198,28 @@ def _write(text: str) -> str:
     raise error
 
 
+def located(image: Image.Image, see: Callable[[Image.Image], str]) -> list[tuple[str, Box]]:
+    """The parts the local model sees. It sometimes loops on a picture; the same picture a little smaller does not."""
+    for width in (WIDTH, WIDTH - 6 * SIDE):
+        shown = image if width == WIDTH else image.resize(
+            (width, max(SIDE, round(image.height * width / image.width / SIDE) * SIDE)), Image.LANCZOS)
+        try:
+            parts = parts_of(see(shown), shown.width, shown.height)
+        except ProviderError as exc:
+            log.warning("lesson_video.figure_parts_unavailable error=%s", type(exc).__name__)
+            continue
+        x, y = image.width / shown.width, image.height / shown.height
+        return [(label, (int(a * x), int(b * y), int(c * x), int(d * y))) for label, (a, b, c, d) in parts]
+    return []
+
+
 def explain(encoded: str, question: str, answer: str, lang: str, source: str = "",
             see: Callable[[Image.Image], str] = _vision, write: Callable[[str], str] = _write) -> Figure | None:
     """None when the picture cannot be read or has no parts: the ordinary page video is made instead."""
     image = load(encoded)
     if image is None:
         return None
-    try:
-        found = parts_of(see(image), image.width, image.height)
-    except ProviderError as exc:  # the small local model sometimes loops; the pen colours still tell the lines apart
-        log.warning("lesson_video.figure_parts_unavailable error=%s", type(exc).__name__)
-        found = []
+    found = located(image, see)
     found = found or pens(image)
     if not found:
         return None
