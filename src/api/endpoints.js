@@ -13,6 +13,7 @@ export const api = {
   lessonVideo: (courseId, jobId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/${enc(jobId)}`, { signal }),
   lessonVideoChapters: (courseId, jobId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/${enc(jobId)}/chapters`, { signal }),
   lessonVideos: (courseId, materialId, page, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos?material_id=${enc(materialId)}&page=${Number(page) || 1}`, { signal }),
+  allLessonVideos: (courseId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos`, { signal }),
   me: (signal) => request('GET', '/auth/me', { signal }),
 
   courses: (signal, archived = false) => request('GET', '/courses' + (archived ? '?archived=1' : ''), { signal }),

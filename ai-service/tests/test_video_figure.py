@@ -34,5 +34,14 @@ def test_no_parts_or_a_broken_picture_falls_back_to_the_page_video():
     assert figure.explain(picture(), "q", "", "tr", see=lambda image: "NONE", write=lambda text: "") is None
 
 
+def test_nameless_strokes_are_not_narrated_one_by_one():
+    asked = []
+    got = figure.explain(
+        picture(), "grafiği anlat", "", "tr",
+        see=lambda image: '[{"label": "black line", "bbox_2d": [10, 20, 300, 200]}]',
+        write=lambda text: asked.append(text) or '[{"part": 1, "say": "Bu grafik mutlak değer fonksiyonudur."}]')
+    assert "black line" not in asked[0] and got.beats[0][1] is None
+
+
 def test_tex_is_written_plainly():
     assert plain(r"f'(a)=\lim_{x→a}\frac{f(x)-f(a)}{x-a}") == "f'(a)=lim (x→a) (f(x)-f(a))/(x-a)"

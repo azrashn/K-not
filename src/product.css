@@ -1466,8 +1466,14 @@
 .video-progress-metrics small {
   font-size: 12px;
 }
+.watched-list {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
 .watched-timeline {
-  height: 10px;
+  height: 14px;
   position: relative;
   background: var(--color-desk);
   margin: 16px 0 5px;
@@ -1490,7 +1496,7 @@
 .timeline-labels {
   display: flex;
   justify-content: space-between;
-  font: 10px var(--font-mono);
+  font: 12px var(--font-mono);
   color: var(--color-ink-3);
 }
 .resume-video {

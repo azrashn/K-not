@@ -128,6 +128,60 @@ function Recorded({ videos, page, onPick }) {
   )
 }
 
+const when = (ms) => new Date(ms).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+
+/** "Videolarım": every finished video the student has made in this course, newest first. */
+export function MyVideos({ courseId, onOpenPage }) {
+  const lv = useLessonVideo(courseId)
+  const [open, setOpen] = useState(null) // null | 'list' | 'job'
+  const [videos, setVideos] = useState(null)
+  const [error, setError] = useState('')
+  async function show() {
+    setOpen('list')
+    setError('')
+    try {
+      const data = await api.allLessonVideos(courseId)
+      setVideos(data?.videos || [])
+      if (data && data.available === false) setError('Video servisine şu anda ulaşılamıyor.')
+    } catch (e) {
+      setError(e?.message || 'Videolar yüklenemedi.')
+    }
+  }
+  function close() { setOpen(null) }
+  return (
+    <span className="lv-controls lv-tile">
+      <button type="button" className="tool-tile" onClick={show}>
+        <strong>Videolarım</strong>
+        <span>Daha önce ürettiğin videoları aç</span>
+      </button>
+      {open && (
+        <Dialog title={open === 'list' ? 'Videolarım' : 'Anlatımlı ders videosu'} onClose={close}>
+          {open === 'list' && (
+            <div className="lv-recorded">
+              {error ? <p role="alert">{error}</p> : !videos ? <p role="status">Yükleniyor…</p> : !videos.length ? <p>Bu derste henüz video üretmedin.</p> : (
+                <ul>
+                  {videos.map((v) => (
+                    <li key={v.jobId}>
+                      <button type="button" className="lv-chapter" onClick={() => { setOpen('job'); lv.resume(v.jobId) }}>
+                        <span className="lv-chapter-label">{(v.result?.pages || []).map((p) => p.label).join(' · ') || 'Anlatımlı video'}</span>
+                        <span className="lv-chapter-time">{when(v.createdAt)} · {clock(v.result?.durationMs)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {open === 'job' && lv.phase === 'failed' && <p role="alert">{lv.error}</p>}
+          {open === 'job' && lv.phase !== 'failed' && (lv.phase === 'ready' && lv.job?.urls
+            ? <Player key={lv.job.jobId} job={lv.job} chapters={lv.chapters} startAt={0} onOpenPage={onOpenPage ? (c) => { close(); onOpenPage(c) } : null} />
+            : <p role="status">Video açılıyor…</p>)}
+        </Dialog>
+      )}
+    </span>
+  )
+}
+
 function Dialog({ title, onClose, children }) {
   const id = useId()
   const box = useRef(null)
