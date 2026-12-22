@@ -56,6 +56,13 @@ export default function Composer({
                       : "Dersin hakkında bir soru sor…"
                   }
                 />
+                  {onPick && selected?.status === "READY" && ["PDF", "PPTX", "VIDEO"].includes(selected.kind) && (
+                    <button type="button" className="composer-pick" onClick={onPick} aria-label="Ekrandan seçip sor" title="Ekrandan seçip sor">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+                        <path d="M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                  )}
                   <button
                   type="submit"
                   className="send-arrow"
@@ -73,11 +80,6 @@ export default function Composer({
                 </button>
                 </div>
               </div>
-              {onPick && selected?.status === "READY" && ["PDF", "PPTX", "VIDEO"].includes(selected.kind) && (
-                <button type="button" className="composer-pick" onClick={onPick}>
-                  ⬚ Ekrandan seçip sor
-                </button>
-              )}
               <div className="composer-meta">
                 <small id="composer-hint" className="composer-hint">
                   Enter gönderir · Shift+Enter yeni satır
