@@ -71,7 +71,7 @@ p { text-wrap: pretty; }
 .num { font-variant-numeric: tabular-nums; }
 
 /* Tarayıcı yüzeyleri de tasarımın parçası */
-::selection { background: var(--color-accent-line); color: var(--color-ink); }
+::selection { background: var(--color-accent); color: var(--color-paper); }
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;

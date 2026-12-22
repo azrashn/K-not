@@ -3565,7 +3565,6 @@ nav[aria-label='Ana gezinme']:not(.nav-drawer) { z-index: 2; }
   --shadow-card: 0 1px 0 rgba(0, 0, 0, 0.2), 0 10px 22px -18px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
-::selection { background: var(--color-accent-tint); color: var(--color-ink); }
 html { scrollbar-color: var(--color-line-strong) transparent; }
 .course-folder-tab { background: var(--color-tab); color: var(--color-ink-2); }
 .course-folder-body { box-shadow: var(--shadow-card); }
