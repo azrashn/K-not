@@ -4045,8 +4045,10 @@ button.coverage-topic:hover { border-color: var(--color-accent); }
 .coverage-tree .coverage-cell[data-touched='true'][data-asked='false'] { background: var(--color-accent-tint); border-color: var(--color-accent); }
 
 /* Ekrandan seçip sor: sohbetteki düğme ve video üstü seçim katmanı. */
-.composer-pick { align-self: flex-start; margin-top: 6px; padding: 4px 12px; border: 1px solid var(--color-line-strong); border-radius: 8px; background: var(--color-sheet); color: var(--color-ink); font: inherit; font-size: 14px; cursor: pointer; }
-.composer-pick:hover { border-color: var(--color-accent); color: var(--color-accent); }
+/* Gönder okunun solunda küçük bir simge düğmesi; kendi satırını kaplamaz. */
+.chat-composer .composer-row .composer-field .composer-pick { position: absolute; right: 44px; bottom: 6px; width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--color-line-strong); border-radius: 8px; background: var(--color-sheet); color: var(--color-ink-2); cursor: pointer; }
+.chat-composer .composer-row .composer-field .composer-pick:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.chat-composer .composer-row .composer-field:has(.composer-pick) textarea { padding-right: 84px; }
 .video-region { position: relative; }
 .video-region-layer { position: absolute; inset: 0 0 auto 0; aspect-ratio: 16/9; pointer-events: none; }
 .video-region-layer.selecting { pointer-events: auto; cursor: crosshair; touch-action: none; outline: 2px dashed var(--color-accent); outline-offset: -2px; }
