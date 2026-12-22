@@ -28,7 +28,7 @@ from knot_rag.retrieval.chroma_index import build_chroma_client
 from knot_rag import drafts
 from knot_rag.dedupe import is_near_duplicate, remember_duplicate, threshold_from_env
 from knot_rag.rerank import CrossEncoderReranker, RerankSettings, apply_rerank
-from knot_rag.self_check_translate import language_of
+from knot_rag.self_check_translate import dictionary_translate, language_of
 from knot_rag import video_time as vt
 from knot_rag.text import content_tokens, fold, stem
 from knot_rag.why_found import WhyFound
@@ -715,7 +715,10 @@ class UnifiedIndex:
                         "excluded": [],
                     },
                 }
-            query = body.question + (
+            # A Turkish question over English sources shares no word with them; the glossary's English
+            # terms give the topic anchor (no model call, the question itself is unchanged).
+            translated = dictionary_translate(body.question, "en") if language_of(body.question) == "tr" else None
+            query = body.question + (f"\n{translated}" if translated else "") + (
                 "\n" + contexts[0]["text"][:1200] if contexts else ""
             )
             count = col.count()
@@ -999,6 +1002,7 @@ class UnifiedIndex:
             ]
             return {
                 "evidence": selected,
+                **({"query_translation": translated} if translated else {}),
                 "associations": associations[:10],
                 "conflicts": suspected_conflicts(selected),
                 "debug": {

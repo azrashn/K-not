@@ -1366,6 +1366,8 @@ export class KnowledgeService {
       relations: any[] = [],
       conflicts: any[] = [],
       indexed = 0;
+    // Turkish question, English transcript: the watch gate compares words, so it needs both.
+    let queryTranslation = "";
     let retrievalDebug: any = null,
       clarification: string | undefined;
     if (
@@ -1413,6 +1415,7 @@ export class KnowledgeService {
       relations = found.associations || [];
       conflicts = found.conflicts || [];
       retrievalDebug = found.debug || null;
+      queryTranslation = typeof found.query_translation === "string" ? found.query_translation : "";
       clarification = found.clarification;
       timer.mark("getir");
     }
@@ -1517,7 +1520,7 @@ export class KnowledgeService {
     const gate = applyWatchGate(evidence, learning, {
       explainNow: Boolean(body.explain_now),
       videoTarget,
-      question: body.question,
+      question: queryTranslation ? `${body.question} ${queryTranslation}` : body.question,
     });
     evidence = gate.evidence;
     const guidance = Boolean(gate.guidance);
