@@ -23,7 +23,12 @@ const STOP = new Set(
   ("ve veya ile ama fakat ancak çünkü için gibi kadar sonra önce olarak olan olur bir bu şu o her çok daha " +
    "en ise de da mi mı ne nedir nasıl hangi tüm bütün bazı diğer başka aynı yani ayrıca sadece yalnızca " +
    "bunu buna bunun şimdi vardır yoktur eder edilir yapılır the and or of to in on for with from that this " +
-   "is are was be by as an a it its into also which when").split(/\s+/).map(fold),
+   "is are was be by as an a it its into also which when " +
+   // Spoken filler of lecture transcripts ("then, like" is not a topic).
+   "then like have has had can will would could should just now okay right well yeah going gonna get got " +
+   "you your they them their there here these those what how why where who let say said see look know want " +
+   "need make made take use used one two some any all very more most such than other about over our not but " +
+   "if because way thing things does did done mean means called so we").split(/\s+/).map(fold),
 );
 
 const contentWords = (text: string) => [...new Set(words(text).filter((w) => w.length >= 3 && !STOP.has(w)))];
