@@ -8,7 +8,7 @@ import logging
 import shutil
 import time
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -21,7 +21,7 @@ from knot_rag.lesson_video.compose import ComposeError, Narrator, Scene, build_t
 from knot_rag.lesson_video.config import LessonVideoSettings
 from knot_rag.lesson_video.lines import LinesError, PageLines, extract_page_lines
 from knot_rag.lesson_video.render import PageView, Renderer, RenderError, including, render_page_png
-from knot_rag.lesson_video.script import NO_NARRATION_MESSAGE, ScriptError, generate_script
+from knot_rag.lesson_video.script import NO_NARRATION_MESSAGE, UNVERIFIED, ScriptError, answer_script, generate_script
 from knot_rag.lesson_video.store import JobStore
 
 Progress = Callable[[str, int], None]
@@ -67,7 +67,9 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
         lang = req["lang"]
         question = req.get("question") or ""
         focus = question or _text(lang, "Bu sayfayı anlat.", "Walk through this page.")
-        script = generate_script(
+        answer = (req.get("answer_text") or "").strip()
+        labelled = [(ref["label"], pl) for ref, _, pl in pages]
+        script = answer_script(answer, labelled, lang, services.to_source_language) if answer else generate_script(
             services.complete, [(ref["label"], pl) for ref, _, pl in pages], focus, lang,
             req.get("answer_text", ""), settings.max_beats, settings.llm_timeout_seconds, services.translate,
             on_stage=lambda stage: progress(stage, 2), to_source_language=services.to_source_language,
@@ -78,7 +80,11 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
         beats, chosen = [], []
         for beat in script.beats:
             _, pdf, lines = pages[beat.page_index]
-            found = region.find_region(beat.compared or beat.say, lines, beat.line_index, pdf, pages[beat.page_index][0]["page"], reread)
+            unframed = region.Choice(region.FULL_PAGE, (), region.NO_CARRYING_REGION)
+            found = unframed if beat.support == UNVERIFIED else region.find_region(
+                beat.compared or beat.say, lines, beat.line_index, pdf, pages[beat.page_index][0]["page"], reread)
+            if found.kind == region.DROP and answer:   # an answer sentence is never cut out of the middle
+                beat, found = replace(beat, support=UNVERIFIED), unframed
             if found.kind == region.DROP:
                 script.dropped.append({"say": beat.say, "label": beat.support_label, "reason": found.reason, "missing_terms": []})
             else:
@@ -110,7 +116,8 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
             if not view.aligned:
                 chosen[n] = region.Choice(region.FULL_PAGE, (), region.SCALE_MISMATCH)
             scenes.append(Scene("page", renderer.page_scene(image, lines, view, beat.line_index, ref["label"], list(chosen[n].boxes),
-                                                    say=beat.say, step=f"{n + 1} / {len(script.beats)}"),
+                                                    say=beat.say, step=f"{n + 1} / {len(script.beats)}"
+                                                    + (_text(lang, " · DOĞRULANMADI", " · UNVERIFIED") if beat.support == UNVERIFIED else "")),
                                 beat.say, ref["label"], ref["material_id"], ref["page"], line_text))
         scenes.append(Scene("closing", renderer.closing_card(labels), script.closing, " · ".join(labels)))
         rendered = time.monotonic()

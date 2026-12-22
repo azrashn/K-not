@@ -268,6 +268,44 @@ def quoted_beats(pages: list[PageLines], question: str) -> list[Beat]:
     return [Beat(sentence, p) for _, p, _, sentence in sorted(best, key=lambda f: (f[1], f[2]))]
 
 
+UNVERIFIED = "UNVERIFIED"   # an answer sentence no page carries: spoken, and marked so on screen
+ANSWER_MAX_BEATS = 10
+
+
+def answer_sentences(answer: str) -> list[str]:
+    """The written answer as spoken sentences: citation labels and markdown marks out, long ones cut at ; or ,."""
+    text = re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", answer or "").replace("**", "")
+    out: list[str] = []
+    for part in re.split(r"\n+|(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9\"“])", text):
+        part = " ".join(part.split()).lstrip("-•* ")
+        while len(part) > SAY_MAX:
+            cut = max(part.rfind("; ", 0, SAY_MAX), part.rfind(", ", 0, SAY_MAX))
+            cut = cut if cut > SAY_MIN else part.rfind(" ", 0, SAY_MAX)
+            if cut <= 0:
+                break
+            out.append(part[:cut + 1].strip())
+            part = part[cut + 1:].strip()
+        if SAY_MIN <= len(part) <= SAY_MAX:
+            out.append(part)
+    return out
+
+
+def answer_script(answer: str, pages: list[tuple[str, PageLines]], lang: str,
+                  to_source_language: Callable[[list[str], str], list[str | None]] | None = None) -> ScriptResult:
+    """The video reads the answer the student already has, sentence for sentence; nothing new is written by
+    a model. Each sentence is still compared with the pages, and one that no page carries is not presented
+    as source text: it stays, marked UNVERIFIED."""
+    sentences = answer_sentences(answer)
+    if not sentences:
+        raise ScriptError("NO_GROUNDED_NARRATION", NO_NARRATION_MESSAGE)
+    said = sentences[:ANSWER_MAX_BEATS]
+    kept, _ = verify([Beat(s, 0, None) for s in said], [p for _, p in pages], to_source_language)
+    checked = {b.say: b for b in kept}
+    beats = [checked.get(s) or Beat(s, 0, None, UNVERIFIED) for s in said]
+    voice_lang = pick_voice_language(said, lang)
+    return ScriptResult(beats, FALLBACK_CLOSING[voice_lang], False, [], [TOO_LONG] * (len(sentences) - len(said)), lang, voice_lang)
+
+
 def generate_script(
     complete: Callable[[LLMRequest], str],
     pages: list[tuple[str, PageLines]],
