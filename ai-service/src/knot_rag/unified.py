@@ -1034,9 +1034,9 @@ def install(app, components, auth):
         encoded = body.get("image_base64")
         if not isinstance(encoded, str) or not encoded:
             raise HTTPException(422, "image_base64 is required")
-        data, _meta = prepare_image(encoded)
+        url, _meta = prepare_image(encoded)  # checked and re-encoded as a PNG data URL
         try:
-            return {"text": frame_text.read_text(data)[:800]}
+            return {"text": frame_text.read_text(base64.b64decode(url.split(",", 1)[1]))[:800]}
         except RuntimeError as exc:
             raise HTTPException(503, "OCR unavailable") from exc
 
