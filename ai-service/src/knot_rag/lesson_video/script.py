@@ -272,9 +272,21 @@ UNVERIFIED = "UNVERIFIED"   # an answer sentence no page carries: spoken, and ma
 ANSWER_MAX_BEATS = 10
 
 
+_FRAC = re.compile(r"\\[dt]?frac\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}")
+_UNDER = re.compile(r"\\lim\s*_\s*\{([^{}]*)\}")
+
+
+def plain(text: str) -> str:
+    """TeX in a written answer as a person writes it: \\frac{a}{b} → (a)/(b), \\lim_{x→a} → lim (x→a)."""
+    text = _UNDER.sub(r"lim (\1) ", text or "")
+    text = _FRAC.sub(r"(\1)/(\2)", text)
+    text = text.replace("\\to", "→").replace("\\rightarrow", "→").replace("\\cdot", "·").replace("$", "")
+    return re.sub(r"\\[()\[\]]|\\(?:left|right)|\\(?=[a-zA-Z])", "", text)
+
+
 def answer_sentences(answer: str) -> list[str]:
     """The written answer as spoken sentences: citation labels and markdown marks out, long ones cut at ; or ,."""
-    text = re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", answer or "").replace("**", "")
+    text = plain(re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", answer or "").replace("**", ""))
     out: list[str] = []
     for part in re.split(r"\n+|(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9\"“])", text):
         part = " ".join(part.split()).lstrip("-•* ")

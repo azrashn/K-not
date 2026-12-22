@@ -20,6 +20,8 @@ class CreateDto {
   @IsOptional() @IsString() @MaxLength(500) question?: string;
   @IsOptional() @IsIn(['tr', 'en']) lang?: 'tr' | 'en';
   @IsOptional() @IsString() @MaxLength(3000) answer_text?: string;
+  /** A selected graph or drawing (base64 JPEG) the video should explain. */
+  @IsOptional() @IsString() @MaxLength(235000) figure?: string;
   @IsOptional() @IsIn([...VOICE_CHOICES]) voice?: VoiceChoice;
 }
 

@@ -48,3 +48,17 @@ export function splitAttached(question = '') {
   const at = question.indexOf(ATTACHED)
   return at < 0 ? { typed: question, attached: '' } : { typed: question.slice(0, at), attached: question.slice(at + 2) }
 }
+
+// Seçilen grafiğin resmi, "video olarak anlat" denince kullanılmak üzere bu oturumda tutulur.
+const FIGURES = 'knot.figures'
+const readFigures = () => { try { return JSON.parse(sessionStorage.getItem(FIGURES)) || [] } catch { return [] } }
+
+export function rememberFigure(drawing, image) {
+  try { sessionStorage.setItem(FIGURES, JSON.stringify([{ drawing, image }, ...readFigures()].slice(0, 6))) } catch { /* depolama dolu ya da kapalı */ }
+}
+
+/** Sorunun eklediği çizim tarifinden seçilen resmi bulur (base64); yoksa null. */
+export function recallFigure(question = '') {
+  const found = readFigures().find((f) => f.drawing && question.includes(f.drawing))
+  return found ? found.image.slice(found.image.indexOf(',') + 1) : null
+}

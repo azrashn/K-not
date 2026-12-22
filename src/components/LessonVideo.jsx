@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { FilmSlate, X } from '@phosphor-icons/react'
 import { api } from '../api/endpoints'
 import { useLessonVideo } from '../hooks/useLessonVideo'
+import { recallFigure } from '../lib/region'
 import { NOTE_ALWAYS, STAGES, activeChapter, clock, droppedNote, pageChapters, progressText, unavailableText } from '../lib/lesson-video'
 
 // Narrated lesson video: the button starts a server job; the dialog shows its steps (the server's own
@@ -197,7 +198,8 @@ export default function LessonVideoControls({ courseId, pages, question = '', an
   function begin() {
     setStartAt(0)
     setOpen('job')
-    lv.start({ pages, question: question.slice(0, 500), answer_text: answerText.slice(0, 3000), ...(lang ? { lang } : {}), ...(chosen ? { voice: chosen } : {}) })
+    const figure = recallFigure(question)
+    lv.start({ pages, question: question.slice(0, 500), ...(figure ? { figure } : {}), answer_text: answerText.slice(0, 3000), ...(lang ? { lang } : {}), ...(chosen ? { voice: chosen } : {}) })
   }
   function close() { setOpen(null); if (lv.phase === 'failed') lv.reset() }
   function pick(video, mark) {

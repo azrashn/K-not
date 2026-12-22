@@ -305,6 +305,31 @@ class Renderer:
             draw.text((left, y), line, font=f, fill=self.c["ink"])
             y += 62
 
+    def figure_scene(self, figure: Image.Image, box: tuple[int, int, int, int] | None, label: str,
+                     say: str = "", step: str = "") -> Image.Image:
+        """The selected graph or drawing large on the left, the part being read about marked; the rest is faded."""
+        img, draw = self._canvas()
+        area_w, area_h = W * 62 // 100, H - 2 * MARGIN - CAPTION_H - 40
+        scale = min(area_w / figure.width, area_h / figure.height)
+        shown = figure.resize((max(1, round(figure.width * scale)), max(1, round(figure.height * scale))), Image.LANCZOS)
+        ox, oy = MARGIN, MARGIN + 36 + (area_h - shown.height) // 2
+        frame = None
+        if box:
+            frame = (max(0, round(box[0] * scale) - 10), max(0, round(box[1] * scale) - 10),
+                     min(shown.width, round(box[2] * scale) + 10), min(shown.height, round(box[3] * scale) + 10))
+            faded = Image.blend(shown, Image.new("RGB", shown.size, (255, 255, 255)), 0.72)
+            faded.paste(shown.crop(frame), frame[:2])
+            shown = faded
+        img.paste(shown, (ox, oy))
+        draw.rectangle((ox - 1, oy - 1, ox + shown.width, oy + shown.height), outline=self.c["line"], width=1)
+        if frame:
+            draw.rectangle((ox + frame[0], oy + frame[1], ox + frame[2], oy + frame[3]), outline=self.c["accent"], width=6)
+        if say:
+            self._explain(draw, say, step, ox + shown.width + MARGIN, MARGIN + 140)
+        self.source_chip(draw, label)
+        draw.text((MARGIN, 24), "K-not · kaynaktan anlatım", font=font("sans", 24), fill=self.c["ink-3"])
+        return img
+
     def intro_card(self, title: str, labels: list[str]) -> Image.Image:
         img, draw = self._canvas()
         tag = font("mono", 28)

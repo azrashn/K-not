@@ -11,6 +11,8 @@ decides who may see which job):
 
 from __future__ import annotations
 
+import hashlib
+
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -54,6 +56,8 @@ class LessonVideoRequest(StrictModel):
     question: str = Field(default="", max_length=500)
     lang: Literal["tr", "en"] | None = None   # None = the language of the question
     answer_text: str = Field(default="", max_length=3000)
+    # A selected graph or drawing (base64 JPEG): the video explains that picture. Stays on this computer.
+    figure: str = Field(default="", max_length=235000)
     voice: Literal["standard", "ahenk-cep"] = "standard"
 
 
@@ -197,9 +201,9 @@ def install(app, auth, settings: LessonVideoSettings | None = None, tts: TtsSett
         model = (llm_settings() or ("", ""))[1]
         # The chosen voice is part of the key: another voice is another video, never the old one.
         # The answer is what gets read aloud, so another answer is another video.
-        key = cache_key(body.course_id, pages, f"{body.question}\n{body.answer_text}", body.lang, model, voice_identity(v_cfg, t_cfg, body.lang), cfg)
+        key = cache_key(body.course_id, pages, f"{body.question}\n{body.answer_text}" + (f"\n{hashlib.sha256(body.figure.encode()).hexdigest()}" if body.figure else ""), body.lang, model, voice_identity(v_cfg, t_cfg, body.lang), cfg)
         request = {"pages": pages, "question": body.question, "lang": body.lang, "answer_text": body.answer_text,
-                   "course_id": body.course_id, "model": model, "voice": body.voice}
+                   "figure": body.figure, "course_id": body.course_id, "model": model, "voice": body.voice}
         try:
             job = store().create(body.user_id, body.course_id, request, key)
         except QuotaError as exc:
