@@ -46,6 +46,7 @@ export interface CreateInput {
   question?: string;
   lang?: 'tr' | 'en';
   answer_text?: string;
+  figure?: string;
   voice?: VoiceChoice;
 }
 
@@ -116,6 +117,7 @@ export class LessonVideosService {
     const r = await this.ai.call('POST', '/api/v1/lesson-videos', {
       body: {
         user_id: user.id, course_id: course, pages, question: (input.question ?? '').trim(), lang: input.lang, answer_text: input.answer_text ?? '',
+        ...(input.figure ? { figure: input.figure } : {}),
         voice: input.voice ?? 'standard',
       },
       timeoutMs: 10_000,

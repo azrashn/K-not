@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { FilmSlate, X } from '@phosphor-icons/react'
 import { api } from '../api/endpoints'
 import { useLessonVideo } from '../hooks/useLessonVideo'
+import { recallFigure } from '../lib/region'
 import { NOTE_ALWAYS, STAGES, activeChapter, clock, droppedNote, pageChapters, progressText, unavailableText } from '../lib/lesson-video'
 
 // Narrated lesson video: the button starts a server job; the dialog shows its steps (the server's own
@@ -127,6 +128,65 @@ function Recorded({ videos, page, onPick }) {
   )
 }
 
+const when = (ms) => new Date(ms).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+
+function pagesName(pages = []) {
+  const labels = [...new Set(pages.map((p) => p.label))]
+  return !labels.length ? 'Anlatımlı video' : labels.length === 1 ? labels[0] : `${labels[0]} (+${labels.length - 1} sayfa)`
+}
+
+/** "Videolarım": every finished video the student has made in this course, newest first. */
+export function MyVideos({ courseId, onOpenPage }) {
+  const lv = useLessonVideo(courseId)
+  const [open, setOpen] = useState(null) // null | 'list' | 'job'
+  const [videos, setVideos] = useState(null)
+  const [error, setError] = useState('')
+  async function show() {
+    setOpen('list')
+    setError('')
+    try {
+      const data = await api.allLessonVideos(courseId)
+      setVideos(data?.videos || [])
+      if (data && data.available === false) setError('Video servisine şu anda ulaşılamıyor.')
+    } catch (e) {
+      setError(e?.message || 'Videolar yüklenemedi.')
+    }
+  }
+  function close() { setOpen(null) }
+  return (
+    <span className="lv-controls lv-tile">
+      <button type="button" className="tool-tile" onClick={show}>
+        <strong>Videolarım</strong>
+        <span>Daha önce ürettiğin videoları aç</span>
+      </button>
+      {open && (
+        <Dialog title={open === 'list' ? 'Videolarım' : 'Anlatımlı ders videosu'} onClose={close}>
+          {open === 'list' && (
+            <div className="lv-recorded lv-mine">
+              {error ? <p role="alert">{error}</p> : !videos ? <p role="status">Yükleniyor…</p> : !videos.length ? <p>Bu derste henüz video üretmedin.</p> : (
+                <ul>
+                  {videos.map((v) => (
+                    <li key={v.jobId}>
+                      <button type="button" className="lv-chapter" onClick={() => { setOpen('job'); lv.resume(v.jobId) }}>
+                        <span className="lv-chapter-label">{pagesName(v.result?.pages)}</span>
+                        <span className="lv-chapter-time">{when(v.createdAt)} · {clock(v.result?.durationMs)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {open === 'job' && lv.phase === 'failed' && <p role="alert">{lv.error}</p>}
+          {open === 'job' && lv.phase !== 'failed' && (lv.phase === 'ready' && lv.job?.urls
+            ? <Player key={lv.job.jobId} job={lv.job} chapters={lv.chapters} startAt={0} onOpenPage={onOpenPage ? (c) => { close(); onOpenPage(c) } : null} />
+            : <p role="status">Video açılıyor…</p>)}
+        </Dialog>
+      )}
+    </span>
+  )
+}
+
 function Dialog({ title, onClose, children }) {
   const id = useId()
   const box = useRef(null)
@@ -197,7 +257,8 @@ export default function LessonVideoControls({ courseId, pages, question = '', an
   function begin() {
     setStartAt(0)
     setOpen('job')
-    lv.start({ pages, question: question.slice(0, 500), answer_text: answerText.slice(0, 3000), ...(lang ? { lang } : {}), ...(chosen ? { voice: chosen } : {}) })
+    const figure = recallFigure(question)
+    lv.start({ pages, question: question.slice(0, 500), ...(figure ? { figure } : {}), answer_text: answerText.slice(0, 3000), ...(lang ? { lang } : {}), ...(chosen ? { voice: chosen } : {}) })
   }
   function close() { setOpen(null); if (lv.phase === 'failed') lv.reset() }
   function pick(video, mark) {

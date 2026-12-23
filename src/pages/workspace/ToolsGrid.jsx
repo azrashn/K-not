@@ -1,4 +1,4 @@
-import LessonVideoControls from "../../components/LessonVideo";
+import LessonVideoControls, { MyVideos } from "../../components/LessonVideo";
 
 // Araçlar sekmesi: ikincil işlemler karo ızgarası olarak (ad + tek satır açıklama).
 // Her karo, eskiden başlıkta/okuyucuda duran düğmenin aynı işleyicisini çağırır.
@@ -48,6 +48,7 @@ export default function ToolsGrid({
         pages={page}
         onOpenPage={openChapterPage}
       />
+      <MyVideos courseId={courseId} onOpenPage={openChapterPage} />
     </div>
   );
 }

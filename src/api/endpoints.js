@@ -13,6 +13,7 @@ export const api = {
   lessonVideo: (courseId, jobId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/${enc(jobId)}`, { signal }),
   lessonVideoChapters: (courseId, jobId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos/${enc(jobId)}/chapters`, { signal }),
   lessonVideos: (courseId, materialId, page, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos?material_id=${enc(materialId)}&page=${Number(page) || 1}`, { signal }),
+  allLessonVideos: (courseId, signal) => request('GET', `/courses/${enc(courseId)}/lesson-videos`, { signal }),
   me: (signal) => request('GET', '/auth/me', { signal }),
 
   courses: (signal, archived = false) => request('GET', '/courses' + (archived ? '?archived=1' : ''), { signal }),
@@ -58,7 +59,7 @@ export const api = {
   materialFind: (courseId, materialId, q, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/find?q=${enc(q)}`, { signal }),
   materialLinks: (courseId, materialId, { page, timeMs } = {}, signal) => request('GET', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/links?${page != null ? 'page=' + enc(page) : 'time_ms=' + enc(Math.round(timeMs))}`, { signal }),
   materialSummary: (courseId, materialId, focus, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/summary`, { body: { focus }, signal }),
-  materialFlashcards: (courseId, materialId) => request('POST', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/flashcards`, { body: { count: 10 } }),
+  materialFlashcards: (courseId, materialId) => request('POST', `/courses/${enc(courseId)}/knowledge/materials/${enc(materialId)}/flashcards`, { body: { count: 6 } }),
   lessonVoicePreview: (courseId, voice, lang) => request('POST', `/courses/${enc(courseId)}/lesson-videos/voice-preview`, { body: { voice, ...(lang ? { lang } : {}) } }),
   selfCheck: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check`, { body, signal }),
   selfCheckTerms: (courseId, body, signal) => request('POST', `/courses/${enc(courseId)}/knowledge/self-check/terms`, { body, signal }),

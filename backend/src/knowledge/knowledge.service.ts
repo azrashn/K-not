@@ -1496,8 +1496,13 @@ export class KnowledgeService {
     );
     // A supplementary PDF must not silently bypass an explicitly targeted
     // video's watch policy merely because it ranked a little higher.
-    const directVideoQuestion = /\b(video|videoda|videodaki|hocanın)\b/i.test(
-      body.question,
+    // Only what the student typed counts, and "video ile açıkla" asks for a video, not about the lecture video.
+    const [typed, ...attached] = body.question.split("\n\nSeçtiğim alandaki ");
+    // An area selected on screen (a page, or the video's current picture) is what the student is looking at:
+    // asking about it does not wait for the rest of the video.
+    const selectedOnPage = attached.length > 0;
+    const directVideoQuestion = !selectedOnPage && /\b(video|videoda|videodaki|hocanın)\b/i.test(
+      typed.replace(/\bvideo (ile|olarak)\b/gi, ""),
     );
     const targetVideo = evidence.find(
       (e) =>
@@ -1540,9 +1545,10 @@ export class KnowledgeService {
         };
       });
     const videoTarget =
-      active?.kind === "VIDEO" ||
-      references.some((e) => e.kind === "VIDEO") ||
-      directVideoQuestion;
+      !selectedOnPage &&
+      (active?.kind === "VIDEO" ||
+        references.some((e) => e.kind === "VIDEO") ||
+        directVideoQuestion);
     // Unwatched/partially watched video spans never reach the model, board
     // steps or the claim check unless the student asked to explain now.
     const foundIds = evidence.map((e) => e.id);
@@ -1693,6 +1699,8 @@ export class KnowledgeService {
       STEP_ANSWERS.has(generatedAny.status),
       stepEvidence(evidence),
       generatedAny,
+      // Excerpts quoted as they are stay the evidence's own steps.
+      generatedAny.status === "SOURCE_EXCERPTS" ? "" : String(generatedAny.answer || ""),
     );
     // Deferred: the saved message keeps the evidence steps; the screen waits for the model's.
     const stepsPending = generatedAny.steps_status === "PENDING" && board.steps.length > 0;
@@ -1841,7 +1849,7 @@ export class KnowledgeService {
     } catch {
       generated = undefined; // the answer stands; the board falls back to the evidence
     }
-    const board = boardSteps(true, stepEvidence(evidence), generated);
+    const board = boardSteps(true, stepEvidence(evidence), generated, pending.answer);
     const fromModel = board.steps_status === "MODEL" || board.steps_status === "REPAIRED";
     const result = { ...board, steps_summary: fromModel ? generated.steps_summary : undefined };
     if (fromModel && pending.messageId)

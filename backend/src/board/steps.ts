@@ -109,11 +109,29 @@ export function evidenceSteps(evidence: StepEvidence[]): BoardStep[] {
 }
 
 /**
+ * Steps from the written answer, one per paragraph, with the evidence its [n] marks cite. Used when the
+ * board text could not be generated: the board then keeps the answer's language, not the sources'.
+ */
+export function answerSteps(answer: string, evidence: StepEvidence[]): BoardStep[] {
+  const steps: BoardStep[] = [];
+  for (const paragraph of answer.split(/\n+/)) {
+    if (steps.length >= MAX_STEPS) break;
+    const cited = [...new Set([...paragraph.matchAll(/\[(\d+)\]/g)].map(m => Number(m[1])))]
+      .map(n => evidence.find(e => e.n === n)).filter((e): e is StepEvidence => Boolean(e));
+    const speech = paragraph.replace(/\s*\[\d+\]/g, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, SPEECH_MAX);
+    if (!cited.length || speech.length < 3) continue;
+    steps.push({ board: firstSentence(speech), speech, formula: null, mark: null,
+      sources: cited.map(e => e.source), source_ids: cited.map(e => e.n) });
+  }
+  return steps;
+}
+
+/**
  * The `steps` of an answer. `answered` is false for guidance, clarification, missing evidence
  * and similar answers that explain nothing: they get no steps. Otherwise valid model steps win;
- * without them (no model, failed, timed out, invalid) the steps come from the evidence.
+ * without them (no model, failed, timed out, invalid) they come from the written answer, else from the evidence.
  */
-export function boardSteps(answered: boolean, evidence: StepEvidence[], generated?: { steps?: unknown; steps_status?: unknown }):
+export function boardSteps(answered: boolean, evidence: StepEvidence[], generated?: { steps?: unknown; steps_status?: unknown }, answer = ''):
   { steps: BoardStep[]; steps_status: StepsStatus } {
   if (!answered || !evidence.length) return { steps: [], steps_status: 'NONE' };
   const status = generated?.steps_status;
@@ -121,7 +139,8 @@ export function boardSteps(answered: boolean, evidence: StepEvidence[], generate
     const steps = sanitizeSteps(generated?.steps, evidence);
     if (steps.length) return { steps, steps_status: status };
   }
-  const steps = evidenceSteps(evidence);
+  const written = answerSteps(answer, evidence);
+  const steps = written.length ? written : evidenceSteps(evidence);
   return steps.length ? { steps, steps_status: 'EVIDENCE' } : { steps: [], steps_status: 'NONE' };
 }
 

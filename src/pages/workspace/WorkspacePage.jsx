@@ -1,3 +1,4 @@
+import { rememberFigure } from "../../lib/region";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api/endpoints";
 import { useApp } from "../../app/store";
@@ -154,6 +155,7 @@ export default function WorkspacePage({ courseId }) {
             clip?.drawing && `Seçtiğim alandaki çizim (görüntü modelinin tarifi): ${clip.drawing}`,
           ].filter(Boolean).join("\n")
         : "";
+    if (extra && clip?.drawing) rememberFigure(clip.drawing, clip.image);
     void ask(event, explainTurn, mode, retry, extra);
     if (!explainTurn && !retry && clip) dropClip();
   }

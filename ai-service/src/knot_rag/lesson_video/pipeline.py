@@ -14,6 +14,7 @@ from typing import Callable
 
 from PIL import Image
 
+from knot_rag.lesson_video import figure as figures
 from knot_rag.lesson_video import region
 from knot_rag.generation.providers.base import LLMRequest
 from knot_rag.lesson_video.captions import vtt
@@ -21,7 +22,8 @@ from knot_rag.lesson_video.compose import ComposeError, Narrator, Scene, build_t
 from knot_rag.lesson_video.config import LessonVideoSettings
 from knot_rag.lesson_video.lines import LinesError, PageLines, extract_page_lines
 from knot_rag.lesson_video.render import PageView, Renderer, RenderError, including, render_page_png
-from knot_rag.lesson_video.script import NO_NARRATION_MESSAGE, UNVERIFIED, ScriptError, answer_script, generate_script
+from knot_rag.lesson_video.script import (FALLBACK_CLOSING, NO_NARRATION_MESSAGE, UNVERIFIED, Beat, ScriptError, ScriptResult,
+                                          answer_script, generate_script, pick_voice_language)
 from knot_rag.lesson_video.store import JobStore
 
 Progress = Callable[[str, int], None]
@@ -36,6 +38,7 @@ class Services:
     to_source_language: Callable[[list[str], str], list[str | None]] | None = None
     model_name: str = ""
     reread: region.Reread | None = None           # text inside rectangles of a page; None = Poppler
+    figure: Callable[[str, str, str, str, str], "figures.Figure | None"] | None = None   # None = figures.explain
 
 
 log = logging.getLogger(__name__)
@@ -69,7 +72,17 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
         focus = question or _text(lang, "Bu sayfayı anlat.", "Walk through this page.")
         answer = (req.get("answer_text") or "").strip()
         labelled = [(ref["label"], pl) for ref, _, pl in pages]
-        script = answer_script(answer, labelled, lang, services.to_source_language) if answer else generate_script(
+        # A graph or drawing the student selected: the video is about that picture, part by part.
+        picture = (services.figure or figures.explain)(
+            req["figure"], question, answer, lang, "\n".join(line.text for _, _, pl in pages[:1] for line in pl.lines)
+        ) if req.get("figure") else None
+        if picture:
+            said = [say for say, _, _ in picture.beats]
+            voice = pick_voice_language(said, lang)
+            script = ScriptResult([Beat(say, 0, None, UNVERIFIED) for say in said], FALLBACK_CLOSING[voice], False,
+                                  [], [], lang, voice)
+        else:
+            script = answer_script(answer, labelled, lang, services.to_source_language) if answer else generate_script(
             services.complete, [(ref["label"], pl) for ref, _, pl in pages], focus, lang,
             req.get("answer_text", ""), settings.max_beats, settings.llm_timeout_seconds, services.translate,
             on_stage=lambda stage: progress(stage, 2), to_source_language=services.to_source_language,
@@ -112,12 +125,18 @@ def produce(job: dict, settings: LessonVideoSettings, services: Services, store:
         for n, beat in enumerate(script.beats):
             ref, _, lines = pages[beat.page_index]
             line_text = lines.lines[beat.line_index].text if beat.line_index is not None else None
+            step = f"{n + 1} / {len(script.beats)}" + (
+                _text(lang, " · DOĞRULANMADI", " · UNVERIFIED") if beat.support == UNVERIFIED else "")
+            if picture:
+                scenes.append(Scene("page", renderer.figure_scene(picture.image, picture.beats[n][1], ref["label"], beat.say, step,
+                                                          colour=picture.beats[n][2]),
+                                    beat.say, ref["label"], ref["material_id"], ref["page"], None))
+                continue
             image, view = images[beat.page_index]
             if not view.aligned:
                 chosen[n] = region.Choice(region.FULL_PAGE, (), region.SCALE_MISMATCH)
             scenes.append(Scene("page", renderer.page_scene(image, lines, view, beat.line_index, ref["label"], list(chosen[n].boxes),
-                                                    say=beat.say, step=f"{n + 1} / {len(script.beats)}"
-                                                    + (_text(lang, " · DOĞRULANMADI", " · UNVERIFIED") if beat.support == UNVERIFIED else "")),
+                                                    say=beat.say, step=step),
                                 beat.say, ref["label"], ref["material_id"], ref["page"], line_text))
         scenes.append(Scene("closing", renderer.closing_card(labels), script.closing, " · ".join(labels)))
         rendered = time.monotonic()
