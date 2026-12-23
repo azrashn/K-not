@@ -45,16 +45,26 @@ export default function VideoProgressPanel({
           <small>Son kayıt: {videoTime(p.position_ms / 1000)}</small>
         </div>
       </div>
-      {/* One plain bar: where the student is now. What was actually played is listed below, on request. */}
+      {/* Only what was really played is painted; a skipped part stays empty. The line is where the student is. */}
       <div
         className="watched-timeline"
         role="progressbar"
-        aria-label="Videodaki yerin"
+        aria-label="İzlenen video oranı"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(Math.min(100, (100 * currentMs) / duration))}
+        aria-valuenow={p.watched_percent}
       >
-        <span className="watched-range" style={{ left: 0, width: `${Math.min(100, (100 * currentMs) / duration)}%` }} />
+        {ranges.map((i) => (
+          <span
+            key={i.start_ms}
+            className="watched-range"
+            style={{
+              left: `${(100 * i.start_ms) / duration}%`,
+              width: `${(100 * (i.end_ms - i.start_ms)) / duration}%`,
+            }}
+          />
+        ))}
+        <span className="playback-marker" style={{ left: `${Math.min(100, (100 * currentMs) / duration)}%` }} />
       </div>
       <div className="timeline-labels">
         <span>00:00</span>
@@ -72,8 +82,8 @@ export default function VideoProgressPanel({
         {resumeMs != null ? "↩ İlerletmeden önceki yere dön" : "▷ Kaldığın yerden devam et"} · {videoTime((resumeMs ?? p.position_ms) / 1000)}
       </button>
       <p className="viewer-note">
-        Çubuk videoda nerede olduğunu gösterir. “İzlenen bölüm” yalnızca oynattığın
-        yerleri sayar; ileri sarma sayılmaz. İzleme, öğrenme başarısı değildir.
+        Koyu yerleri izledin, boş yerleri izlemedin (ileri sarma sayılmaz). İnce çizgi şu an
+        bulunduğun yer. İzleme, öğrenme başarısı değildir.
       </p>
       {error && (
         <p role="alert" className="product-error">

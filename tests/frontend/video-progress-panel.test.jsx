@@ -22,7 +22,7 @@ test("resume uses saved position separately from unique watched percentage", () 
   );
   expect(screen.getByRole("progressbar")).toHaveAttribute(
     "aria-valuenow",
-    "77",
+    "25",
   );
   fireEvent.click(
     screen.getByRole("button", { name: /Kaldığın yerden devam et/ }),
