@@ -1498,8 +1498,9 @@ export class KnowledgeService {
     // video's watch policy merely because it ranked a little higher.
     // Only what the student typed counts, and "video ile açıkla" asks for a video, not about the lecture video.
     const [typed, ...attached] = body.question.split("\n\nSeçtiğim alandaki ");
-    // An area selected on a document is what the student is looking at: nothing about it waits for the video.
-    const selectedOnPage = attached.length > 0 && active?.kind !== "VIDEO";
+    // An area selected on screen (a page, or the video's current picture) is what the student is looking at:
+    // asking about it does not wait for the rest of the video.
+    const selectedOnPage = attached.length > 0;
     const directVideoQuestion = !selectedOnPage && /\b(video|videoda|videodaki|hocanın)\b/i.test(
       typed.replace(/\bvideo (ile|olarak)\b/gi, ""),
     );
